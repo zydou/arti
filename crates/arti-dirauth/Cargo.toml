@@ -52,5 +52,6 @@ tor-llcrypto = { version = "0.49.0", path = "../tor-llcrypto" }
 tor-netdoc = { path = "../tor-netdoc", version = "0.49.0", features = ["full", "retain-unknown"] }
 
 [dev-dependencies]
+pem = "4.0.0"
 test-temp-dir = { version = "0.9.0", path = "../test-temp-dir" }
 tor-netdoc = { path = "../tor-netdoc", version = "0.49.0", features = ["testing"] }
