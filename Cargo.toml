@@ -32,6 +32,7 @@ members = [
     "crates/tor-cert-x509",
     "crates/tor-rtcompat",
     "crates/tor-rtmock",
+    "crates/tor-relay-stats",
     "crates/futures-copy",
     "crates/tor-async-utils",
     "crates/tor-config",
