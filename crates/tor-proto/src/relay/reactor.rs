@@ -16,7 +16,7 @@
 //! ```text
 //!
 //! Legend: `F` = "forward reactor", `B` = "backward reactor", `S` = "stream reactor"
-//! `FH` = `ForwardHandler`
+//! `FH` = `DecryptingReactorInner`
 //!
 //! | RELAY cmd  | Received in | Handled in            | Description                            |
 //! |------------|-------------|-----------------------|----------------------------------------|

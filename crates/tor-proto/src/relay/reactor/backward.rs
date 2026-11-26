@@ -2,7 +2,7 @@
 
 use crate::circuit::UniqId;
 use crate::circuit::reactor::ControlHandler;
-use crate::circuit::reactor::encrypt::BackwardHandler;
+use crate::circuit::reactor::encrypt::EncryptingReactorInner;
 use crate::crypto::cell::{InboundRelayLayer, RelayCellBody};
 use crate::relay::RelayCircChanMsg;
 use crate::util::err::ReactorError;
@@ -35,7 +35,7 @@ impl Backward {
     }
 }
 
-impl BackwardHandler for Backward {
+impl EncryptingReactorInner for Backward {
     type CircChanMsg = RelayCircChanMsg;
 
     fn originate_relay_cell(

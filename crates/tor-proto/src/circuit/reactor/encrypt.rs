@@ -63,7 +63,7 @@ use tor_cell::relaycell::msg::Extended2;
 #[deftly(reactor_name = "backward reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(super) struct EncryptingReactor<B: BackwardHandler> {
+pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     /// The time provider.
     time_provider: DynTimeProvider,
     /// An identifier for logging about this reactor's circuit.
@@ -165,7 +165,7 @@ pub(crate) enum CtrlCmd<C> {
 ///
 /// Used for plugging in the implementation-dependent (client vs relay)
 /// parts of the implementation into the generic one.
-pub(crate) trait BackwardHandler: ControlHandler {
+pub(crate) trait EncryptingReactorInner: ControlHandler {
     /// The subclass of ChanMsg that can arrive on this type of circuit.
     type CircChanMsg: TryFrom<AnyChanMsg, Error = crate::Error> + Send;
 
@@ -191,7 +191,7 @@ pub(crate) trait BackwardHandler: ControlHandler {
     ) -> StdResult<AnyChanMsg, ReactorError>;
 }
 
-impl<B: BackwardHandler> EncryptingReactor<B> {
+impl<B: EncryptingReactorInner> EncryptingReactor<B> {
     /// Create a new [`EncryptingReactor`].
     #[allow(clippy::too_many_arguments)] // TODO
     pub(super) fn new<R: Runtime>(
@@ -864,7 +864,7 @@ impl<B: BackwardHandler> EncryptingReactor<B> {
     }
 }
 
-impl<B: BackwardHandler> Drop for EncryptingReactor<B> {
+impl<B: EncryptingReactorInner> Drop for EncryptingReactor<B> {
     fn drop(&mut self) {
         // This will send a DESTROY down the inbound Tor channel
         let _ = self.channel.close_circuit(self.circ_id);

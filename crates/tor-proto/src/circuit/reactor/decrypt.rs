@@ -57,7 +57,7 @@ use crate::circuit::CircuitRxReceiver;
 #[deftly(reactor_name = "forward reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(super) struct DecryptingReactor<R: Runtime, F: ForwardHandler> {
+pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
     /// A handle to the runtime.
     runtime: R,
     /// An identifier for logging about this reactor's circuit.
@@ -97,7 +97,7 @@ pub(super) struct DecryptingReactor<R: Runtime, F: ForwardHandler> {
     /// An implementation-specific event stream.
     ///
     /// Polled from the main loop of the reactor.
-    /// Each event is passed to [`ForwardHandler::handle_event`].
+    /// Each event is passed to [`DecryptingReactorInner::handle_event`].
     circ_events: mpsc::Receiver<F::CircEvent>,
     /// Sender for for the circ_events MPSC.
     ///
@@ -195,7 +195,7 @@ pub(crate) enum CtrlMsg<M> {
 ///
 /// Used for plugging in the implementation-dependent (client vs relay)
 /// parts of the implementation into the generic one.
-pub(crate) trait ForwardHandler: ControlHandler {
+pub(crate) trait DecryptingReactorInner: ControlHandler {
     /// Type that explains how to build an outgoing channel.
     type BuildSpec: HasRelayIds;
 
@@ -261,7 +261,7 @@ pub(crate) struct DecodedRelayCell {
     pub(crate) tag: SendmeTag,
 }
 
-impl<R: Runtime, F: ForwardHandler> DecryptingReactor<R, F> {
+impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
     /// Create a new [`DecryptingReactor`].
     #[allow(clippy::too_many_arguments)] // TODO
     pub(super) fn new(

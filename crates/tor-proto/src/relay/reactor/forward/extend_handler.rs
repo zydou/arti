@@ -70,7 +70,7 @@ impl ExtendRequestHandler {
     /// which then reports back the result via the [`Self::event_tx`] MPSC stream.
     /// Note that this MPSC stream is polled from the `DecryptingReactor` main loop,
     /// and each `CircEvent` is passed back to [`Forward`](super::Forward)'s
-    /// [`ForwardHandler::handle_event`](crate::circuit::reactor::decrypt::ForwardHandler::handle_event)
+    /// [`DecryptingReactorInner::handle_event`](crate::circuit::reactor::decrypt::DecryptingReactorInner::handle_event)
     /// implementation for handling.
     pub(super) fn handle_extend2<R: Runtime>(
         &mut self,

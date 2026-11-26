@@ -11,7 +11,7 @@ use crate::circuit::celltypes::RelayMaybeEarlyChanMsg;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::circ_state::CircuitState;
-use crate::circuit::reactor::decrypt::{DecodedRelayCell, ForwardHandler};
+use crate::circuit::reactor::decrypt::{DecodedRelayCell, DecryptingReactorInner};
 use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
@@ -336,7 +336,7 @@ impl Forward {
     }
 }
 
-impl ForwardHandler for Forward {
+impl DecryptingReactorInner for Forward {
     type BuildSpec = OwnedChanTarget;
     type CircChanMsg = RelayCircChanMsg;
     type CircEvent = CircEvent;

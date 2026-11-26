@@ -131,15 +131,15 @@
 //! #### `DecryptingReactor`
 //!
 //! It handles forward cells, by delegating to the implementation-dependent
-//! [`ForwardHandler::handle_forward_cell`], which decides
+//! [`DecryptingReactorInner::handle_forward_cell`], which decides
 //! whether the cell needs to be handled in `DecryptingReactor`,
-//! or in the `ForwardHandler` itself.
+//! or in the `DecryptingReactorInner` itself.
 //!
 //! More concretely:
 //!
 //! ```text
 //!
-//! Legend: `F` = "forward reactor", `H` = "ForwardHandler"
+//! Legend: `F` = "forward reactor", `H` = "DecryptingReactorInner"
 //!
 //! | Message           | Received in | Handled in | Description                            |
 //! |-------------------|-------------|------------|----------------------------------------|
@@ -149,14 +149,14 @@
 //! |-------------------|-------------|------------|----------------------------------------|
 //! | *unrecognized*    | F           | H          | Unrecognized relay cell handling is    |
 //! | RELAY OR          |             |            | implementation-dependent so these are  |
-//! | RELAY_EARLY       |             |            | handled in the ForwardHandler.         |
+//! | RELAY_EARLY       |             |            | handled in the DecryptingReactorInner.         |
 //! |                   |             |            |                                        |
-//! |                   |             |            | The relay ForwardHandler will handle   |
+//! |                   |             |            | The relay DecryptingReactorInner will handle   |
 //! |                   |             |            | these by forwarding them to the next   |
 //! |                   |             |            | hop, if there is one.                  |
 //! |                   |             |            |                                        |
 //! |                   |             |            | Clients don't yet implement            |
-//! |                   |             |            | ForwardHandler, but when they do,      |
+//! |                   |             |            | DecryptingReactorInner, but when they do,      |
 //! |                   |             |            | its implementation will simply reject  |
 //! |                   |             |            | any messages that can't be decrypted   |
 //! |-------------------|-------------|------------|----------------------------------------|
@@ -185,7 +185,7 @@
 //! |                   |             |            | handling                               |
 //! |-------------------|-------------|------------|----------------------------------------|
 //! | Other             | F           | F          | Passed to impl-dependent handler       |
-//! | (StreamId = 0)    |             |            |  `ForwardHandler::handle_meta_msg()`   |
+//! | (StreamId = 0)    |             |            |  `DecryptingReactorInner::handle_meta_msg()`   |
 //! |-------------------|-------------|------------|----------------------------------------|
 //! | Other             | F           | S          | All messages with a non-zero stream ID |
 //! | (StreamId != 0)   |             |            | are forwarded to the stream reactor    |
@@ -243,8 +243,8 @@ use tor_rtcompat::{DynTimeProvider, Runtime};
 use crate::channel::Channel;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::circ_state::CircuitState;
-use crate::circuit::reactor::decrypt::ForwardHandler;
-use crate::circuit::reactor::encrypt::BackwardHandler;
+use crate::circuit::reactor::decrypt::DecryptingReactorInner;
+use crate::circuit::reactor::encrypt::EncryptingReactorInner;
 use crate::circuit::reactor::stream::ReadyStreamMsg;
 use crate::circuit::{CircuitRxReceiver, UniqId};
 use crate::memquota::CircuitAccount;
@@ -262,7 +262,7 @@ pub(crate) type ReactorResultChannel<T> = oneshot::Sender<crate::Result<T>>;
 
 /// A handle for interacting with a circuit reactor.
 #[derive(derive_more::Debug)]
-pub(crate) struct CircReactorHandle<F: ForwardHandler, B: BackwardHandler> {
+pub(crate) struct CircReactorHandle<F: DecryptingReactorInner, B: EncryptingReactorInner> {
     /// Sender for reactor control messages.
     #[debug(skip)]
     pub(crate) control: mpsc::UnboundedSender<CtrlMsg<F::CtrlMsg, B::CtrlMsg>>,
@@ -309,7 +309,7 @@ pub(crate) enum CtrlMsg<F, B> {
 #[deftly(only_run_once)]
 #[deftly(run_inner_fn = "Self::run_inner")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(crate) struct Reactor<R: Runtime, F: ForwardHandler, B: BackwardHandler> {
+pub(crate) struct Reactor<R: Runtime, F: DecryptingReactorInner, B: EncryptingReactorInner> {
     /// The process-unique identifier of this circuit.
     ///
     /// Used for logging.
@@ -405,7 +405,7 @@ pub(crate) trait ControlHandler {
 }
 
 #[allow(unused)] // TODO(relay)
-impl<R: Runtime, F: ForwardHandler + ControlHandler, B: BackwardHandler + ControlHandler>
+impl<R: Runtime, F: DecryptingReactorInner + ControlHandler, B: EncryptingReactorInner + ControlHandler>
     Reactor<R, F, B>
 {
     /// Create a new circuit reactor.
