@@ -44,6 +44,7 @@ digest = "0.11.3"
 educe = "0.8.2"
 itertools = "0.15.0"
 paste = "1.0.15"
+libc = "0.2"
 thiserror = "2"
 tor-checkable = { path = "../tor-checkable", version = "0.49.0" }
 tor-dirauth = { path = "../tor-dirauth", version = "0.49.0" }
