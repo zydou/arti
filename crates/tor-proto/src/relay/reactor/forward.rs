@@ -356,7 +356,7 @@ impl ForwardHandler for Forward {
         }
     }
 
-    async fn handle_forward_cell<R: Runtime>(
+    async fn maybe_handle_cell<R: Runtime>(
         &mut self,
         circ_state: &CircuitState<R>,
         cell: RelayCircChanMsg,

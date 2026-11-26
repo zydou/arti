@@ -217,7 +217,7 @@ pub(crate) trait ForwardHandler: ControlHandler {
         msg: UnparsedRelayMsg,
     ) -> StdResult<(), ReactorError>;
 
-    /// Handle a forward (TODO terminology) cell.
+    /// Try to handle a ChanMsg that arrived on this circuit.
     ///
     /// The cell is
     ///   - moving from the client towards the exit, if we're a relay
@@ -227,7 +227,8 @@ pub(crate) trait ForwardHandler: ControlHandler {
     /// or a [`DecodedRelayCell`], if the cell was successfully decoded.
     ///
     /// Returns `None` if the cell was handled internally by this handler.
-    async fn handle_forward_cell<R: Runtime>(
+    /// Returns `Some` if the cell needs to be handled by the base reactor.
+    async fn maybe_handle_cell<R: Runtime>(
         &mut self,
         circ_state: &CircuitState<R>,
         cell: Self::CircChanMsg,
@@ -337,7 +338,7 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
                 self.metrics.forward_cell_read();
 
                 let cell: F::CircChanMsg = cell.try_into()?;
-                let Some(decoded_cell) = self.inner.handle_forward_cell(&self.circ_state, cell).await? else {
+                let Some(decoded_cell) = self.inner.maybe_handle_cell(&self.circ_state, cell).await? else {
                     return Ok(());
                 };
 
