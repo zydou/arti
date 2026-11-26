@@ -2,8 +2,8 @@
 
 use crate::circuit::UniqId;
 use crate::circuit::metrics::CircuitMetrics;
-use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::circuit::reactor::circ_state::CircuitState;
+use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::circuit::reactor::macros::derive_deftly_template_CircuitReactor;
 use crate::circuit::reactor::stream;
 use crate::circuit::reactor::{ControlHandler, ReactorResultChannel};

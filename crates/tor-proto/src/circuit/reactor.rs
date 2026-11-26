@@ -222,9 +222,9 @@
 //! [multi-reactor circuit subsystem]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/dev/notes/relay-conflux.md
 //! [`StreamReactor`]: stream::StreamReactor
 
-pub(crate) mod encrypt;
 pub(crate) mod circ_state;
 pub(crate) mod decrypt;
+pub(crate) mod encrypt;
 pub(crate) mod macros;
 pub(crate) mod stream;
 
@@ -242,9 +242,9 @@ use tor_rtcompat::{DynTimeProvider, Runtime};
 
 use crate::channel::Channel;
 use crate::circuit::metrics::CircuitMetrics;
-use crate::circuit::reactor::encrypt::BackwardHandler;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::decrypt::ForwardHandler;
+use crate::circuit::reactor::encrypt::BackwardHandler;
 use crate::circuit::reactor::stream::ReadyStreamMsg;
 use crate::circuit::{CircuitRxReceiver, UniqId};
 use crate::memquota::CircuitAccount;
@@ -253,8 +253,8 @@ use crate::util::err::ReactorError;
 // TODO(circpad): once padding is stabilized, the padding module will be moved out of client.
 use crate::client::circuit::padding::{PaddingController, PaddingEventStream};
 
-use encrypt::EncryptingReactor;
 use decrypt::DecryptingReactor;
+use encrypt::EncryptingReactor;
 use macros::derive_deftly_template_CircuitReactor;
 
 /// The type of a oneshot channel used to inform reactor of the result of an operation.

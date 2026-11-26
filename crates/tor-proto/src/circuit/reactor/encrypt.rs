@@ -651,7 +651,10 @@ impl<B: BackwardHandler> EncryptingReactor<B> {
     }
 
     /// Handle a command sent to us by the forward reactor.
-    async fn handle_reactor_cmd(&mut self, msg: EncryptingReactorCmd) -> StdResult<(), ReactorError> {
+    async fn handle_reactor_cmd(
+        &mut self,
+        msg: EncryptingReactorCmd,
+    ) -> StdResult<(), ReactorError> {
         use EncryptingReactorCmd::*;
 
         match msg {

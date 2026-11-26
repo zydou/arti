@@ -29,7 +29,7 @@ use tor_memquota::derive_deftly_template_HasMemoryCost;
 
 use crate::Error;
 use crate::circuit::celltypes::derive_deftly_template_RestrictedChanMsgSet;
-use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, encrypt, decrypt};
+use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, decrypt, encrypt};
 use crate::relay::reactor::backward::Backward;
 use crate::relay::reactor::forward::Forward;
 use crate::stream::incoming::IncomingStreamRequestFilter;
