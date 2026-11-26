@@ -389,6 +389,8 @@ dependencies = [
  "tor-error",
  "tor-llcrypto",
  "tor-netdoc",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
