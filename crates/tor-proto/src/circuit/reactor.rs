@@ -405,8 +405,11 @@ pub(crate) trait ControlHandler {
 }
 
 #[allow(unused)] // TODO(relay)
-impl<R: Runtime, F: DecryptingReactorInner + ControlHandler, B: EncryptingReactorInner + ControlHandler>
-    Reactor<R, F, B>
+impl<
+    R: Runtime,
+    F: DecryptingReactorInner + ControlHandler,
+    B: EncryptingReactorInner + ControlHandler,
+> Reactor<R, F, B>
 {
     /// Create a new circuit reactor.
     ///
