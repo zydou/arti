@@ -2,7 +2,7 @@
 
 use crate::circuit::UniqId;
 use crate::circuit::reactor::ControlHandler;
-use crate::circuit::reactor::backward::{BackwardCellDisposition, BackwardHandler};
+use crate::circuit::reactor::backward::BackwardHandler;
 use crate::crypto::cell::{InboundRelayLayer, RelayCellBody};
 use crate::relay::RelayCircChanMsg;
 use crate::util::err::ReactorError;
@@ -54,7 +54,7 @@ impl BackwardHandler for Backward {
         circ_uniq_id: UniqId,
         circ_id: CircId,
         cell: RelayCircChanMsg,
-    ) -> StdResult<BackwardCellDisposition, ReactorError> {
+    ) -> StdResult<AnyChanMsg, ReactorError> {
         let disp = match cell {
             RelayCircChanMsg::Relay(c) => {
                 let body = c.into_relay_body();
@@ -63,9 +63,7 @@ impl BackwardHandler for Backward {
                 self.crypto_in
                     .encrypt_inbound(ChanCmd::RELAY, &mut relay_body);
 
-                let cell = AnyChanMsg::Relay(Relay::from(BoxedCellBody::from(relay_body)));
-
-                BackwardCellDisposition::Forward(cell)
+                AnyChanMsg::Relay(Relay::from(BoxedCellBody::from(relay_body)))
             }
             RelayCircChanMsg::RelayEarly(_) => {
                 return Err(ReactorError::Err(Error::CircProto(

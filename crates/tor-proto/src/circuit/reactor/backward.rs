@@ -180,19 +180,13 @@ pub(crate) trait BackwardHandler: ControlHandler {
     /// Handle a cell that was read from the Tor outbound channel.
     ///
     /// Returns an error if the cell should cause the reactor to shut down,
-    /// or a [`BackwardCellDisposition`] specifying how it should be handled.
+    /// or a cell ready to be forwarded in the opposite direction.
     fn handle_backward_cell(
         &mut self,
         circ_uniq_id: UniqId,
         circ_id: CircId,
         cell: Self::CircChanMsg,
-    ) -> StdResult<BackwardCellDisposition, ReactorError>;
-}
-
-/// What action to take in response to a cell arriving on our outbound Tor channel.
-pub(crate) enum BackwardCellDisposition {
-    /// Forward the cell, writing it to the inbound Tor channel.
-    Forward(AnyChanMsg),
+    ) -> StdResult<AnyChanMsg, ReactorError>;
 }
 
 impl<B: BackwardHandler> BackwardReactor<B> {
@@ -846,21 +840,17 @@ impl<B: BackwardHandler> BackwardReactor<B> {
 
     /// Handle a backward cell (moving from the exit towards the client).
     async fn handle_backward_cell(&mut self, cell: B::CircChanMsg) -> StdResult<(), ReactorError> {
-        match self
+        let cell = self
             .inner
-            .handle_backward_cell(self.unique_id, self.circ_id, cell)?
-        {
-            BackwardCellDisposition::Forward(cell) => {
-                let cell = AnyChanCell::new(Some(self.circ_id), cell);
-                self.inbound_chan_tx
-                    .send((cell, None))
-                    .await
-                    .map_err(ReactorError::Err)?;
-                // TODO(relay): This assumes cells travel in the backward direction.
-                self.metrics.backward_cell_written();
-                Ok(())
-            }
-        }
+            .handle_backward_cell(self.unique_id, self.circ_id, cell)?;
+        let cell = AnyChanCell::new(Some(self.circ_id), cell);
+        self.inbound_chan_tx
+            .send((cell, None))
+            .await
+            .map_err(ReactorError::Err)?;
+        // TODO(relay): This assumes cells travel in the backward direction.
+        self.metrics.backward_cell_written();
+        Ok(())
     }
 }
 
