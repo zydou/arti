@@ -224,14 +224,14 @@ pub(crate) trait ForwardHandler: ControlHandler {
     ///   - moving from the guard towards us, if we're a client
     ///
     /// Returns an error if the cell should cause the reactor to shut down,
-    /// or a [`ForwardCellDisposition`] specifying how it should be handled.
+    /// or a [`DecodedRelayCell`], if the cell was successfully decoded.
     ///
     /// Returns `None` if the cell was handled internally by this handler.
     async fn handle_forward_cell<R: Runtime>(
         &mut self,
         circ_state: &CircuitState<R>,
         cell: Self::CircChanMsg,
-    ) -> StdResult<Option<ForwardCellDisposition>, ReactorError>;
+    ) -> StdResult<Option<DecodedRelayCell>, ReactorError>;
 
     /// Handle an implementation-specific circuit event.
     ///
@@ -248,19 +248,16 @@ pub(crate) trait ForwardHandler: ControlHandler {
     async fn outbound_chan_ready(&mut self) -> Result<()>;
 }
 
-/// What action to take in response to a cell arriving on our inbound Tor channel.
-pub(crate) enum ForwardCellDisposition {
-    /// Handle a decoded RELAY or RELAY_EARLY cell in the [`ForwardReactor`].
-    HandleRecognizedRelay {
-        /// The decoded cell.
-        cell: RelayCellDecoderResult,
-        /// Whether this was a RELAY_EARLY.
-        early: bool,
-        /// The hop this cell was for.
-        hopnum: Option<HopNum>,
-        /// The SENDME tag.
-        tag: SendmeTag,
-    },
+/// A decoded RELAY or RELAY_EARLY cell.
+pub(crate) struct DecodedRelayCell {
+    /// The decoded cell.
+    pub(crate) cell: RelayCellDecoderResult,
+    /// Whether this was a RELAY_EARLY.
+    pub(crate) early: bool,
+    /// The hop this cell was for.
+    pub(crate) hopnum: Option<HopNum>,
+    /// The SENDME tag.
+    pub(crate) tag: SendmeTag,
 }
 
 impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
@@ -340,15 +337,12 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
                 self.metrics.forward_cell_read();
 
                 let cell: F::CircChanMsg = cell.try_into()?;
-                let Some(disp) = self.inner.handle_forward_cell(&self.circ_state, cell).await? else {
+                let Some(decoded_cell) = self.inner.handle_forward_cell(&self.circ_state, cell).await? else {
                     return Ok(());
                 };
 
-                match disp {
-                    ForwardCellDisposition::HandleRecognizedRelay { cell, early, hopnum, tag } => {
-                        self.handle_relay_cell(cell, early, hopnum, tag).await
-                    }
-                }
+                let DecodedRelayCell { cell, early, hopnum, tag } = decoded_cell;
+                self.handle_relay_cell(cell, early, hopnum, tag).await
             },
         }
     }

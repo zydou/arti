@@ -12,7 +12,7 @@ use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::backward::BackwardReactorCmd;
 use crate::circuit::reactor::circ_state::CircuitState;
-use crate::circuit::reactor::forward::{ForwardCellDisposition, ForwardHandler};
+use crate::circuit::reactor::forward::{DecodedRelayCell, ForwardHandler};
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
 use crate::relay::RelayCircChanMsg;
@@ -234,7 +234,7 @@ impl Forward {
         &mut self,
         circ_state: &CircuitState<R>,
         cell: RelayMaybeEarlyChanMsg,
-    ) -> StdResult<Option<ForwardCellDisposition>, ReactorError> {
+    ) -> StdResult<Option<DecodedRelayCell>, ReactorError> {
         let early = matches!(cell, RelayMaybeEarlyChanMsg::RelayEarly(_));
 
         if early {
@@ -256,7 +256,7 @@ impl Forward {
             CellDecodeResult::Recognized(tag, res) => (tag, res),
         };
 
-        Ok(Some(ForwardCellDisposition::HandleRecognizedRelay {
+        Ok(Some(DecodedRelayCell {
             cell: decode_res,
             early,
             hopnum,
@@ -360,7 +360,7 @@ impl ForwardHandler for Forward {
         &mut self,
         circ_state: &CircuitState<R>,
         cell: RelayCircChanMsg,
-    ) -> StdResult<Option<ForwardCellDisposition>, ReactorError> {
+    ) -> StdResult<Option<DecodedRelayCell>, ReactorError> {
         use RelayCircChanMsg::*;
 
         match cell {
