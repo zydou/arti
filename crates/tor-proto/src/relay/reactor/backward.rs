@@ -38,7 +38,7 @@ impl Backward {
 impl BackwardHandler for Backward {
     type CircChanMsg = RelayCircChanMsg;
 
-    fn encrypt_relay_cell(
+    fn originate_relay_cell(
         &mut self,
         cmd: ChanCmd,
         body: &mut RelayCellBody,
@@ -49,7 +49,7 @@ impl BackwardHandler for Backward {
         self.crypto_in.originate(cmd, body)
     }
 
-    fn handle_backward_cell(
+    fn encrypt_clientbound_cell(
         &mut self,
         circ_uniq_id: UniqId,
         circ_id: CircId,

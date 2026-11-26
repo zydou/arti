@@ -169,19 +169,21 @@ pub(crate) trait BackwardHandler: ControlHandler {
     /// The subclass of ChanMsg that can arrive on this type of circuit.
     type CircChanMsg: TryFrom<AnyChanMsg, Error = crate::Error> + Send;
 
-    /// Encrypt a RelayCellBody that is moving in the backward direction.
-    fn encrypt_relay_cell(
+    /// Encrypt a RelayCellBody that originates from us.
+    fn originate_relay_cell(
         &mut self,
         cmd: ChanCmd,
         body: &mut RelayCellBody,
         hop: Option<HopNum>,
     ) -> SendmeTag;
 
-    /// Handle a cell that was read from the Tor outbound channel.
+    /// Encrypt a client-bound cell that did not originate from us.
     ///
-    /// Returns an error if the cell should cause the reactor to shut down,
-    /// or a cell ready to be forwarded in the opposite direction.
-    fn handle_backward_cell(
+    /// Returns the cell to forward towards the client,
+    /// or an error if the reactor should shut down.
+    ///
+    /// Relay-only.
+    fn encrypt_clientbound_cell(
         &mut self,
         circ_uniq_id: UniqId,
         circ_id: CircId,
@@ -619,7 +621,7 @@ impl<B: BackwardHandler> BackwardReactor<B> {
         use CircuitEvent::*;
 
         match event {
-            Cell(cell) => self.handle_backward_cell(cell).await,
+            Cell(cell) => self.handle_clientbound_cell(cell).await,
             Send(msg) => {
                 let ReadyStreamMsg {
                     hop,
@@ -766,7 +768,7 @@ impl<B: BackwardHandler> BackwardReactor<B> {
         };
 
         // Use the implementation-dependent encryption logic
-        let tag = self.inner.encrypt_relay_cell(cmd, &mut body, hop);
+        let tag = self.inner.originate_relay_cell(cmd, &mut body, hop);
         let msg = Relay::from(BoxedCellBody::from(body));
         let msg = if early {
             AnyChanMsg::RelayEarly(msg.into())
@@ -838,11 +840,13 @@ impl<B: BackwardHandler> BackwardReactor<B> {
         Ok(())
     }
 
-    /// Handle a backward cell (moving from the exit towards the client).
-    async fn handle_backward_cell(&mut self, cell: B::CircChanMsg) -> StdResult<(), ReactorError> {
+    /// Handle a client-bound cell (moving from the exit towards the client).
+    ///
+    /// Relay-only.
+    async fn handle_clientbound_cell(&mut self, cell: B::CircChanMsg) -> StdResult<(), ReactorError> {
         let cell = self
             .inner
-            .handle_backward_cell(self.unique_id, self.circ_id, cell)?;
+            .encrypt_clientbound_cell(self.unique_id, self.circ_id, cell)?;
         let cell = AnyChanCell::new(Some(self.circ_id), cell);
         self.inbound_chan_tx
             .send((cell, None))
