@@ -466,7 +466,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // leaves too much room for wrong/weird behavior.
         let consensus = db::read_tx(pool, |tx| self.recent_consensus(tx, now))??
             .ok_or_else(|| internal!("database externally modified?"))?;
-        let ttl = consensus.ttl(rng);
+        // XXX: Replace with ConsensusMeta::serve_until once we have added it.
+        let ttl = todo!();
         let futile = Box::new(FutileDescriptors::default());
 
         *data = ConsensusBoundData::Verified {

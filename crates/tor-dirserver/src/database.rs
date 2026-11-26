@@ -58,14 +58,12 @@ use educe::Educe;
 use flate2::write::{DeflateEncoder, GzEncoder};
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
-use rand::Rng;
 use rusqlite::{
     OptionalExtension, ToSql, Transaction, TransactionBehavior, named_params, params,
     types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, Value, ValueRef},
 };
 use saturating_time::SaturatingTime;
 use thiserror::Error;
-use tor_basic_utils::RngExt;
 use tor_error::{internal, into_internal};
 use tor_netdoc::doc::{authcert::AuthCert, netstatus::ConsensusFlavor};
 
@@ -451,21 +449,6 @@ impl<T: FlavoredConsensusUnverified> ConsensusMeta<T> {
         })?;
         let raw = String::from_utf8(raw).map_err(into_internal!("utf-8 constraint violated?"))?;
         Ok(raw)
-    }
-
-    /// Calculates the [`Timestamp`] at which the authorities will be queried again.
-    ///
-    /// # Specifications
-    ///
-    /// * <https://spec.torproject.org/dir-spec/directory-cache-operation.html#download-ns-from-auth>
-    pub(crate) fn ttl<R: Rng>(&self, rng: &mut R) -> Timestamp {
-        assert!(self.valid_after < self.fresh_until);
-        assert!(self.fresh_until < self.valid_until);
-
-        let offset = rng
-            .gen_range_checked(0..=((self.fresh_until - self.valid_after).as_secs() / 2))
-            .expect("invalid range?");
-        (self.fresh_until + Duration::from_secs(offset)).min(self.valid_until)
     }
 
     /// Returns the missing router descriptors for this consensus.
@@ -1265,7 +1248,6 @@ mod test {
     use rusqlite::Connection;
     use strum::IntoEnumIterator;
     use tempfile::tempdir;
-    use tor_basic_utils::test_rng::testing_rng;
     use tor_netdoc::doc::netstatus::{md, plain};
 
     use crate::testdata2::{self, current_consensus_ns};
@@ -1639,32 +1621,6 @@ mod test {
         let missing_descs = meta.missing_routers(&tx, iter::empty(), None).unwrap();
         let missing_descs2 = body.routers.iter().map(|r| Sha1(*r.doc_digest())).collect();
         assert_eq!(missing_descs, missing_descs2);
-    }
-
-    /// Tests whether the timeout computation lies within the proper interval.
-    ///
-    /// Because this involves randomness, it performs the test several thousand
-    /// times.  This should be okay performance wise, as it takes about ~250ms
-    /// with a debug build on my machine.
-    #[test]
-    fn sync_timeout() {
-        // We repeat the tests a few thousand times to go over many random values.
-        let docid = Sha256::digest(testdata2::current_consensus_ns().2.as_bytes());
-        let lifetime = testdata2::current_consensus_ns().0.preamble.lifetime;
-        let sha3_256 = testdata2::consensus_sha3(testdata2::current_consensus_ns().2);
-        let cons = ConsensusMeta::<Plain> {
-            docid,
-            sha3_256,
-            valid_after: lifetime.valid_after.0.into(),
-            fresh_until: lifetime.fresh_until.0.into(),
-            valid_until: lifetime.valid_until.0.into(),
-            flavor: Default::default(),
-        };
-        for _ in 0..10000 {
-            let when = cons.ttl(&mut testing_rng());
-            assert!(when >= cons.fresh_until);
-            assert!(when <= cons.fresh_until + (cons.fresh_until - cons.valid_after) / 2);
-        }
     }
 
     /// Tests whether the missing router descriptor queue is computed properly.
