@@ -2,7 +2,7 @@
 
 use crate::circuit::UniqId;
 use crate::circuit::reactor::ControlHandler;
-use crate::circuit::reactor::backward::BackwardHandler;
+use crate::circuit::reactor::encrypt::BackwardHandler;
 use crate::crypto::cell::{InboundRelayLayer, RelayCellBody};
 use crate::relay::RelayCircChanMsg;
 use crate::util::err::ReactorError;

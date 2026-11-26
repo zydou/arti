@@ -91,14 +91,14 @@ pub(crate) struct StreamReactor {
     /// Receiver for Tor stream data that need to be delivered to a Tor stream.
     ///
     /// The sender is in the [`CircuitState`](super::circ_state::CircuitState) of the
-    /// [`ForwardReactor`](super::ForwardReactor), which will forward all cells
+    /// [`DecryptingReactor`](super::DecryptingReactor), which will forward all cells
     /// carrying Tor stream data to us.
     ///
     /// This serves a dual purpose:
     ///
-    ///   * it enables the `ForwardReactor` to deliver Tor stream data received from the client
-    ///   * it lets the `StreamReactor` know if the `ForwardReactor` has shut down:
-    ///     we select! on this MPSC channel in the main loop, so if the `ForwardReactor`
+    ///   * it enables the `DecryptingReactor` to deliver Tor stream data received from the client
+    ///   * it lets the `StreamReactor` know if the `DecryptingReactor` has shut down:
+    ///     we select! on this MPSC channel in the main loop, so if the `DecryptingReactor`
     ///     shuts down, we will get EOS upon calling `.next()`)
     ///
     /// NOTE: The channel should have relatively little buffering in order
@@ -108,7 +108,7 @@ pub(crate) struct StreamReactor {
     /// If adding more than a relatively small amount of buffering,
     /// we'll need to consider that buffering in the flow control code somehow.
     cell_rx: mpsc::Receiver<CtrlMsg>,
-    /// Sender for sending Tor stream data to [`BackwardReactor`](super::BackwardReactor).
+    /// Sender for sending Tor stream data to [`EncryptingReactor`](super::EncryptingReactor).
     bwd_tx: mpsc::Sender<ReadyStreamMsg>,
     /// A handler for incoming streams.
     ///
@@ -167,7 +167,7 @@ impl StreamReactor {
     /// Polls the stream map for messages
     /// that need to be delivered to the other endpoint,
     /// and the `cells_rx` MPSC stream for stream messages received
-    /// from the `ForwardReactor` that need to be delivered to the application streams.
+    /// from the `DecryptingReactor` that need to be delivered to the application streams.
     async fn run_once(&mut self) -> StdResult<(), ReactorError> {
         // Garbage-collect all halfstreams that have expired.
         //
@@ -190,14 +190,14 @@ impl StreamReactor {
             // Note: this does not block outgoing flow-control messages:
             //
             //   * circuit SENDMEs are initiated by the forward reactor,
-            //     by sending a BackwardReactorCmd::SendRelayMsg to BWD,
+            //     by sending a EncryptingReactorCmd::SendRelayMsg to BWD,
             //   * stream SENDMEs will be initiated by StreamTarget::send_sendme(),
             //     by sending a control message to the reactor
             //     (TODO(relay): not yet implemented)
             //   * XOFFs are sent in response to messages on streams
             //     (i.e. RELAY messages with non-zero stream IDs).
             //     These messages are delivered to us by the forward reactor
-            //     inside BackwardReactorCmd::HandleMsg
+            //     inside EncryptingReactorCmd::HandleMsg
             //   * XON will be initiated by StreamTarget::drain_rate_update(),
             //     by sending a control message to the reactor
             //     (TODO(relay): not yet implemented)

@@ -17,15 +17,15 @@
 //!
 //!   * [`StreamReactor`] (one per hop): handles all messages arriving to,
 //!     and coming from the streams of a given hop. The ready stream messages
-//!     are sent to the [`BackwardReactor`]
-//!   * [`ForwardReactor`]: handles incoming cells arriving on the
+//!     are sent to the [`EncryptingReactor`]
+//!   * [`DecryptingReactor`]: handles incoming cells arriving on the
 //!     "inbound" Tor channel (towards the guard, if we are a client, or towards
 //!     the client, if we are a relay). If we are a client, it moves stream messages
 //!     towards the corresponding [`StreamReactor`]. If we are a relay,
 //!     in addition to sending any stream messages to the `StreamReactor`,
 //!     this reactor also moves cells in the forward direction
 //!     (from the client towards the exit)
-//!   * [`BackwardReactor`]: writes cells to the "inbound" Tor channel:
+//!   * [`EncryptingReactor`]: writes cells to the "inbound" Tor channel:
 //!     towards the client if we are a relay, or the towards the exit
 //!     if we are a client.
 //!
@@ -41,7 +41,7 @@
 //!   |                 |                           |
 //!   |                 |                           |
 //!   |                 |                           v
-//! relay      BackwardReactorCmd            StreamReactor
+//! relay      EncryptingReactorCmd            StreamReactor
 //!   ^             <MPSC (0)>                      |
 //!   |                 |                           |
 //!   |                 |                           |
@@ -60,7 +60,7 @@
 //!   |                 |                           |
 //!   |                 |                           |
 //!   |                 |                           v
-//! client      BackwardReactorCmd                relay
+//! client      EncryptingReactorCmd                relay
 //! or relay        <MPSC (0)>                      |
 //!   ^                 |                           |
 //!   |                 |                           |
@@ -70,8 +70,8 @@
 //!   +--------------- BWD <------------------------+
 //! ```
 //!
-//! On the client-side the `ForwardReactor` reads cells from the Tor channel to the guard,
-//! and the `BackwardReactor` writes to it.
+//! On the client-side the `DecryptingReactor` reads cells from the Tor channel to the guard,
+//! and the `EncryptingReactor` writes to it.
 //!
 //! ```text
 //!   +--------------- FWD <--------------------+
@@ -79,7 +79,7 @@
 //!   |                 |                       |
 //!   |                 |                       |
 //!   v                 |                       |
-//! StreamReactor  BackwardReactorCmd         guard
+//! StreamReactor  EncryptingReactorCmd         guard
 //!   |               <MPSC (0)>                ^
 //!   |                 |                       |
 //!   |                 |                       |
@@ -99,7 +99,7 @@
 //!   |       |       |             |                     |
 //!   |       |       |             |                     |
 //!   v       v       v             |                     |
-//!  SR      SR      SR           BackwardReactorCmd    guard
+//!  SR      SR      SR           EncryptingReactorCmd    guard
 //! (hop 4) (hop 3)  (hop 2)      <MPSC (0)>              ^
 //!   |       |       |             |                     |
 //!   |       |       |             |                     |
@@ -121,18 +121,18 @@
 //! such that each reactor holds an `inbound_chan_rx` stream (for reading)
 //! and a `inbound_chan_tx` sink (for writing):
 //!
-//!  * `ForwardReactor` holds the reading end of the inbound
+//!  * `DecryptingReactor` holds the reading end of the inbound
 //!    (coming from the client, if we are a relay, or coming from the guard, if we are a client)
 //!    Tor channel, and the writing end of the outbound (towards the exit, if we are a middle relay)
 //!    Tor channel, if there is one
-//!  * `BackwardReactor` holds the reading end of the outbound channel, if there is one,
+//!  * `EncryptingReactor` holds the reading end of the outbound channel, if there is one,
 //!    and the writing end of the inbound channel, if there is one
 //!
-//! #### `ForwardReactor`
+//! #### `DecryptingReactor`
 //!
 //! It handles forward cells, by delegating to the implementation-dependent
 //! [`ForwardHandler::handle_forward_cell`], which decides
-//! whether the cell needs to be handled in `ForwardReactor`,
+//! whether the cell needs to be handled in `DecryptingReactor`,
 //! or in the `ForwardHandler` itself.
 //!
 //! More concretely:
@@ -175,8 +175,8 @@
 //!
 //! | RELAY cmd         | Received in | Handled in | Description                            |
 //! |-------------------|-------------|------------|----------------------------------------|
-//! | SENDME            | F           | B          | Sent to BackwardReactor for handling   |
-//! |                   |             |            | (BackwardReactorCmd::HandleSendme)     |
+//! | SENDME            | F           | B          | Sent to EncryptingReactor for handling   |
+//! |                   |             |            | (EncryptingReactorCmd::HandleSendme)     |
 //! |                   |             |            | because the forward reactor doesn't    |
 //! |                   |             |            | have access to the inbound_chan_tx part|
 //! |                   |             |            | of the inbound (towards the client)    |
@@ -192,7 +192,7 @@
 //! |-------------------|-------------|------------|----------------------------------------|
 //! ```
 //!
-//! #### `BackwardReactor`
+//! #### `EncryptingReactor`
 //!
 //! It handles
 //!
@@ -222,9 +222,9 @@
 //! [multi-reactor circuit subsystem]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/dev/notes/relay-conflux.md
 //! [`StreamReactor`]: stream::StreamReactor
 
-pub(crate) mod backward;
+pub(crate) mod encrypt;
 pub(crate) mod circ_state;
-pub(crate) mod forward;
+pub(crate) mod decrypt;
 pub(crate) mod macros;
 pub(crate) mod stream;
 
@@ -242,9 +242,9 @@ use tor_rtcompat::{DynTimeProvider, Runtime};
 
 use crate::channel::Channel;
 use crate::circuit::metrics::CircuitMetrics;
-use crate::circuit::reactor::backward::BackwardHandler;
+use crate::circuit::reactor::encrypt::BackwardHandler;
 use crate::circuit::reactor::circ_state::CircuitState;
-use crate::circuit::reactor::forward::ForwardHandler;
+use crate::circuit::reactor::decrypt::ForwardHandler;
 use crate::circuit::reactor::stream::ReadyStreamMsg;
 use crate::circuit::{CircuitRxReceiver, UniqId};
 use crate::memquota::CircuitAccount;
@@ -253,8 +253,8 @@ use crate::util::err::ReactorError;
 // TODO(circpad): once padding is stabilized, the padding module will be moved out of client.
 use crate::client::circuit::padding::{PaddingController, PaddingEventStream};
 
-use backward::BackwardReactor;
-use forward::ForwardReactor;
+use encrypt::EncryptingReactor;
+use decrypt::DecryptingReactor;
 use macros::derive_deftly_template_CircuitReactor;
 
 /// The type of a oneshot channel used to inform reactor of the result of an operation.
@@ -285,9 +285,9 @@ pub(crate) struct CircReactorHandle<F: ForwardHandler, B: BackwardHandler> {
 #[allow(unused)] // TODO(relay)
 pub(crate) enum CtrlCmd<F, B> {
     /// A control command for the forward reactor.
-    Forward(forward::CtrlCmd<F>),
+    Forward(decrypt::CtrlCmd<F>),
     /// A control command for the backward reactor.
-    Backward(backward::CtrlCmd<B>),
+    Backward(encrypt::CtrlCmd<B>),
     /// Shut down the reactor.
     Shutdown,
 }
@@ -297,9 +297,9 @@ pub(crate) enum CtrlCmd<F, B> {
 #[derive(derive_more::From)]
 pub(crate) enum CtrlMsg<F, B> {
     /// A control message for the forward reactor.
-    Forward(forward::CtrlMsg<F>),
+    Forward(decrypt::CtrlMsg<F>),
     /// A control message for the backward reactor.
-    Backward(backward::CtrlMsg<B>),
+    Backward(encrypt::CtrlMsg<B>),
 }
 
 /// The entry point of the circuit reactor subsystem.
@@ -322,14 +322,14 @@ pub(crate) struct Reactor<R: Runtime, F: ForwardHandler, B: BackwardHandler> {
     ///   * incoming cells (coming from the guard), if we are a client
     ///
     /// Optional so we can move it out of self in run().
-    forward: Option<ForwardReactor<R, F>>,
+    forward: Option<DecryptingReactor<R, F>>,
     /// The reactor for handling
     ///
     ///   * cells moving in the backward direction (from the exit towards client), if we are a relay
     ///   * outgoing cells (moving towards the guard), if we are a client
     ///
     /// Optional so we can move it out of self in run().
-    backward: Option<BackwardReactor<B>>,
+    backward: Option<EncryptingReactor<B>>,
     /// Receiver for control messages for this reactor, sent by reactor handle objects.
     control: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg, B::CtrlMsg>>,
     /// Receiver for command messages for this reactor, sent by reactor handle objects.
@@ -341,14 +341,14 @@ pub(crate) struct Reactor<R: Runtime, F: ForwardHandler, B: BackwardHandler> {
     /// ready (whereas `control` messages are not read until the `inbound_chan_tx` sink
     /// is ready to accept cells).
     command: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd, B::CtrlCmd>>,
-    /// Control channels for the [`ForwardReactor`].
+    /// Control channels for the [`DecryptingReactor`].
     ///
     /// Handles [`CtrlCmd::Forward`] and [`CtrlMsg::Forward`] messages.
-    fwd_ctrl: ReactorCtrl<forward::CtrlCmd<F::CtrlCmd>, forward::CtrlMsg<F::CtrlMsg>>,
-    /// Control channels for the [`BackwardReactor`].
+    fwd_ctrl: ReactorCtrl<decrypt::CtrlCmd<F::CtrlCmd>, decrypt::CtrlMsg<F::CtrlMsg>>,
+    /// Control channels for the [`EncryptingReactor`].
     ///
     /// Handles [`CtrlCmd::Backward`] and [`CtrlMsg::Backward`] messages.
-    bwd_ctrl: ReactorCtrl<backward::CtrlCmd<B::CtrlCmd>, backward::CtrlMsg<B::CtrlMsg>>,
+    bwd_ctrl: ReactorCtrl<encrypt::CtrlCmd<B::CtrlCmd>, encrypt::CtrlMsg<B::CtrlMsg>>,
     /// Shared circuit metrics.
     metrics: Arc<CircuitMetrics>,
 }
@@ -463,7 +463,7 @@ impl<R: Runtime, F: ForwardHandler + ControlHandler, B: BackwardHandler + Contro
         // Grab a handle to the shared part of the circuit state
         // (it's needed by the BWD)
         let shared = Arc::clone(circ_state.shared());
-        let forward = ForwardReactor::new(
+        let forward = DecryptingReactor::new(
             runtime.clone(),
             unique_id,
             circ_id,
@@ -479,7 +479,7 @@ impl<R: Runtime, F: ForwardHandler + ControlHandler, B: BackwardHandler + Contro
             Arc::clone(&metrics),
         );
 
-        let backward = BackwardReactor::new(
+        let backward = EncryptingReactor::new(
             runtime,
             channel,
             circ_id,

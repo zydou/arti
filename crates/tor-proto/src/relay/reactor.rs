@@ -30,7 +30,7 @@
 //! |            |             |                       | a protocol violation, because none of  |
 //! |            |             |                       | of our implementations send it.        |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | SENDME     | F           | B                     | Sent to BackwardReactor for handling.  |
+//! | SENDME     | F           | B                     | Sent to EncryptingReactor for handling.  |
 //! | (sid = 0)  |             |                       | See the [crate::circuit::reactor] docs |
 //! |------------|-------------|-----------------------|----------------------------------------|
 //! | Other      | F           | FH::handle_meta_msg() | Rejected as unrecognized               |

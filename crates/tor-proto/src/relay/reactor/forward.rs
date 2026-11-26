@@ -10,9 +10,9 @@ use crate::circuit::UniqId;
 use crate::circuit::celltypes::RelayMaybeEarlyChanMsg;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
-use crate::circuit::reactor::backward::BackwardReactorCmd;
+use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::circuit::reactor::circ_state::CircuitState;
-use crate::circuit::reactor::forward::{DecodedRelayCell, ForwardHandler};
+use crate::circuit::reactor::decrypt::{DecodedRelayCell, ForwardHandler};
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
 use crate::relay::RelayCircChanMsg;
@@ -212,7 +212,7 @@ impl Forward {
     fn handle_extend_result(
         &mut self,
         res: StdResult<ExtendResult, ReactorError>,
-    ) -> StdResult<Option<BackwardReactorCmd>, ReactorError> {
+    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
         let ExtendResult {
             extended2,
             outbound,
@@ -222,7 +222,7 @@ impl Forward {
         debug_assert!(matches!(self.extend_status, ExtendStatus::Pending));
         self.extend_status = ExtendStatus::Extended(outbound);
 
-        Ok(Some(BackwardReactorCmd::HandleCircuitExtended {
+        Ok(Some(EncryptingReactorCmd::HandleCircuitExtended {
             hop: None,
             extended2,
             outbound_chan_rx,
@@ -380,7 +380,7 @@ impl ForwardHandler for Forward {
     fn handle_event(
         &mut self,
         event: Self::CircEvent,
-    ) -> StdResult<Option<BackwardReactorCmd>, ReactorError> {
+    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
         match event {
             CircEvent::ExtendResult(res) => self.handle_extend_result(res),
         }
