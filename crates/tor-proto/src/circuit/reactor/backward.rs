@@ -843,7 +843,10 @@ impl<B: BackwardHandler> BackwardReactor<B> {
     /// Handle a client-bound cell (moving from the exit towards the client).
     ///
     /// Relay-only.
-    async fn handle_clientbound_cell(&mut self, cell: B::CircChanMsg) -> StdResult<(), ReactorError> {
+    async fn handle_clientbound_cell(
+        &mut self,
+        cell: B::CircChanMsg,
+    ) -> StdResult<(), ReactorError> {
         let cell = self
             .inner
             .encrypt_clientbound_cell(self.unique_id, self.circ_id, cell)?;
