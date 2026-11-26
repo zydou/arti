@@ -66,7 +66,7 @@ pub(crate) trait StreamHandler: Send + Sync + 'static {
 /// MPSC channel, and delivers them to the corresponding stream entries in the stream map.
 ///
 /// The local streams are polled from the main loop, and any ready messages are sent
-/// to the backward reactor over the `bwd_tx` MPSC channel for packaging and delivery.
+/// to the backward reactor over the `enc_tx` MPSC channel for packaging and delivery.
 ///
 /// Shuts downs down if an error occurs, or if the sending end
 /// of the `cell_rx` MPSC channel, i.e. the forward reactor, closes.
@@ -109,7 +109,7 @@ pub(crate) struct StreamReactor {
     /// we'll need to consider that buffering in the flow control code somehow.
     cell_rx: mpsc::Receiver<CtrlMsg>,
     /// Sender for sending Tor stream data to [`EncryptingReactor`](super::EncryptingReactor).
-    bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+    enc_tx: mpsc::Sender<ReadyStreamMsg>,
     /// A handler for incoming streams.
     ///
     /// Set to `None` if incoming streams are not allowed on this circuit.
@@ -139,7 +139,7 @@ impl StreamReactor {
         unique_id: UniqId,
         circ_id: CircId,
         cell_rx: mpsc::Receiver<CtrlMsg>,
-        bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+        enc_tx: mpsc::Sender<ReadyStreamMsg>,
         inner: Arc<dyn StreamHandler>,
         #[cfg(any(feature = "hs-service", feature = "relay"))] //
         incoming: Arc<Mutex<Option<IncomingStreamRequestHandler>>>,
@@ -155,7 +155,7 @@ impl StreamReactor {
             #[cfg(any(feature = "hs-service", feature = "relay"))]
             incoming,
             cell_rx,
-            bwd_tx,
+            enc_tx,
             inner,
             memquota,
             metrics,
@@ -306,10 +306,10 @@ impl StreamReactor {
     ) -> StdResult<(), ReactorError> {
         // We need to apply stream-level flow control *before* encoding the message.
         // May optionally return a message that needs to be sent back to the client.
-        let bwd_msg = self.handle_msg(sid, msg, cell_counts_toward_windows)?;
+        let enc_msg = self.handle_msg(sid, msg, cell_counts_toward_windows)?;
 
-        if let Some(bwd_msg) = bwd_msg {
-            self.send_msg_to_bwd(bwd_msg).await?;
+        if let Some(enc_msg) = enc_msg {
+            self.send_msg_to_bwd(enc_msg).await?;
         }
 
         Ok(())
@@ -622,7 +622,7 @@ impl StreamReactor {
             msg,
         };
 
-        self.bwd_tx
+        self.enc_tx
             .send(msg)
             .await
             .map_err(|_| ReactorError::Shutdown)?;

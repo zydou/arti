@@ -1211,14 +1211,14 @@ impl Reactor {
                     #[cfg(test)]
                     CtrlCmd::AddFakeHop {
                         relay_cell_format: format,
-                        fwd_lasthop,
+                        dec_lasthop,
                         rev_lasthop,
                         peer_id,
                         params,
                         done,
                     } => {
                         let leg = self.circuits.single_leg_mut()?;
-                        leg.handle_add_fake_hop(format, fwd_lasthop, rev_lasthop, peer_id, &params, done);
+                        leg.handle_add_fake_hop(format, dec_lasthop, rev_lasthop, peer_id, &params, done);
                         return Ok(())
                     },
                     _ => {

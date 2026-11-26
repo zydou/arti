@@ -52,7 +52,7 @@ pub(crate) struct CircuitState<R: Runtime> {
     /// The receiver is in BWD.
     ///
     /// A clone of this is passed to each spawned StreamReactor
-    bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+    enc_tx: mpsc::Sender<ReadyStreamMsg>,
     /// The shared parts of the circuit state.
     ///
     /// The backward reactor has a clone of this.
@@ -196,7 +196,7 @@ impl<R: Runtime> CircuitState<R> {
         unique_id: UniqId,
         circ_id: CircId,
         handler: S,
-        bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+        enc_tx: mpsc::Sender<ReadyStreamMsg>,
         incoming_handler: IncomingStreamRequestHandler,
         memquota: CircuitAccount,
         metrics: Arc<CircuitMetrics>,
@@ -209,7 +209,7 @@ impl<R: Runtime> CircuitState<R> {
             unique_id,
             circ_id,
             handler,
-            bwd_tx,
+            enc_tx,
             Some(incoming_handler),
             memquota,
             metrics,
@@ -225,7 +225,7 @@ impl<R: Runtime> CircuitState<R> {
         unique_id: UniqId,
         circ_id: CircId,
         handler: S,
-        bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+        enc_tx: mpsc::Sender<ReadyStreamMsg>,
         memquota: CircuitAccount,
         metrics: Arc<CircuitMetrics>,
     ) -> Self {
@@ -236,7 +236,7 @@ impl<R: Runtime> CircuitState<R> {
             unique_id,
             circ_id,
             handler,
-            bwd_tx,
+            enc_tx,
             #[cfg(any(feature = "hs-service", feature = "relay"))]
             None,
             memquota,
@@ -252,7 +252,7 @@ impl<R: Runtime> CircuitState<R> {
         unique_id: UniqId,
         circ_id: CircId,
         handler: S,
-        bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+        enc_tx: mpsc::Sender<ReadyStreamMsg>,
         #[cfg(any(feature = "hs-service", feature = "relay"))] incoming_handler: Option<
             IncomingStreamRequestHandler,
         >,
@@ -275,7 +275,7 @@ impl<R: Runtime> CircuitState<R> {
             runtime,
             shared,
             ctx,
-            bwd_tx,
+            enc_tx,
             memquota,
         }
     }
@@ -410,7 +410,7 @@ impl<R: Runtime> CircuitState<R> {
         // We should do *some* buffering here, and then figure out if we should it
         // up to memquota or not.
         #[allow(clippy::disallowed_methods)]
-        let (fwd_stream_tx, fwd_stream_rx) = mpsc::channel(0);
+        let (dec_stream_tx, dec_stream_rx) = mpsc::channel(0);
 
         let flow_ctrl_params = Arc::new(settings.flow_ctrl_params.clone());
         let relay_format = settings.relay_crypt_protocol().relay_cell_format();
@@ -422,8 +422,8 @@ impl<R: Runtime> CircuitState<R> {
             outbound,
             self.ctx.unique_id,
             self.ctx.circ_id,
-            fwd_stream_rx,
-            self.bwd_tx.clone(),
+            dec_stream_rx,
+            self.enc_tx.clone(),
             Arc::clone(&self.ctx.handler),
             #[cfg(any(feature = "hs-service", feature = "relay"))]
             Arc::clone(&self.ctx.incoming),
@@ -440,6 +440,6 @@ impl<R: Runtime> CircuitState<R> {
                 cause: e.into(),
             })?;
 
-        Ok(fwd_stream_tx)
+        Ok(dec_stream_tx)
     }
 }

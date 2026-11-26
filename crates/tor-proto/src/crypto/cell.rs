@@ -479,7 +479,7 @@ mod test {
     }
 
     /// Helper: Test a single-hop message, forward from the client.
-    fn test_fwd_one_hop<CS, RS, CF, CB, RF, RB>(format: RelayCellFormat)
+    fn test_dec_one_hop<CS, RS, CF, CB, RF, RB>(format: RelayCellFormat)
     where
         CS: CryptInit + ClientLayer<CF, CB>,
         RS: CryptInit + RelayLayer<RF, RB>,
@@ -542,7 +542,7 @@ mod test {
         }
     }
 
-    fn test_fwd_three_hops_leaky<CS, RS, CF, CB, RF, RB>(format: RelayCellFormat)
+    fn test_dec_three_hops_leaky<CS, RS, CF, CB, RF, RB>(format: RelayCellFormat)
     where
         CS: CryptInit + ClientLayer<CF, CB>,
         RS: CryptInit + RelayLayer<RF, RB>,
@@ -638,16 +638,16 @@ mod test {
         mod $modname {
             use super::*;
             #[test]
-            fn test_fwd_one_hop() {
-                super::test_fwd_one_hop::<$ctype, $rtype, _, _, _, _>($fmt);
+            fn test_dec_one_hop() {
+                super::test_dec_one_hop::<$ctype, $rtype, _, _, _, _>($fmt);
             }
             #[test]
             fn test_rev_one_hop() {
                 super::test_rev_one_hop::<$ctype, $rtype, _, _, _, _>($fmt);
             }
             #[test]
-            fn test_fwd_three_hops_leaky() {
-                super::test_fwd_three_hops_leaky::<$ctype, $rtype, _, _, _, _>($fmt);
+            fn test_dec_three_hops_leaky() {
+                super::test_dec_three_hops_leaky::<$ctype, $rtype, _, _, _, _>($fmt);
             }
             #[test]
             fn test_rev_three_hops_leaky() {

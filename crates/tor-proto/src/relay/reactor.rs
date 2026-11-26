@@ -235,14 +235,14 @@ impl<R: Runtime> Reactor<R> {
         // TODO(relay): currently we don't need buffering on this channel,
         // but we might need it if we start using it for more than just EXTENDED2 events
         #[allow(clippy::disallowed_methods)]
-        let (fwd_ev_tx, fwd_ev_rx) = mpsc::channel(0);
+        let (dec_ev_tx, dec_ev_rx) = mpsc::channel(0);
         let forward = Forward::new(
             channel,
             circ_id,
             unique_id,
             crypto_out,
             chan_provider,
-            fwd_ev_tx.clone(),
+            dec_ev_tx.clone(),
             memquota.clone(),
             Arc::clone(&metrics),
         );
@@ -260,8 +260,8 @@ impl<R: Runtime> Reactor<R> {
             padding_ctrl,
             padding_event_stream,
             stream_rx,
-            fwd_ev_rx,
-            fwd_ev_tx,
+            dec_ev_rx,
+            dec_ev_tx,
             memquota,
             metrics,
         );
@@ -701,11 +701,11 @@ pub(crate) mod test {
             // specifying whether the cell should be treated as recognized
             // or unrecognized
             self.recognized_tx.send(recognized).unwrap();
-            self.send_fwd_cmsg(rmsg_to_ccmsg(id, msg, early)).await;
+            self.send_dec_cmsg(rmsg_to_ccmsg(id, msg, early)).await;
         }
 
         /// Simulate the sending of a forward channel message through our relay.
-        async fn send_fwd_cmsg(&mut self, msg: chanmsg::AnyChanMsg) {
+        async fn send_dec_cmsg(&mut self, msg: chanmsg::AnyChanMsg) {
             let cell = ChanCell::new(Some(self.circid), msg);
             self.inbound_chan.tx.send(Ok(cell)).await.unwrap();
         }
@@ -1078,7 +1078,7 @@ pub(crate) mod test {
 
             // Simulate the client sending us a DESTROY cell
             let destroy = Destroy::new(DestroyReason::PROTOCOL);
-            ctrl.send_fwd_cmsg(destroy.into()).await;
+            ctrl.send_dec_cmsg(destroy.into()).await;
             rt.advance_until_stalled().await;
 
             assert!(logs_contain(

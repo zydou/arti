@@ -1402,7 +1402,7 @@ pub(crate) mod test {
             circ.command
                 .unbounded_send(CtrlCmd::AddFakeHop {
                     relay_cell_format,
-                    fwd_lasthop: idx == last_hop_num,
+                    dec_lasthop: idx == last_hop_num,
                     rev_lasthop: idx == u8::from(next_msg_from),
                     peer_id,
                     params: Box::new(params.clone()),

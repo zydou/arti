@@ -29,7 +29,6 @@
 //!     towards the client if we are a relay, or the towards the exit
 //!     if we are a client.
 //!
-// TODO: the forward/backward terminology no longer makes sense! Come up with better terms...
 //!
 //! If we are an exit relay, the cell flow looks roughly like this:
 //!
@@ -131,7 +130,7 @@
 //! #### `DecryptingReactor`
 //!
 //! It handles forward cells, by delegating to the implementation-dependent
-//! [`DecryptingReactorInner::handle_forward_cell`], which decides
+//! [`DecryptingReactorInner::maybe_handle_cell`], which decides
 //! whether the cell needs to be handled in `DecryptingReactor`,
 //! or in the `DecryptingReactorInner` itself.
 //!
@@ -139,28 +138,31 @@
 //!
 //! ```text
 //!
-//! Legend: `F` = "forward reactor", `H` = "DecryptingReactorInner"
+//! Legend: `D` = "decrypting reactor", `H` = "DecryptingReactorInner"
 //!
 //! | Message           | Received in | Handled in | Description                            |
 //! |-------------------|-------------|------------|----------------------------------------|
-//! | DESTROY           | F           | H          | Handled internally by the FowardHandler|
+//! | DESTROY           | D           | H          | Handled internally by                  |
+//! |                   |             |            | DecryptingReactorInner                 |
 //! |-------------------|-------------|------------|----------------------------------------|
-//! | PADDING_NEGOTIATE | F           | H          | Handled internally by the FowardHandler|
+//! | PADDING_NEGOTIATE | D           | H          | Handled internally by                  |
+//! |                   |             |            | DecryptingReactorInner                 |
 //! |-------------------|-------------|------------|----------------------------------------|
-//! | *unrecognized*    | F           | H          | Unrecognized relay cell handling is    |
+//! | *unrecognized*    | D           | H          | Unrecognized relay cell handling is    |
 //! | RELAY OR          |             |            | implementation-dependent so these are  |
-//! | RELAY_EARLY       |             |            | handled in the DecryptingReactorInner.         |
+//! | RELAY_EARLY       |             |            | handled in the DecryptingReactorInner. |
 //! |                   |             |            |                                        |
-//! |                   |             |            | The relay DecryptingReactorInner will handle   |
-//! |                   |             |            | these by forwarding them to the next   |
-//! |                   |             |            | hop, if there is one.                  |
+//! |                   |             |            | The relay DecryptingReactorInner will  |
+//! |                   |             |            | handle these by forwarding them to the |
+//! |                   |             |            | next hop, if there is one.             |
 //! |                   |             |            |                                        |
 //! |                   |             |            | Clients don't yet implement            |
-//! |                   |             |            | DecryptingReactorInner, but when they do,      |
-//! |                   |             |            | its implementation will simply reject  |
-//! |                   |             |            | any messages that can't be decrypted   |
+//! |                   |             |            | DecryptingReactorInner, but when they  |
+//! |                   |             |            | do, its implementation will simply     |
+//! |                   |             |            | reject any messages that can't be      |
+//! |                   |             |            | decrypted                              |
 //! |-------------------|-------------|------------|----------------------------------------|
-//! | *recognized*      | F           | see table  | Handling depends on the cmd            |
+//! | *recognized*      | D           | see table  | Handling depends on the cmd            |
 //! | RELAY OR          |             | below      |                                        |
 //! | RELAY_EARLY       |             |            |                                        |
 //! ```
@@ -171,13 +173,13 @@
 //!
 //! ```text
 //!
-//! Legend: `F` = "forward reactor", `B` = "backward reactor", `S` = "stream reactor"
+//! Legend: `F` = "decrypting reactor", `B` = "encrypting reactor", `S` = "stream reactor"
 //!
 //! | RELAY cmd         | Received in | Handled in | Description                            |
 //! |-------------------|-------------|------------|----------------------------------------|
 //! | SENDME            | F           | B          | Sent to EncryptingReactor for handling   |
 //! |                   |             |            | (EncryptingReactorCmd::HandleSendme)     |
-//! |                   |             |            | because the forward reactor doesn't    |
+//! |                   |             |            | because the decrypting reactor doesn't    |
 //! |                   |             |            | have access to the inbound_chan_tx part|
 //! |                   |             |            | of the inbound (towards the client)    |
 //! |                   |             |            | Tor channel, and so cannot obtain the  |
@@ -284,10 +286,10 @@ pub(crate) struct CircReactorHandle<F: DecryptingReactorInner, B: EncryptingReac
 /// while `CtrlMsg`s potentially do.
 #[allow(unused)] // TODO(relay)
 pub(crate) enum CtrlCmd<F, B> {
-    /// A control command for the forward reactor.
-    Forward(decrypt::CtrlCmd<F>),
-    /// A control command for the backward reactor.
-    Backward(encrypt::CtrlCmd<B>),
+    /// A control command for the decrypting reactor.
+    Decrypting(decrypt::CtrlCmd<F>),
+    /// A control command for the encrypting reactor.
+    Encrypting(encrypt::CtrlCmd<B>),
     /// Shut down the reactor.
     Shutdown,
 }
@@ -296,10 +298,10 @@ pub(crate) enum CtrlCmd<F, B> {
 #[allow(unused)] // TODO(relay)
 #[derive(derive_more::From)]
 pub(crate) enum CtrlMsg<F, B> {
-    /// A control message for the forward reactor.
-    Forward(decrypt::CtrlMsg<F>),
-    /// A control message for the backward reactor.
-    Backward(encrypt::CtrlMsg<B>),
+    /// A control message for the decrypting reactor.
+    Decrypting(decrypt::CtrlMsg<F>),
+    /// A control message for the encrypting reactor.
+    Encrypting(encrypt::CtrlMsg<B>),
 }
 
 /// The entry point of the circuit reactor subsystem.
@@ -343,12 +345,12 @@ pub(crate) struct Reactor<R: Runtime, F: DecryptingReactorInner, B: EncryptingRe
     command: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd, B::CtrlCmd>>,
     /// Control channels for the [`DecryptingReactor`].
     ///
-    /// Handles [`CtrlCmd::Forward`] and [`CtrlMsg::Forward`] messages.
-    fwd_ctrl: ReactorCtrl<decrypt::CtrlCmd<F::CtrlCmd>, decrypt::CtrlMsg<F::CtrlMsg>>,
+    /// Handles [`CtrlCmd::Decrypting`] and [`CtrlMsg::Decrypting`] messages.
+    dec_ctrl: ReactorCtrl<decrypt::CtrlCmd<F::CtrlCmd>, decrypt::CtrlMsg<F::CtrlMsg>>,
     /// Control channels for the [`EncryptingReactor`].
     ///
-    /// Handles [`CtrlCmd::Backward`] and [`CtrlMsg::Backward`] messages.
-    bwd_ctrl: ReactorCtrl<encrypt::CtrlCmd<B::CtrlCmd>, encrypt::CtrlMsg<B::CtrlMsg>>,
+    /// Handles [`CtrlCmd::Encrypting`] and [`CtrlMsg::Encrypting`] messages.
+    enc_ctrl: ReactorCtrl<encrypt::CtrlCmd<B::CtrlCmd>, encrypt::CtrlMsg<B::CtrlMsg>>,
     /// Shared circuit metrics.
     metrics: Arc<CircuitMetrics>,
 }
@@ -387,10 +389,10 @@ impl<C, M> ReactorCtrl<C, M> {
 
 /// Trait implemented by types that can handle control messages and commands.
 pub(crate) trait ControlHandler {
-    /// The type of control message expected by the forward reactor.
+    /// The type of control message expected by the decrypting reactor.
     type CtrlMsg;
 
-    /// The type of control command expected by the forward reactor.
+    /// The type of control command expected by the decrypting reactor.
     type CtrlCmd;
 
     // TODO(DEDUP): do these APIs make sense?
@@ -431,9 +433,9 @@ impl<
         padding_ctrl: PaddingController,
         padding_event_stream: PaddingEventStream,
         // The sending end of this channel should be in CircuitState
-        bwd_rx: mpsc::Receiver<ReadyStreamMsg>,
-        fwd_events: mpsc::Receiver<F::CircEvent>,
-        fwd_events_tx: mpsc::Sender<F::CircEvent>,
+        enc_rx: mpsc::Receiver<ReadyStreamMsg>,
+        dec_events: mpsc::Receiver<F::CircEvent>,
+        dec_events_tx: mpsc::Sender<F::CircEvent>,
         memquota: &CircuitAccount,
         metrics: Arc<CircuitMetrics>,
     ) -> (Self, CircReactorHandle<F, B>) {
@@ -448,13 +450,13 @@ impl<
         let (control_tx, control_rx) = mpsc::unbounded();
         let (command_tx, command_rx) = mpsc::unbounded();
 
-        let (fwd_control_tx, fwd_control_rx) = mpsc::unbounded();
-        let (fwd_command_tx, fwd_command_rx) = mpsc::unbounded();
-        let (bwd_control_tx, bwd_control_rx) = mpsc::unbounded();
-        let (bwd_command_tx, bwd_command_rx) = mpsc::unbounded();
+        let (dec_control_tx, dec_control_rx) = mpsc::unbounded();
+        let (dec_command_tx, dec_command_rx) = mpsc::unbounded();
+        let (enc_control_tx, enc_control_rx) = mpsc::unbounded();
+        let (enc_command_tx, enc_command_rx) = mpsc::unbounded();
 
-        let fwd_ctrl = ReactorCtrl::new(fwd_command_tx, fwd_control_tx);
-        let bwd_ctrl = ReactorCtrl::new(bwd_command_tx, bwd_control_tx);
+        let dec_ctrl = ReactorCtrl::new(dec_command_tx, dec_control_tx);
+        let enc_ctrl = ReactorCtrl::new(enc_command_tx, enc_control_tx);
 
         let handle = CircReactorHandle {
             control: control_tx,
@@ -473,11 +475,11 @@ impl<
             forward_impl,
             circ_state,
             inbound_chan_rx,
-            fwd_control_rx,
-            fwd_command_rx,
+            dec_control_rx,
+            dec_command_rx,
             backward_reactor_tx,
-            fwd_events,
-            fwd_events_tx,
+            dec_events,
+            dec_events_tx,
             padding_ctrl.clone(),
             Arc::clone(&metrics),
         );
@@ -490,11 +492,11 @@ impl<
             backward_impl,
             shared,
             forward_reactor_rx,
-            bwd_control_rx,
-            bwd_command_rx,
+            enc_control_rx,
+            enc_command_rx,
             padding_ctrl,
             padding_event_stream,
-            bwd_rx,
+            enc_rx,
             Arc::clone(&metrics),
         );
 
@@ -505,8 +507,8 @@ impl<
             backward: Some(backward),
             control: control_rx,
             command: command_rx,
-            fwd_ctrl,
-            bwd_ctrl,
+            dec_ctrl,
+            enc_ctrl,
             metrics,
         };
 
@@ -526,7 +528,7 @@ impl<
         result
     }
 
-    /// Run the forward and backward reactors, and handle the control messages and commands.
+    /// Run the decrypting and encrypting reactors, and handle the control messages and commands.
     async fn run_reactors(&mut self) -> StdResult<(), ReactorError> {
         let (forward, backward) = (|| Some((self.forward.take()?, self.backward.take()?)))()
             .expect("relay reactor spawned twice?!");
@@ -535,7 +537,7 @@ impl<
         let mut backward = Box::pin(backward.run()).fuse();
         loop {
             // If either of these completes, this function returns,
-            // dropping fwd_ctrl/bwd_ctrl channels, which will, in turn,
+            // dropping dec_ctrl/enc_ctrl channels, which will, in turn,
             // cause the remaining reactor, if there is one, to shut down too
             select_biased! {
                 res = self.command.next() => {
@@ -590,8 +592,8 @@ impl<
         cmd: CtrlCmd<F::CtrlCmd, B::CtrlCmd>,
     ) -> StdResult<(), ReactorError> {
         match cmd {
-            CtrlCmd::Forward(c) => self.fwd_ctrl.send_cmd(c),
-            CtrlCmd::Backward(c) => self.bwd_ctrl.send_cmd(c),
+            CtrlCmd::Decrypting(c) => self.dec_ctrl.send_cmd(c),
+            CtrlCmd::Encrypting(c) => self.enc_ctrl.send_cmd(c),
             CtrlCmd::Shutdown => self.handle_shutdown(),
         }
     }
@@ -602,8 +604,8 @@ impl<
         cmd: CtrlMsg<F::CtrlMsg, B::CtrlMsg>,
     ) -> StdResult<(), ReactorError> {
         match cmd {
-            CtrlMsg::Forward(c) => self.fwd_ctrl.send_msg(c),
-            CtrlMsg::Backward(c) => self.bwd_ctrl.send_msg(c),
+            CtrlMsg::Decrypting(c) => self.dec_ctrl.send_msg(c),
+            CtrlMsg::Encrypting(c) => self.enc_ctrl.send_msg(c),
         }
     }
 }

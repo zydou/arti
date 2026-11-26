@@ -97,7 +97,7 @@ impl RelayCirc {
         };
         self.0
             .command
-            .unbounded_send(CtrlCmd::Forward(cmd))
+            .unbounded_send(CtrlCmd::Decrypting(cmd))
             .map_err(|_| Error::CircuitClosed)?;
 
         Ok(())
@@ -166,7 +166,7 @@ impl RelayCirc {
 
         self.0
             .command
-            .unbounded_send(CtrlCmd::Forward(cmd))
+            .unbounded_send(CtrlCmd::Decrypting(cmd))
             .map_err(|_| Error::CircuitClosed)?;
 
         Ok(rx)
