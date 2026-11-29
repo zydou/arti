@@ -273,4 +273,29 @@ mod test {
         let r = evaluate_protocol_status(rec_date, &rec, &"Relay=1".parse().unwrap());
         assert!(r.is_err());
     }
+
+    #[test]
+    #[traced_test]
+    fn evaluate_missing_recommended_expected() {
+        // FLOWCTRL_CC is in missing_recommended_ok(), so this should be the "expected" branch.
+        use tor_netdoc::doc::netstatus::{ProtoStatus, ProtoStatuses};
+        use tor_protover::named as n;
+
+        let rec = ProtoStatuses {
+            client: ProtoStatus {
+                recommended: [n::FLOWCTRL_CC].into_iter().collect(),
+                required: "Relay=1".parse().unwrap(),
+                __non_exhaustive: (),
+            },
+            relay: ProtoStatus::default(),
+            __non_exhaustive: (),
+        };
+        let rec_date = humantime::parse_rfc3339("2025-03-08T10:16:00Z").unwrap();
+
+        let r = evaluate_protocol_status(rec_date, &rec, &"Relay=1".parse().unwrap());
+        assert!(r.is_ok());
+        assert!(!logs_contain("listed as required"));
+        // This branch logs at debug level.
+        assert!(logs_contain("are missing, but that's expected"));
+    }
 }

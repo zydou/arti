@@ -307,3 +307,99 @@ impl Stream for BootstrapEvents {
         self.inner.poll_next_unpin(cx)
     }
 }
+
+#[cfg(test)]
+mod test {
+    // @@ begin test lint list maintained by maint/add_warning @@
+    #![allow(clippy::bool_assert_comparison)]
+    #![allow(clippy::clone_on_copy)]
+    #![allow(clippy::dbg_macro)]
+    #![allow(clippy::mixed_attributes_style)]
+    #![allow(clippy::print_stderr)]
+    #![allow(clippy::print_stdout)]
+    #![allow(clippy::single_char_pattern)]
+    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unchecked_time_subtraction)]
+    #![allow(clippy::useless_vec)]
+    #![allow(clippy::needless_pass_by_value)]
+    #![allow(clippy::string_slice)] // See arti#2571
+    //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
+
+    use super::*;
+    use tor_chanmgr::ConnBlockage;
+    use tor_dirmgr::DirBlockage;
+
+    #[test]
+    fn blockage_kind_display() {
+        assert_eq!(
+            BlockageKind::Disabled.to_string(),
+            "Client has been disabled"
+        );
+        assert_eq!(BlockageKind::Offline.to_string(), "We seem to be offline");
+        assert_eq!(
+            BlockageKind::Filtering.to_string(),
+            "Our internet connection seems filtered"
+        );
+        assert_eq!(
+            BlockageKind::CantReachTor.to_string(),
+            "Can't reach the Tor network"
+        );
+        assert_eq!(BlockageKind::ClockSkewed.to_string(), "Clock is skewed.");
+        assert_eq!(
+            BlockageKind::CantBootstrap.to_string(),
+            "Can't bootstrap a Tor directory."
+        );
+    }
+
+    #[test]
+    fn from_conn_blockage() {
+        assert!(matches!(
+            BlockageKind::from(ConnBlockage::NoTcp),
+            BlockageKind::Offline
+        ));
+        assert!(matches!(
+            BlockageKind::from(ConnBlockage::NoHandshake),
+            BlockageKind::Filtering
+        ));
+        assert!(matches!(
+            BlockageKind::from(ConnBlockage::CertsExpired),
+            BlockageKind::ClockSkewed
+        ));
+    }
+
+    #[test]
+    fn from_dir_blockage() {
+        assert!(matches!(
+            BlockageKind::from(DirBlockage::Stalled),
+            BlockageKind::CantBootstrap
+        ));
+        assert!(matches!(
+            BlockageKind::from(DirBlockage::TooManyErrors),
+            BlockageKind::CantBootstrap
+        ));
+    }
+
+    #[test]
+    fn bootstrap_status_default() {
+        let s = BootstrapStatus::default();
+        assert!(!s.ready_for_traffic());
+        assert_eq!(s.as_frac(), 0.0);
+        // Default uses Manual bootstrap behavior, so we are blocked.
+        assert!(s.blocked().is_some());
+        let text = s.to_string();
+        assert!(text.starts_with("Stuck at 0%:"), "{text}");
+        assert!(text.contains("Client has been disabled"));
+    }
+    #[test]
+    fn from_setting() {
+        let s = BootstrapStatus::from_setting(BootstrapSetting::default());
+        assert!(!s.ready_for_traffic());
+        assert!(s.blocked().is_some());
+    }
+    #[test]
+    fn blockage_accessors() {
+        let b = BootstrapStatus::default().blocked().unwrap();
+        assert!(matches!(b.kind(), BlockageKind::Disabled));
+        assert!(b.message().to_string().contains("Client is waiting"));
+    }
+}
