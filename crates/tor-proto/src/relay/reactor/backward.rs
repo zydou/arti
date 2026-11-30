@@ -14,6 +14,7 @@ use tor_cell::relaycell::msg::SendmeTag;
 
 use std::result::Result as StdResult;
 
+use futures::{StreamExt as _, future};
 use tracing::debug;
 
 /// Placeholder for our custom control message type.
@@ -110,6 +111,27 @@ impl EncryptingReactorInner for Backward {
         };
 
         Ok(disp)
+    }
+
+    // IMPORTANT: this function must remain cancel-safe
+    async fn await_inner_events(&mut self) -> StdResult<AnyChanMsg, ReactorError> {
+        if let Some(outbound_chan_rx) = self.outbound_chan_rx.as_mut() {
+            match outbound_chan_rx.next().await {
+                Some(msg) => {
+                    let msg: RelayCircChanMsg = msg.try_into()?;
+                    let cell = self.encrypt_clientbound_cell(self.uniq_id, self.circ_id, msg)?;
+                    // XXX metrics
+                    //self.metrics.backward_cell_read();
+                    Ok(cell)
+                }
+                None => {
+                    // The decrypting reactor has crashed, so we have to shut down.
+                    Err(ReactorError::Shutdown)
+                }
+            }
+        } else {
+            future::pending().await
+        }
     }
 }
 
