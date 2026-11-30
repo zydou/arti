@@ -162,6 +162,90 @@ pub(crate) enum OperationError {
     Bug(#[from] tor_error::Bug),
 }
 
+/// Error from [`StaticEngine::execute()`].
+///
+/// Might or might not be fatal, as determined by [`ExecError::disposition()`].
+#[derive(Debug, Error)]
+enum ExecError {
+    /// TCP connection failure.
+    #[error("TCP connection failure: {0}")]
+    TcpConnect(std::io::Error),
+
+    /// [`tor_dirclient`] failed at performing the request.
+    #[error("dirclient error: {0}")]
+    Request(Box<tor_dirclient::RequestFailedError>),
+
+    /// Incorrect number of documents received.  May happen if we request one
+    /// consensus but end up obtaining two.
+    ///
+    /// The surrounding error context provides more information about the
+    /// requested document.
+    #[error("incorrect number of documents received: want={want}, have={have}")]
+    IncorrectQuantityReceived {
+        /// Number of netdocs we expect.
+        want: usize,
+        /// Number of netdocs we got instead.
+        have: usize,
+    },
+
+    /// An unparseable netdoc was received.
+    // TODO DIRMIRROR: Include at least a part of the netdoc in this error msg.
+    #[error("unparseable netdoc received: {err}")]
+    UnparseableNetdocReceived {
+        /// The netdoc as it was received.
+        raw: String,
+        /// The reason on why we were unable to parse it.
+        err: ParseError,
+    },
+
+    /// A netdoc is cryptographically invalid.
+    // TODO DIRMIRROR: Include at least a part of the netdoc in this error msg.
+    #[error("cryptographically invalid netdoc found: {err}")]
+    InvalidNetdocReceived {
+        /// The original unverified netdoc for debug information.
+        unverified: String,
+        /// The reason why the verification failed.
+        err: VerifyFailed,
+    },
+
+    /// A request led to no progress being made.
+    ///
+    /// This is the case if the response only consists of netdocs we did not
+    /// request or no netdocs at all, leading to no progress.
+    ///
+    /// The correct error handling strategy for this case is to pick a different
+    /// endpoint, as the current one is either not useful for us anymore or
+    /// is maliciously tricking us into something that should not happen.
+    #[error("request resulted in no progress")]
+    NoRequestedDocumentsReturned,
+
+    /// Error accessing the database, almost always fatal.
+    #[error("database error: {0}")]
+    Database(#[from] DatabaseError),
+
+    /// An internal error that should not have happened.
+    #[error("internal error: {0}")]
+    Bug(#[from] tor_error::Bug),
+}
+
+/// Fatal error token type returned by [`ExecError::disposition()`].
+struct ErrorIsFatal;
+
+impl ExecError {
+    /// Determines whether the [`ExecError`] is fatal or not.
+    fn disposition(&self) -> Result<(), ErrorIsFatal> {
+        match &self {
+            Self::TcpConnect(..)
+            | Self::Request(..)
+            | Self::IncorrectQuantityReceived { .. }
+            | Self::UnparseableNetdocReceived { .. }
+            | Self::InvalidNetdocReceived { .. }
+            | Self::NoRequestedDocumentsReturned => Ok(()),
+            Self::Database(..) | Self::Bug(..) => Err(ErrorIsFatal),
+        }
+    }
+}
+
 /// The various states for the [`StaticEngine`].
 // TODO 2881: Document the state transitions once the refactoring is done.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
