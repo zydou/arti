@@ -87,6 +87,7 @@ const DESCRIPTOR_LIMIT: Option<u64> = Some(92);
 type DownloadAuthority = [SocketAddr];
 
 /// An error while performing a request at a directory authority.
+// XXX: Remove.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub(crate) enum AuthorityRequestError {
@@ -135,6 +136,7 @@ impl From<tor_dirclient::RequestFailedError> for AuthorityRequestError {
 /// An error related to an operation in the dirmirror FSM.
 //
 // TODO: Rename this to MirrorOperationError.
+// XXX: Remove.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub(crate) enum OperationError {
