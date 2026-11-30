@@ -141,15 +141,13 @@ impl Default for RetryDelay {
 pub struct RetrySet<T>(BTreeMap<(Instant, usize), (T, RetryDelay)>);
 
 /// Returned by [`RetrySet::new()`] if no values are provided.
-#[derive(Debug, Clone, thiserror::Error)]
-#[error("the provided values are empty")]
+#[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct ValuesAreEmpty;
 
 /// Returned by [`RetrySet::with()`] to indicate the caller that no values will
 /// be ready until `ready_at` has been reached.
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
-#[error("no value is ready right now")]
+#[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct NotReadyYet {
     /// The point in time when values will be ready again.
