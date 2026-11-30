@@ -641,7 +641,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
                 trace!(
                     circ_uniq_id = %self.unique_id,
                     backward_circ_id = %self.circ_id,
-                    "Backward relay reactor shutdown (decrypting reactor has closed)",
+                    "Encrypting relay reactor shutdown (decrypting reactor has closed)",
                 );
 
                 Err(ReactorError::Shutdown)
