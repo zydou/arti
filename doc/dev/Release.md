@@ -214,14 +214,14 @@ release?" above.
    even if there have been no changes.
    These can be identified with:
    ```
-   maint/list-crates --only-unstable --only-matching-regex='^(tor|arti)-'
+   maint/list-crates --only-unstable --only-matching-regex='^(tor|arti)-' | tee ../t.versions-unstable-set-minor
    ```
 
    For other crates, things are more complicated:
 
-   You can identify crates that have no changes using:
+   You can identify other crates that have changes using:
    ```
-   maint/list-crates --last-rev="arti-v$LAST_VERSION" --only-changed
+   maint/list-crates --last-rev="arti-v$LAST_VERSION" --only-changed | grep -vFxf ../t.versions-unstable-set-minor
    ```
 
    To see whether a crate has only non-functional changes,
