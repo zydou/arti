@@ -47,6 +47,7 @@ full = [
     "bridge-client",
     "pt-client",
     "restricted-discovery",
+    "secmem-proc",
     "arti-rpcserver?/full",
     "fs-mistrust/full",
     "keymgr",

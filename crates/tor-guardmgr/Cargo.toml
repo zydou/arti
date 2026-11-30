@@ -36,6 +36,7 @@ full = [
     "oneshot-fused-workaround/full",
     "tor-dircommon/full",
     "web-time-compat/full",
+    "saturating-time/full",
 ]
 experimental = ["testing"]
 
