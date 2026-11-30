@@ -308,7 +308,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
                 Some(cmd) => CircuitEvent::Forwarded(cmd),
                 None => {
                     // The decrypting reactor has crashed, so we have to shut down.
-                    CircuitEvent::ForwardShutdown
+                    CircuitEvent::ReactorShutdown
                 }
             };
 
@@ -334,7 +334,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
                     }
                     None => {
                         // The decrypting reactor has crashed, so we have to shut down.
-                        CircuitEvent::ForwardShutdown
+                        CircuitEvent::ReactorShutdown
                     }
                 }
             } else {
@@ -636,7 +636,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
                 Ok(())
             }
             Forwarded(cmd) => self.handle_reactor_cmd(cmd).await,
-            ForwardShutdown => {
+            ReactorShutdown => {
                 // The decrypting reactor has crashed, so we have to shut down.
                 trace!(
                     circ_uniq_id = %self.unique_id,
@@ -892,7 +892,7 @@ enum CircuitEvent<M> {
     /// The decrypting reactor has shut down.
     ///
     /// We need to shut down too.
-    ForwardShutdown,
+    ReactorShutdown,
     /// Protocol violation.
     ///
     /// This can happen if we receive a channel message that is not supported on the channel.
