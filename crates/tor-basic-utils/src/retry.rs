@@ -191,6 +191,20 @@ impl<T: Eq> RetrySet<T> {
 
     /// Executes a function `f`, with the earliest ready key.
     ///
+    /// This is useful for executing an arbitrary function that uses the key as
+    /// a parameter while always picking the key that has been the most reliable
+    /// in terms of Ok results of previous invocations while maintaing proper
+    /// timeouts for each key in the case of a failure and automatically
+    /// switching on the next invocation, if possible.
+    ///
+    /// In more practical terms, this is a good error handling strategy when
+    /// interacting with multiple directory endpoints, where we want to obtain
+    /// the endpoint that has failed the least recently, alongside updating this
+    /// value in the case of a failure, leading to an automatic switch to a
+    /// different endpoint on the next invocation, as well as supporting proper
+    /// timeouts if all endpoints failed in a recent timeframe, e.g. due to the
+    /// system being offline.
+    ///
     /// Each value has internally associated [`Instant`] and [`RetryDelay`]
     /// instances.  The [`Instant`] value defines when the value is ready to
     /// be used.  The best value is defined as the value with smallest
