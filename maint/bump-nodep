@@ -2,6 +2,9 @@
 #
 # Increment the version of one or more crates, without incrementing
 # the versions of their dependencies.
+#
+# Example for nailing-cargo users:
+# CARGO='nailing-cargo -Eu' maint/bump-nodep $( cat ../t.versions-trivial )
 
 set -euo pipefail
 
