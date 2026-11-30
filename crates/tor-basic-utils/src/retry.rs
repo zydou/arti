@@ -134,6 +134,10 @@ impl Default for RetryDelay {
 /// example of this is the set of directory authority download endpoints, where
 /// we want to maintain a separate [`RetryDelay`] for every endpoint.
 ///
+/// Right now, the keys of this set are immutable once created.  This is not
+/// necessarily a requirement of this concept but the status quo of this
+/// implementation.
+///
 /// Interfacing applications utilize this data structure as follows:
 /// 1. Initialize the [`RetrySet`] using [`RetrySet::new()`].
 /// 2. Use [`RetrySet::with()`] alongside a function that returns a [`Result`].
