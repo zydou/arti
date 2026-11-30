@@ -566,7 +566,10 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
         // Check for the correct number of results.
         if consensus.len() != 1 {
-            Err(ExecError::IncorrectQuantityReceived { want: 1, have: consensus.len() })?;
+            Err(ExecError::IncorrectQuantityReceived {
+                want: 1,
+                have: consensus.len(),
+            })?;
         }
         let (consensus, start, end) = match consensus.pop_front().expect("pop failed?") {
             (Ok(consensus), start, end) => (consensus, start, end),
@@ -577,9 +580,10 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             // TODO DIRMIRROR: Return a more descriptive error; ideally in
             // all places where only one document was returned and that document
             // failed to parse.
-            (Err(err), _, _) => {
-                Err(ExecError::UnparseableNetdocReceived { raw: raw.clone(), err })?
-            }
+            (Err(err), _, _) => Err(ExecError::UnparseableNetdocReceived {
+                raw: raw.clone(),
+                err,
+            })?,
         };
         let raw = raw[start..end].to_string();
 
@@ -729,8 +733,12 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
         db::rw_tx(pool, |tx| {
             let certs_already = self.certs_already(tx, now)?;
-            let (verified, sigs) = self.verify_consensus(unverified, &certs_already, now)
-                .map_err(|err| ExecError::InvalidNetdocReceived { unverified: raw.clone(), err })?;
+            let (verified, sigs) = self
+                .verify_consensus(unverified, &certs_already, now)
+                .map_err(|err| ExecError::InvalidNetdocReceived {
+                    unverified: raw.clone(),
+                    err,
+                })?;
             ConsensusMeta::<T>::insert(
                 tx,
                 self.encodings.iter().copied(),
@@ -962,9 +970,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
             // Should not happen because the other DirClientErrors are either
             // Bug or related to CircMgr, which we do not use.
-            Err(e) => Err(ExecError::Bug(internal!(
-                "unhandled dirclient error: {e}"
-            ))),
+            Err(e) => Err(ExecError::Bug(internal!("unhandled dirclient error: {e}"))),
         }?;
 
         // Parse the response.
@@ -1928,8 +1934,7 @@ mod test {
         let res = engine.descriptors(&pool, &mut data, &[endpoint], now).await;
         assert!(matches!(
             res,
-            Ok(())
-                | Err(ExecError::NoRequestedDocumentsReturned)
+            Ok(()) | Err(ExecError::NoRequestedDocumentsReturned)
         ));
 
         // Now, the missing descriptors should equal the ones that were not
