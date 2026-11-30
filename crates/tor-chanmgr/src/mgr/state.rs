@@ -653,7 +653,8 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         Ok(())
     }
 
-    /// Expire all channels that have been unused for too long.
+    /// Expire all channels that have been unused for too long
+    /// and remove the ones that are closed.
     ///
     /// Return a Duration until the next time at which
     /// a channel _could_ expire.
@@ -675,11 +676,15 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         // We'll address all this in https://gitlab.torproject.org/tpo/core/arti/-/work_items/1600
 
         let mut ret = Duration::from_secs(180);
-        self.inner
-            .lock()
-            .expect("Poisoned lock")
-            .channels
-            .retain(|chan| !chan.ready_to_expire(&mut ret));
+        let mut inner = self.inner.lock().expect("Poisoned lock");
+        inner.channels.retain(|chan| match chan {
+            ChannelState::Open(ent) => {
+                ent.channel.is_usable() && !chan.ready_to_expire(&mut ret)
+            }
+            ChannelState::Building(_) => true,
+        });
+        #[cfg(feature = "relay")]
+        inner.unauth_channels.retain(|chan| chan.is_usable());
         ret
     }
 
@@ -1206,7 +1211,7 @@ mod test {
                 Some(181),
             ));
 
-            // Closed channel should be retained
+            // Closed channel is not retained when calling expire_channels().
             map.insert(closed("hello"));
         })?;
 
@@ -1215,7 +1220,7 @@ mod test {
         map.with_channels(|map| {
             assert_eq!(map.by_ed25519(&str_to_ed("w")).len(), 1);
             assert_eq!(map.by_ed25519(&str_to_ed("y")).len(), 1);
-            assert_eq!(map.by_ed25519(&str_to_ed("h")).len(), 1);
+            assert_eq!(map.by_ed25519(&str_to_ed("h")).len(), 0);
             assert_eq!(map.by_ed25519(&str_to_ed("g")).len(), 0);
         })?;
         Ok(())
