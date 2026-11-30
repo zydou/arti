@@ -501,7 +501,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         endpoint: &DownloadAuthority,
         now: Timestamp,
         rng: &mut R,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         // TODO DIRMIRROR: Right now, we pass around the pool object which is
         // not very nice.  Instead, we should match based on the following
         // criteria: Needs write transaction, needs read transaction, needs
@@ -533,7 +533,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         pool: &Pool<SqliteConnectionManager>,
         data: &mut ConsensusBoundData<T>,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         // Load the most recent valid consensus from the database.
         //
         // If there is no consensus, we should have not entered the state, which
@@ -557,7 +557,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
         now: Timestamp,
-    ) -> Result<(), AuthorityRequestError> {
+    ) -> Result<(), ExecError> {
         // Obtain the consensus.
         let (raw, consensus) = self
             .send_request(endpoint, ConsensusRequest::new(T::flavor()))
@@ -566,9 +566,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
         // Check for the correct number of results.
         if consensus.len() != 1 {
-            return Err(AuthorityRequestError::Response(
-                "invalid number of consensus?",
-            ));
+            Err(ExecError::IncorrectQuantityReceived { want: 1, have: consensus.len() })?;
         }
         let (consensus, start, end) = match consensus.pop_front().expect("pop failed?") {
             (Ok(consensus), start, end) => (consensus, start, end),
@@ -579,10 +577,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             // TODO DIRMIRROR: Return a more descriptive error; ideally in
             // all places where only one document was returned and that document
             // failed to parse.
-            (Err(_), _, _) => {
-                return Err(AuthorityRequestError::Response(
-                    "invalid consensus received",
-                ));
+            (Err(err), _, _) => {
+                Err(ExecError::UnparseableNetdocReceived { raw: raw.clone(), err })?
             }
         };
         let raw = raw[start..end].to_string();
@@ -612,7 +608,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         let certs_already = db::read_tx(pool, |tx| self.certs_already(tx, now))??;
 
         // Obtain the missing authority certificate identifiers.
@@ -620,10 +616,10 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             ConsensusBoundData::Unverified { consensus, .. } => {
                 match consensus.can_verify(self.authorities.v3idents(), &certs_already) {
                     Err(ConsensusVerifiabilityError::MissingAuthCerts { missing, .. }) => missing,
-                    _ => return Err(OperationError::Bug(internal!("we have all auth certs"))),
+                    _ => Err(ExecError::Bug(internal!("we have all auth certs")))?,
                 }
             }
-            _ => return Err(OperationError::Bug(internal!("data is not unverified"))),
+            _ => Err(ExecError::Bug(internal!("data is not unverified")))?,
         };
 
         // Compose the request.
@@ -693,7 +689,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // i.e. the authority only returned certificates we were not interested
         // in.
         if certs.is_empty() {
-            Err(AuthorityRequestError::NoRequestedDocumentsReturned)?;
+            Err(ExecError::NoRequestedDocumentsReturned)?;
         }
 
         // Finally, insert them all into the database.
@@ -714,7 +710,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         now: Timestamp,
         rng: &mut R,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         // It is fine to replace data with ConsensusBoundData::None because in
         // both cases, the following state of this will always be LoadConsensus
         // or FetchConsensus, both of them no longer requiring the previous data.
@@ -724,7 +720,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // different authority.
         let (unverified, raw) = match mem::replace(data, ConsensusBoundData::None) {
             ConsensusBoundData::Unverified { consensus, raw, .. } => (consensus, raw),
-            _ => return Err(OperationError::Bug(internal!("data is not unverified"))),
+            _ => Err(ExecError::Bug(internal!("data is not unverified")))?,
         };
 
         // TODO DIRMIRROR: Somewhere in here, we should generate the consensus
@@ -733,7 +729,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
         db::rw_tx(pool, |tx| {
             let certs_already = self.certs_already(tx, now)?;
-            let (verified, sigs) = self.verify_consensus(unverified, &certs_already, now)?;
+            let (verified, sigs) = self.verify_consensus(unverified, &certs_already, now)
+                .map_err(|err| ExecError::InvalidNetdocReceived { unverified: raw.clone(), err })?;
             ConsensusMeta::<T>::insert(
                 tx,
                 self.encodings.iter().copied(),
@@ -741,7 +738,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                 verified.choose_ttl(rng),
                 &raw,
             )?;
-            Ok::<_, OperationError>(())
+            Ok::<_, ExecError>(())
         })?
     }
 
@@ -753,7 +750,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         match T::flavor() {
             ConsensusFlavor::Plain => {
                 // TODO DIRMIRROR: Add extras.
@@ -770,7 +767,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         debug_assert_eq!(T::flavor(), ConsensusFlavor::Plain);
         self.descriptors_agnostic::<RdDownloader>(pool, data, endpoint, now)
             .await
@@ -783,7 +780,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         debug_assert_eq!(T::flavor(), ConsensusFlavor::Microdesc);
         self.descriptors_agnostic::<MdDownloader>(pool, data, endpoint, now)
             .await
@@ -797,12 +794,12 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         let (meta, futile) = match data {
             ConsensusBoundData::Verified {
                 consensus, futile, ..
             } => (consensus, futile),
-            _ => return Err(OperationError::Bug(internal!("data not verified"))),
+            _ => Err(ExecError::Bug(internal!("data not verified")))?,
         };
 
         // Obtain the missing descriptors.
@@ -815,9 +812,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             // as not found or refused, in which case we must try the next
             // authority as it may have the not found descriptors.
             debug!("not downloading any descriptors");
-            Err(OperationError::AuthorityRequest(
-                AuthorityRequestError::NoRequestedDocumentsReturned,
-            ))?;
+            Err(ExecError::NoRequestedDocumentsReturned)?;
         }
 
         debug!("downloading the following descriptors: {descriptors:?}");
@@ -853,9 +848,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // If no progress, return with an error.  We can do so here because
         // we have finally marked descriptors as futile.
         if progress.is_none() {
-            Err(OperationError::AuthorityRequest(
-                AuthorityRequestError::NoRequestedDocumentsReturned,
-            ))?;
+            Err(ExecError::NoRequestedDocumentsReturned)?;
         }
 
         Ok(())
@@ -866,7 +859,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         &self,
         data: &mut ConsensusBoundData<T>,
         now: Timestamp,
-    ) -> Result<(), OperationError> {
+    ) -> Result<(), ExecError> {
         match data {
             ConsensusBoundData::None => {
                 return Err(internal!("hibernating without a consensus?").into());
@@ -914,16 +907,16 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         &self,
         endpoint: &DownloadAuthority,
         requ: R,
-    ) -> Result<(String, Vec<(Result<D, ParseError>, usize, usize)>), AuthorityRequestError> {
+    ) -> Result<(String, Vec<(Result<D, ParseError>, usize, usize)>), ExecError> {
         // The check is required to not let Tokio panic.
         if endpoint.is_empty() {
-            return Err(AuthorityRequestError::Bug(internal!("empty endpoint?")));
+            Err(ExecError::Bug(internal!("empty endpoint?")))?;
         }
 
         // Open the TCP connection.
         let mut stream = TcpStream::connect(endpoint)
             .await
-            .map_err(AuthorityRequestError::TcpConnect)?
+            .map_err(ExecError::TcpConnect)?
             .compat();
 
         // Perform the request and map the result nicely.
@@ -964,12 +957,12 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
                 // All other errors imply an underlying error with the
                 // respective endpoint, suggesting a switch.
-                _ => Err(outer.clone().into()),
+                _ => Err(ExecError::Request(Box::new(outer.clone()))),
             },
 
             // Should not happen because the other DirClientErrors are either
             // Bug or related to CircMgr, which we do not use.
-            Err(e) => Err(AuthorityRequestError::Bug(internal!(
+            Err(e) => Err(ExecError::Bug(internal!(
                 "unhandled dirclient error: {e}"
             ))),
         }?;
@@ -1936,9 +1929,7 @@ mod test {
         assert!(matches!(
             res,
             Ok(())
-                | Err(OperationError::AuthorityRequest(
-                    AuthorityRequestError::NoRequestedDocumentsReturned
-                ))
+                | Err(ExecError::NoRequestedDocumentsReturned)
         ));
 
         // Now, the missing descriptors should equal the ones that were not
