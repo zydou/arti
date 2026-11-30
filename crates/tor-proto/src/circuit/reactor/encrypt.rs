@@ -189,6 +189,18 @@ pub(crate) trait EncryptingReactorInner: ControlHandler {
         circ_id: CircId,
         cell: Self::CircChanMsg,
     ) -> StdResult<AnyChanMsg, ReactorError>;
+
+    /// Await an implementation-specific event.
+    ///
+    /// Returns a cell that should be written to inbound Tor channel.
+    ///
+    /// This function is polled from the main loop of the reactor,
+    /// in a select_biased!, and so its implementation **must** be cancel-safe.
+    fn await_inner_events(
+        &mut self,
+    ) -> impl Future<Output = StdResult<AnyChanMsg, ReactorError>> + Send {
+        future::pending()
+    }
 }
 
 impl<E: EncryptingReactorInner> EncryptingReactor<E> {
