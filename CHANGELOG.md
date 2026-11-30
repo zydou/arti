@@ -43,7 +43,7 @@ testing networks can now relay traffic!
   legacy family lists. ([!4646])
 - The `tor-netdir` crate now uses slightly different types for its
   test-network generation APIs. ([!4648])
-- The `tor-netdirmgr` crate now uses slightly different types for its
+- The `tor-dirmgr` crate now uses slightly different types for its
   (unstable) experimental directory-filter functionality. ([!4648])
 - In `tor-netdir`, the `Error::NetDocError` variant has been
   removed. ([!4648])
@@ -183,7 +183,7 @@ testing networks can now relay traffic!
   ([#2821], [#2884], [#2886], [!4646])
 - Allow use of rusqlite 0.42, for projects affected by [CVE-2026-119375].
   ([!4678])
-- Use improved `parse2` parsers for parsing most client documentations.
+- Use improved `parse2` parsers for most client network document parsing.
   These parsers should be more efficient and consistent than our previous
   hand-coded implementations. ([#2848], [!4648])
 - Miscellaneous small warning fixes. ([!4587], [!4609], [!4625])
