@@ -29,10 +29,10 @@ pub(crate) struct IdentityArgs {
 /// The relay identity fingerprints.
 #[derive(Serialize)]
 struct Fingerprints {
-    /// Ed25519 identity, in unpadded base64.
-    ed25519: String,
-    /// RSA identity, in uppercase hex.
-    rsa: String,
+    /// Ed25519 identity, in unpadded base64. None if not found.
+    ed25519: Option<String>,
+    /// RSA identity, in uppercase hex. None if not found.
+    rsa: Option<String>,
 }
 
 /// Run the identity subcommand.
@@ -79,33 +79,31 @@ fn print_fingerprints(keymgr: &KeyMgr, json: bool) -> anyhow::Result<()> {
         return Ok(());
     }
 
-    match fingerprints {
-        Some(fp) => {
-            println!("Ed25519: {}", fp.ed25519);
-            println!("RSA: {}", fp.rsa);
-        }
-        None => println!("No identity key found"),
+    match fingerprints.ed25519 {
+        Some(fp) => println!("Ed25519: {fp}"),
+        None => println!("No Ed25519 identity key found"),
+    }
+    match fingerprints.rsa {
+        Some(fp) => println!("RSA: {fp}"),
+        None => println!("No RSA identity key found"),
     }
 
     Ok(())
 }
 
-/// Get the identity fingerprints, if the identity keys exist.
-fn get_fingerprints(keymgr: &KeyMgr) -> anyhow::Result<Option<Fingerprints>> {
+/// Get the fingerprint of each identity key that exists.
+fn get_fingerprints(keymgr: &KeyMgr) -> anyhow::Result<Fingerprints> {
     let ed_kp = keymgr.get::<RelayIdentityKeypair>(&RelayIdentityKeypairSpecifier::new())?;
     let rsa_kp = keymgr.get::<RelayIdentityRsaKeypair>(&RelayIdentityRsaKeypairSpecifier::new())?;
 
-    let (Some(ed_kp), Some(rsa_kp)) = (ed_kp, rsa_kp) else {
-        return Ok(None);
-    };
-
-    Ok(Some(Fingerprints {
-        ed25519: ed_kp.to_ed25519_id().to_string(),
-        rsa: rsa_kp
-            .to_rsa_identity()
-            .as_bytes()
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect(),
-    }))
+    Ok(Fingerprints {
+        ed25519: ed_kp.map(|kp| kp.to_ed25519_id().to_string()),
+        rsa: rsa_kp.map(|kp| {
+            kp.to_rsa_identity()
+                .as_bytes()
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect()
+        }),
+    })
 }
