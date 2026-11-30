@@ -830,7 +830,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     ) -> Result<()> {
         let c_t_w = sendme::cmd_counts_towards_windows(msg.cmd());
         let (msg, tag) = self.encode_relay_cell(relay_cell_format, hop, early, msg)?;
-        let cell = AnyChanCell::new(Some(self.circ_id), msg);
 
         // NOTE: we use HopNum(0) if we're a relay (i.e. if the hop is None).
         let hop = hop.unwrap_or_else(|| HopNum::from(0));
@@ -839,11 +838,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
         // Note: this future is always `Ready`, because we checked the sink for readiness
         // before polling the async streams, so await won't block.
-        Pin::new(&mut self.inbound_chan_tx)
-            .send_unbounded((cell, padding_info))
-            .await?;
-        // TODO(relay): This assumes cells travel in the backward direction.
-        self.metrics.backward_cell_written();
+        self.send_chan_msg(msg, padding_info).await?;
 
         if c_t_w {
             ccontrol
@@ -852,6 +847,24 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 .note_data_sent(&self.time_provider, &tag)?;
         }
 
+        Ok(())
+    }
+
+    /// Write a channel message to our Tor channel.
+    ///
+    /// Important: you **must** check the sink for readiness before using this function
+    /// (otherwise, it will cause the underlying Sink to buffer potentially unboundedly!)
+    async fn send_chan_msg(
+        &mut self,
+        msg: AnyChanMsg,
+        padding_info: Option<QueuedCellPaddingInfo>,
+    ) -> Result<()> {
+        let cell = AnyChanCell::new(Some(self.circ_id), msg);
+        Pin::new(&mut self.inbound_chan_tx)
+            .send_unbounded((cell, padding_info))
+            .await?;
+        // TODO(relay): This assumes cells travel in the backward direction.
+        self.metrics.backward_cell_written();
         Ok(())
     }
 
