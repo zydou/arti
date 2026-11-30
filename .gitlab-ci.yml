@@ -976,7 +976,8 @@ website:
     # Export report as website, while keeping the existing public page.
     - git fetch
     # Checkout the old website.
-    - git checkout origin/pages -- public
+    - git fetch https://gitlab.torproject.org/tpo/core/arti pages
+    - git checkout FETCH_HEAD -- public
     - mv public old-website
     # Build Docusaurus website.
     - cd web
