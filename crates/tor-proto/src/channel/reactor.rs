@@ -699,9 +699,16 @@ impl<R: Runtime> Reactor<R> {
                     .raised_to_requested(msg.ito_low_ms(), msg.ito_high_ms());
                 self.padding_timer.as_mut().reconfigure(&parameters)?;
                 self.padding_timer.as_mut().enable();
+                debug!(
+                    channel_id = %self,
+                    low_ms = parameters.low.as_millis(),
+                    high_ms = parameters.high.as_millis(),
+                    "Channel padding started"
+                );
             }
             tor_cell::chancell::msg::PaddingNegotiateCmd::STOP => {
                 self.padding_timer.as_mut().disable();
+                debug!(channel_id = %self, "Channel padding stopped");
             }
             cmd => {
                 return Err(Error::ChanProto(format!(
