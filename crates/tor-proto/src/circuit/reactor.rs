@@ -264,13 +264,13 @@ pub(crate) type ReactorResultChannel<T> = oneshot::Sender<crate::Result<T>>;
 
 /// A handle for interacting with a circuit reactor.
 #[derive(derive_more::Debug)]
-pub(crate) struct CircReactorHandle<F: DecryptingReactorInner, B: EncryptingReactorInner> {
+pub(crate) struct CircReactorHandle<D: DecryptingReactorInner, E: EncryptingReactorInner> {
     /// Sender for reactor control messages.
     #[debug(skip)]
-    pub(crate) control: mpsc::UnboundedSender<CtrlMsg<F::CtrlMsg, B::CtrlMsg>>,
+    pub(crate) control: mpsc::UnboundedSender<CtrlMsg<D::CtrlMsg, E::CtrlMsg>>,
     /// Sender for reactor control commands.
     #[debug(skip)]
-    pub(crate) command: mpsc::UnboundedSender<CtrlCmd<F::CtrlCmd, B::CtrlCmd>>,
+    pub(crate) command: mpsc::UnboundedSender<CtrlCmd<D::CtrlCmd, E::CtrlCmd>>,
     /// The time provider.
     #[allow(unused)] // TODO(relay)
     pub(crate) time_provider: DynTimeProvider,
@@ -285,11 +285,11 @@ pub(crate) struct CircReactorHandle<F: DecryptingReactorInner, B: EncryptingReac
 /// never cause cells to be sent on the Tor channel,
 /// while `CtrlMsg`s potentially do.
 #[allow(unused)] // TODO(relay)
-pub(crate) enum CtrlCmd<F, B> {
+pub(crate) enum CtrlCmd<D, E> {
     /// A control command for the decrypting reactor.
-    Decrypting(decrypt::CtrlCmd<F>),
+    Decrypting(decrypt::CtrlCmd<D>),
     /// A control command for the encrypting reactor.
-    Encrypting(encrypt::CtrlCmd<B>),
+    Encrypting(encrypt::CtrlCmd<E>),
     /// Shut down the reactor.
     Shutdown,
 }
@@ -297,11 +297,11 @@ pub(crate) enum CtrlCmd<F, B> {
 /// A control message.
 #[allow(unused)] // TODO(relay)
 #[derive(derive_more::From)]
-pub(crate) enum CtrlMsg<F, B> {
+pub(crate) enum CtrlMsg<D, E> {
     /// A control message for the decrypting reactor.
-    Decrypting(decrypt::CtrlMsg<F>),
+    Decrypting(decrypt::CtrlMsg<D>),
     /// A control message for the encrypting reactor.
-    Encrypting(encrypt::CtrlMsg<B>),
+    Encrypting(encrypt::CtrlMsg<E>),
 }
 
 /// The entry point of the circuit reactor subsystem.
@@ -311,7 +311,7 @@ pub(crate) enum CtrlMsg<F, B> {
 #[deftly(only_run_once)]
 #[deftly(run_inner_fn = "Self::run_inner")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(crate) struct Reactor<R: Runtime, F: DecryptingReactorInner, B: EncryptingReactorInner> {
+pub(crate) struct Reactor<R: Runtime, D: DecryptingReactorInner, E: EncryptingReactorInner> {
     /// The process-unique identifier of this circuit.
     ///
     /// Used for logging.
@@ -324,16 +324,16 @@ pub(crate) struct Reactor<R: Runtime, F: DecryptingReactorInner, B: EncryptingRe
     ///   * incoming cells (coming from the guard), if we are a client
     ///
     /// Optional so we can move it out of self in run().
-    forward: Option<DecryptingReactor<R, F>>,
+    forward: Option<DecryptingReactor<R, D>>,
     /// The reactor for handling
     ///
     ///   * cells moving in the backward direction (from the exit towards client), if we are a relay
     ///   * outgoing cells (moving towards the guard), if we are a client
     ///
     /// Optional so we can move it out of self in run().
-    backward: Option<EncryptingReactor<B>>,
+    backward: Option<EncryptingReactor<E>>,
     /// Receiver for control messages for this reactor, sent by reactor handle objects.
-    control: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg, B::CtrlMsg>>,
+    control: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg, E::CtrlMsg>>,
     /// Receiver for command messages for this reactor, sent by reactor handle objects.
     ///
     /// This MPSC channel is polled in [`run`](Self::run).
@@ -342,15 +342,15 @@ pub(crate) struct Reactor<R: Runtime, F: DecryptingReactorInner, B: EncryptingRe
     /// have higher priority and need to be handled even if the `inbound_chan_tx` is not
     /// ready (whereas `control` messages are not read until the `inbound_chan_tx` sink
     /// is ready to accept cells).
-    command: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd, B::CtrlCmd>>,
+    command: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd, E::CtrlCmd>>,
     /// Control channels for the [`DecryptingReactor`].
     ///
     /// Handles [`CtrlCmd::Decrypting`] and [`CtrlMsg::Decrypting`] messages.
-    dec_ctrl: ReactorCtrl<decrypt::CtrlCmd<F::CtrlCmd>, decrypt::CtrlMsg<F::CtrlMsg>>,
+    dec_ctrl: ReactorCtrl<decrypt::CtrlCmd<D::CtrlCmd>, decrypt::CtrlMsg<D::CtrlMsg>>,
     /// Control channels for the [`EncryptingReactor`].
     ///
     /// Handles [`CtrlCmd::Encrypting`] and [`CtrlMsg::Encrypting`] messages.
-    enc_ctrl: ReactorCtrl<encrypt::CtrlCmd<B::CtrlCmd>, encrypt::CtrlMsg<B::CtrlMsg>>,
+    enc_ctrl: ReactorCtrl<encrypt::CtrlCmd<E::CtrlCmd>, encrypt::CtrlMsg<E::CtrlMsg>>,
     /// Shared circuit metrics.
     metrics: Arc<CircuitMetrics>,
 }
@@ -409,9 +409,9 @@ pub(crate) trait ControlHandler {
 #[allow(unused)] // TODO(relay)
 impl<
     R: Runtime,
-    F: DecryptingReactorInner + ControlHandler,
-    B: EncryptingReactorInner + ControlHandler,
-> Reactor<R, F, B>
+    D: DecryptingReactorInner + ControlHandler,
+    E: EncryptingReactorInner + ControlHandler,
+> Reactor<R, D, E>
 {
     /// Create a new circuit reactor.
     ///
@@ -427,18 +427,18 @@ impl<
         circ_id: CircId,
         unique_id: UniqId,
         inbound_chan_rx: CircuitRxReceiver,
-        forward_impl: F,
-        backward_impl: B,
+        forward_impl: D,
+        backward_impl: E,
         circ_state: CircuitState<R>,
         padding_ctrl: PaddingController,
         padding_event_stream: PaddingEventStream,
         // The sending end of this channel should be in CircuitState
         enc_rx: mpsc::Receiver<ReadyStreamMsg>,
-        dec_events: mpsc::Receiver<F::CircEvent>,
-        dec_events_tx: mpsc::Sender<F::CircEvent>,
+        dec_events: mpsc::Receiver<D::CircEvent>,
+        dec_events_tx: mpsc::Sender<D::CircEvent>,
         memquota: &CircuitAccount,
         metrics: Arc<CircuitMetrics>,
-    ) -> (Self, CircReactorHandle<F, B>) {
+    ) -> (Self, CircReactorHandle<D, E>) {
         // NOTE: not registering this channel with the memquota subsystem is okay,
         // because it has no buffering (if ever decide to make the size of this buffer
         // non-zero for whatever reason, we must remember to register it with memquota
@@ -589,7 +589,7 @@ impl<
     /// Handle a [`CtrlCmd`].
     fn handle_command(
         &mut self,
-        cmd: CtrlCmd<F::CtrlCmd, B::CtrlCmd>,
+        cmd: CtrlCmd<D::CtrlCmd, E::CtrlCmd>,
     ) -> StdResult<(), ReactorError> {
         match cmd {
             CtrlCmd::Decrypting(c) => self.dec_ctrl.send_cmd(c),
@@ -601,7 +601,7 @@ impl<
     /// Handle a [`CtrlMsg`].
     fn handle_control(
         &mut self,
-        cmd: CtrlMsg<F::CtrlMsg, B::CtrlMsg>,
+        cmd: CtrlMsg<D::CtrlMsg, E::CtrlMsg>,
     ) -> StdResult<(), ReactorError> {
         match cmd {
             CtrlMsg::Decrypting(c) => self.dec_ctrl.send_msg(c),

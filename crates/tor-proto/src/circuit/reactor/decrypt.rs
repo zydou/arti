@@ -57,7 +57,7 @@ use crate::circuit::CircuitRxReceiver;
 #[deftly(reactor_name = "decrypting reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
+pub(super) struct DecryptingReactor<R: Runtime, D: DecryptingReactorInner> {
     /// A handle to the runtime.
     runtime: R,
     /// An identifier for logging about this reactor's circuit.
@@ -68,11 +68,11 @@ pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
     ///
     /// This enables us to customize the behavior of the reactor,
     /// depending on whether we are a client or a relay.
-    inner: F,
+    inner: D,
     /// Channel for receiving control commands.
-    command_rx: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd>>,
+    command_rx: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd>>,
     /// Channel for receiving control messages.
-    control_rx: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg>>,
+    control_rx: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg>>,
     /// The reading end of the inbound Tor channel.
     ///
     /// Yields cells moving from the client towards the exit, if we are a relay,
@@ -98,7 +98,7 @@ pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
     ///
     /// Polled from the main loop of the reactor.
     /// Each event is passed to [`DecryptingReactorInner::handle_event`].
-    circ_events: mpsc::Receiver<F::CircEvent>,
+    circ_events: mpsc::Receiver<D::CircEvent>,
     /// Sender for for the circ_events MPSC.
     ///
     /// This is unused, but we need it here in order to keep the circ_events MPSC open,
@@ -109,7 +109,7 @@ pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
     // TODO(relay): this whole circ_events indirection is hard to follow and brittle.
     // It would be nice if we could replace it with a simpler approach
     #[allow(unused)]
-    circ_events_tx: mpsc::Sender<F::CircEvent>,
+    circ_events_tx: mpsc::Sender<D::CircEvent>,
     /// A padding controller to which padding-related events should be reported.
     padding_ctrl: PaddingController,
     /// The circuit metrics.
@@ -261,21 +261,21 @@ pub(crate) struct DecodedRelayCell {
     pub(crate) tag: SendmeTag,
 }
 
-impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
+impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
     /// Create a new [`DecryptingReactor`].
     #[allow(clippy::too_many_arguments)] // TODO
     pub(super) fn new(
         runtime: R,
         unique_id: UniqId,
         circ_id: CircId,
-        inner: F,
+        inner: D,
         circ_state: CircuitState<R>,
         inbound_chan_rx: CircuitRxReceiver,
-        control_rx: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg>>,
-        command_rx: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd>>,
+        control_rx: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg>>,
+        command_rx: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd>>,
         encrypting_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
-        circ_events: mpsc::Receiver<F::CircEvent>,
-        circ_events_tx: mpsc::Sender<F::CircEvent>,
+        circ_events: mpsc::Receiver<D::CircEvent>,
+        circ_events_tx: mpsc::Sender<D::CircEvent>,
         padding_ctrl: PaddingController,
         metrics: Arc<CircuitMetrics>,
     ) -> Self {
@@ -337,7 +337,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
                 // TODO(relay): This assumes cells travel in the forward direction.
                 self.metrics.forward_cell_read();
 
-                let cell: F::CircChanMsg = cell.try_into()?;
+                let cell: D::CircChanMsg = cell.try_into()?;
                 let Some(decoded_cell) = self.inner.maybe_handle_cell(&self.circ_state, cell).await? else {
                     return Ok(());
                 };
@@ -350,7 +350,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
 
     /// Handle a control command.
     #[allow(clippy::unused_async)] // used if feature = "hs-service"
-    async fn handle_cmd(&mut self, cmd: CtrlCmd<F::CtrlCmd>) -> StdResult<(), ReactorError> {
+    async fn handle_cmd(&mut self, cmd: CtrlCmd<D::CtrlCmd>) -> StdResult<(), ReactorError> {
         match cmd {
             #[cfg(feature = "hs-service")]
             CtrlCmd::AwaitStreamRequests {
@@ -396,7 +396,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
     }
 
     /// Handle a control message.
-    fn handle_msg(&mut self, msg: CtrlMsg<F::CtrlMsg>) -> StdResult<(), ReactorError> {
+    fn handle_msg(&mut self, msg: CtrlMsg<D::CtrlMsg>) -> StdResult<(), ReactorError> {
         match msg {
             CtrlMsg::Custom(c) => self.inner.handle_msg(c),
         }

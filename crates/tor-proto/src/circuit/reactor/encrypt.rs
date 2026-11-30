@@ -63,7 +63,7 @@ use tor_cell::relaycell::msg::Extended2;
 #[deftly(reactor_name = "encrypting reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
+pub(super) struct EncryptingReactor<E: EncryptingReactorInner> {
     /// The time provider.
     time_provider: DynTimeProvider,
     /// An identifier for logging about this reactor's circuit.
@@ -76,7 +76,7 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     ///
     /// This enables us to customize the behavior of the reactor,
     /// depending on whether we are a client or a relay.
-    inner: B,
+    inner: E,
     /// The reading end of the outbound Tor channel, if we are not the last hop.
     ///
     /// Yields cells moving from the exit towards the client, if we are a middle relay.
@@ -104,9 +104,9 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     /// or towards the exit, if we are a client.
     inbound_chan_tx: CircuitCellSender,
     /// Channel for receiving control commands.
-    command_rx: mpsc::UnboundedReceiver<CtrlCmd<B::CtrlCmd>>,
+    command_rx: mpsc::UnboundedReceiver<CtrlCmd<E::CtrlCmd>>,
     /// Channel for receiving control messages.
-    control_rx: mpsc::UnboundedReceiver<CtrlMsg<B::CtrlMsg>>,
+    control_rx: mpsc::UnboundedReceiver<CtrlMsg<E::CtrlMsg>>,
     /// Receiver for [`EncryptingReactorCmd`]s coming from the decrypting reactor.
     ///
     /// The sender is in [`DecryptingReactor`](super::DecryptingReactor), which will forward all cells
@@ -191,7 +191,7 @@ pub(crate) trait EncryptingReactorInner: ControlHandler {
     ) -> StdResult<AnyChanMsg, ReactorError>;
 }
 
-impl<B: EncryptingReactorInner> EncryptingReactor<B> {
+impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     /// Create a new [`EncryptingReactor`].
     #[allow(clippy::too_many_arguments)] // TODO
     pub(super) fn new<R: Runtime>(
@@ -199,11 +199,11 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
         channel: &Arc<Channel>,
         circ_id: CircId,
         unique_id: UniqId,
-        inner: B,
+        inner: E,
         shared: Arc<CircuitStateShared>,
         decrypting_reactor_rx: mpsc::Receiver<EncryptingReactorCmd>,
-        control_rx: mpsc::UnboundedReceiver<CtrlMsg<B::CtrlMsg>>,
-        command_rx: mpsc::UnboundedReceiver<CtrlCmd<B::CtrlCmd>>,
+        control_rx: mpsc::UnboundedReceiver<CtrlMsg<E::CtrlMsg>>,
+        command_rx: mpsc::UnboundedReceiver<CtrlCmd<E::CtrlCmd>>,
         padding_ctrl: PaddingController,
         padding_event_stream: PaddingEventStream,
         stream_rx: mpsc::Receiver<ReadyStreamMsg>,
@@ -260,7 +260,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
 
         // A collection of futures we plan to drive concurrently.
         let mut poll_all =
-            PollAll::<PER_LOOP_EVENT_COUNT, Option<CircuitEvent<B::CircChanMsg>>>::new();
+            PollAll::<PER_LOOP_EVENT_COUNT, Option<CircuitEvent<E::CircChanMsg>>>::new();
 
         // Flush the backward Tor channel sink, and check it for readiness
         //
@@ -445,7 +445,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
     }
 
     /// Handle a control command.
-    fn handle_cmd(&mut self, cmd: CtrlCmd<B::CtrlCmd>) -> StdResult<(), ReactorError> {
+    fn handle_cmd(&mut self, cmd: CtrlCmd<E::CtrlCmd>) -> StdResult<(), ReactorError> {
         match cmd {
             CtrlCmd::Custom(c) => self.inner.handle_cmd(c),
         }
@@ -456,7 +456,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
     /// This may result in a new stream message that needs to be sent backward.
     fn handle_msg(
         &mut self,
-        msg: CtrlMsg<B::CtrlMsg>,
+        msg: CtrlMsg<E::CtrlMsg>,
     ) -> StdResult<Option<ReadyStreamMsg>, ReactorError> {
         match msg {
             CtrlMsg::Custom(c) => {
@@ -616,7 +616,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
     /// Handle a circuit event.
     async fn handle_event(
         &mut self,
-        event: CircuitEvent<B::CircChanMsg>,
+        event: CircuitEvent<E::CircChanMsg>,
     ) -> StdResult<(), ReactorError> {
         use CircuitEvent::*;
 
@@ -848,7 +848,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
     /// Relay-only.
     async fn handle_clientbound_cell(
         &mut self,
-        cell: B::CircChanMsg,
+        cell: E::CircChanMsg,
     ) -> StdResult<(), ReactorError> {
         let cell = self
             .inner
@@ -864,7 +864,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
     }
 }
 
-impl<B: EncryptingReactorInner> Drop for EncryptingReactor<B> {
+impl<E: EncryptingReactorInner> Drop for EncryptingReactor<E> {
     fn drop(&mut self) {
         // This will send a DESTROY down the inbound Tor channel
         let _ = self.channel.close_circuit(self.circ_id);
