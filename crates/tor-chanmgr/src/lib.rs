@@ -380,6 +380,18 @@ impl<R: Runtime> ChanMgr<R> {
         self.mgr.expire_channels()
     }
 
+    /// Like [`Self::expire_channels`] but terminate the expired channels instead of
+    /// removing them.
+    ///
+    /// A terminated channel is removed once closed. One that got a circuit in the
+    /// meantime is not terminated and thus stays in the list.
+    ///
+    /// Return the duration from now until next channel expires.
+    #[cfg(feature = "relay")]
+    pub fn expire_relay_channels(&self) -> Duration {
+        self.mgr.expire_relay_channels()
+    }
+
     /// Notifies the chanmgr to be dormant like dormancy
     pub fn set_dormancy(
         &self,

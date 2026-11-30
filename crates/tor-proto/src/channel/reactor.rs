@@ -790,6 +790,7 @@ impl<R: Runtime> Reactor<R> {
                     debug!("Unable to add circuit map entry for incoming circuit: {reason}");
                     CreateResponse::Destroy(Destroy::new(reason))
                 } else {
+                    self.update_disused_since();
                     response
                 }
             }

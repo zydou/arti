@@ -286,6 +286,16 @@ impl NetParamsExtract {
     }
 }
 
+/// What to do with an expired channel. Used by the channel expiry process.
+enum ExpiredAction {
+    /// Keep it in the list. Feature gate because it is only emitted for this feature.
+    /// Avoid a compiler warning basically.
+    #[cfg(feature = "relay")]
+    Keep,
+    /// Remove it from the list.
+    Remove,
+}
+
 impl<C: AbstractChannel> ChannelState<C> {
     /// Return true if a channel is ready to expire.
     /// Update `expire_after` if a smaller duration than
@@ -659,29 +669,57 @@ impl<C: AbstractChannelFactory> MgrState<C> {
     /// Return a Duration until the next time at which
     /// a channel _could_ expire.
     pub(crate) fn expire_channels(&self) -> Duration {
-        // TODO(relay): First, I don't think dropping the ChannelState<> from the channel list
-        // actually closes a channel reactor. Because it holds a Arc<Channel>, the ref counter is
-        // simply decremented but the reactor still goes on. We can't have guarantees on an object
-        // in an `Arc<>` to be cleaned up when we drop it as it defeats the purpose of using an Arc
-        // as we don't know if other reference are held elsewhere.
+        self.expire_channels_with(|_| ExpiredAction::Remove)
+    }
+
+    /// Like [`Self::expire_channels`] but terminate the expired channels instead of
+    /// removing them.
+    ///
+    /// A terminated channel is removed once closed. One that got a circuit in the
+    /// meantime is not terminated and thus stays in the list.
+    #[cfg(feature = "relay")]
+    pub(crate) fn expire_relay_channels(&self) -> Duration {
+        // Notice here that we always use Keep for the on_expire callback meaning an
+        // expiring channel will never be removed from the list after this. The idea is
+        // that the channel might terminate and if it doesn't, we still want to use it.
+        // If it does, it will then be removed on the next sweep.
         //
-        // Second, Unauthenticated channels are relay only as in client/bridge connecting inbound.
-        // We need to expire any unused as well.
-        //
-        // Taking both points above, maybe it could be better to move the expiry logic into the
-        // channel reactor itself and make this function simply retain any channel that are
-        // `is_usable()`. This would remove the convoluted needs for ChannelDetails shared between
-        // a `Channel` (reactor handle) and the channel `Reactor`.
-        //
-        // We'll address all this in https://gitlab.torproject.org/tpo/core/arti/-/work_items/1600
+        // This has a tiny race of giving out a channel that is being closed. This should
+        // be fine in the sense that it is the error path as if the peer closed the
+        // channel during that time. And that window is quite small because we don't give
+        // out channel from the list that are unusable.
+        self.expire_channels_with(|chan| {
+            chan.terminate_if_unused();
+            ExpiredAction::Keep
+        })
+    }
+
+    /// Helper: Remove the closed channels and call `on_expire` on each expired one which
+    /// tells what to do with it.
+    fn expire_channels_with(
+        &self,
+        mut on_expire: impl FnMut(&C::Channel) -> ExpiredAction,
+    ) -> Duration {
+        // TODO(relay): Unauthenticated channels are relay only as in client/bridge
+        // connecting inbound. We need to expire any unused as well.
 
         let mut ret = Duration::from_secs(180);
         let mut inner = self.inner.lock().expect("Poisoned lock");
-        inner.channels.retain(|chan| match chan {
-            ChannelState::Open(ent) => {
-                ent.channel.is_usable() && !chan.ready_to_expire(&mut ret)
+        inner.channels.retain(|chan| {
+            let ChannelState::Open(ent) = chan else {
+                return true;
+            };
+            if !ent.channel.is_usable() {
+                return false;
             }
-            ChannelState::Building(_) => true,
+            if !chan.ready_to_expire(&mut ret) {
+                return true;
+            }
+            match on_expire(ent.channel.as_ref()) {
+                #[cfg(feature = "relay")]
+                ExpiredAction::Keep => true,
+                ExpiredAction::Remove => false,
+            }
         });
         #[cfg(feature = "relay")]
         inner.unauth_channels.retain(|chan| chan.is_usable());

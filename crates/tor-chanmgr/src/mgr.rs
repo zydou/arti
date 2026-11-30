@@ -794,6 +794,13 @@ impl<CF: AbstractChannelFactory + Clone> AbstractChanMgr<CF> {
         self.channels.expire_channels()
     }
 
+    /// Like [`Self::expire_channels`] but terminate the expired channels instead of
+    /// removing them.
+    #[cfg(feature = "relay")]
+    pub(crate) fn expire_relay_channels(&self) -> Duration {
+        self.channels.expire_relay_channels()
+    }
+
     /// Test only: return the open usable channels with a given `ident`.
     #[cfg(test)]
     pub(crate) fn get_nowait<'a, T>(&self, ident: T) -> Vec<Arc<CF::Channel>>

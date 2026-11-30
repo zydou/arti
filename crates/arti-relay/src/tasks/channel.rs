@@ -54,7 +54,7 @@ impl<R: Runtime> ChannelHouseKeepingTask<R> {
     async fn run(&mut self) -> anyhow::Result<Duration> {
         let mgr = Weak::upgrade(&self.mgr).context("Channel manager is gone")?;
         // Expire any channels that are possibly closing.
-        let next_expiry = mgr.expire_channels();
+        let next_expiry = mgr.expire_relay_channels();
 
         // TODO: Another action is to prune duplicate channels like C-tor does in
         // channel_update_bad_for_new_circs().
