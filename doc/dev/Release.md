@@ -124,10 +124,14 @@ to make sure we aren't going to break our users.
    not noted in our semver.md files?
    If so, add them.
 
+   Do not update to cargo-semver-checks 0.51.0; see [#2844].
+   Use `cargo install --locked cargo-semver-checks --version=0.49.0`.
+
    (Note that not every issue reported by cargo-semver-checks
    is necessarily significant.  See issue [#1983].)
 
 [#1983]: https://gitlab.torproject.org/tpo/core/arti/-/issues/1983
+[#2844]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2844
 
 Note that you can do these steps _in parallel_ with "preparing for the
 release" below.
