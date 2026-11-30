@@ -128,7 +128,7 @@ impl Default for RetryDelay {
 /// [`Instant`] (alongside a unique irrelevant randomized integer allowing for
 /// duplicate Instant keys).
 ///
-/// This is useful if you have an immutable set of values and you want to
+/// This is useful if you have an immutable set of keys and you want to
 /// perform operations with them where a success leads to an improvement of their
 /// reliability and an error to a decrease in their reliability.  A prime
 /// example of this is the set of directory authority download endpoints, where
@@ -186,7 +186,7 @@ impl<T: Eq> RetrySet<T> {
         ))
     }
 
-    /// Executes a function `f`, with the best possible value.
+    /// Executes a function `f`, with the earliest ready key.
     ///
     /// Each value has internally associated [`Instant`] and [`RetryDelay`]
     /// instances.  The [`Instant`] value defines when the value is ready to
