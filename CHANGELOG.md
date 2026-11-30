@@ -3,7 +3,7 @@
 This file describes changes in Arti through the current release.  Once Arti
 is more mature, we may switch to using a separate changelog for each crate.
 
-# Arti 2.8.1 — 30 November 2026
+# Arti 2.9.0 — 1 December 2026
 
 Arti 2.8.1 fixes a few bugs in earlier versions, updates the list of
 directory authorities, and removes some now-unused features.
