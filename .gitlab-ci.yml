@@ -966,8 +966,6 @@ cargo-check-targets:
 
 # build the website
 website:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_NAME == "main"
   stage: build
   image: docker.io/node:24-trixie
   script:
@@ -993,12 +991,12 @@ website:
 
 # deploy website to static component
 deploy-prod:
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "main"
   script:
     # Add Coverage from previous job to the /coverage of the webroot.
     - if test -d coverage ; then mv coverage public; fi
     - !reference [.run-deploy-static]
-  rules:
-    - !reference [website, rules]
   needs:
     - coverage-aggregated
     - website
@@ -1015,7 +1013,7 @@ pages:
   # no artifacts required from previous jobs
   dependencies: []
   rules:
-    - !reference [website, rules]
+    - !reference [deploy-prod, rules]
   needs: []
   pages:
     expire_in: never
