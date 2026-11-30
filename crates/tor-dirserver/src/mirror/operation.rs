@@ -86,6 +86,22 @@ const DESCRIPTOR_LIMIT: Option<u64> = Some(92);
 /// The endpoint(s) of a download authority identifying it.
 type DownloadAuthority = [SocketAddr];
 
+/// Successful return from [`StaticEngine::execute()`].
+///
+/// It indicates how the caller should proceed.
+enum ExecSuccess {
+    /// We made progress and should continue immediately with the same instance
+    /// of [`ConsensusBoundData`].
+    Continue,
+
+    /// We must discard the [`ConsensusBoundData`] before the next run and must
+    /// optionally wait until `restart_time` in the case that it is [`Some`].
+    Finished {
+        /// The point in time at which we should start again.
+        restart_time: Timestamp,
+    },
+}
+
 /// Error from [`StaticEngine::execute()`].
 ///
 /// Might or might not be fatal, as determined by [`ExecError::disposition()`].
@@ -200,7 +216,6 @@ enum State {
     ///
     /// The caller should drop [`ConsensusBoundData`] and wait a given time, as
     /// implied by [`ExecSuccess`].
-    // XXX: Implement ExecSuccess.
     End,
 }
 
@@ -422,7 +437,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         endpoint: &DownloadAuthority,
         now: Timestamp,
         rng: &mut R,
-    ) -> Result<(), ExecError> {
+    ) -> Result<ExecSuccess, ExecError> {
         // TODO DIRMIRROR: Right now, we pass around the pool object which is
         // not very nice.  Instead, we should match based on the following
         // criteria: Needs write transaction, needs read transaction, needs
@@ -434,14 +449,35 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         let state = db::read_tx(pool, |tx| self.determine_state(tx, data, now))??;
         debug!("state is {state}");
 
-        match state {
+        let res = match state {
             State::LoadConsensus => self.load_consensus(pool, data, now),
             State::FetchConsensus => Ok(self.fetch_consensus(data, endpoint, now).await?),
             State::AuthCerts => self.auth_certs(pool, data, endpoint, now).await,
             State::StoreConsensus => self.store_consensus(pool, data, now, rng),
             State::Descriptors => self.descriptors(pool, data, endpoint, now).await,
-            State::End => todo!(), // XXX: Return ExecSuccess::Reset
-        }
+
+            // TODO 2881: Right now, determine_state() transitions to State::End
+            // if the ttl has been surpassed or if we are complete.  Change this
+            // so that the ttl check happens outside of it.
+            State::End => {
+                let restart_time = match data {
+                    ConsensusBoundData::Unverified { ttl, .. }
+                    | ConsensusBoundData::Verified {
+                        consensus:
+                            ConsensusMeta {
+                                serve_until: ttl, ..
+                            },
+                        ..
+                    } => *ttl,
+                    // This is not very nice but we will fix this with a
+                    // refactoring of ConsensusBoundData as a struct.
+                    ConsensusBoundData::None => now,
+                };
+                return Ok(ExecSuccess::Finished { restart_time });
+            }
+        };
+
+        res.map(|()| ExecSuccess::Continue)
     }
 
     /// Executes [`State::LoadConsensus`].
