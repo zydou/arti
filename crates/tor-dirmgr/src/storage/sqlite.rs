@@ -499,14 +499,13 @@ impl SqliteStore {
                 fname: ent.file_name().into(),
                 error: Arc::new(io_error),
             };
-            if ent
+            let ent_modified: OffsetDateTime = ent
                 .metadata()
                 .map_err(md_error)?
                 .modified()
                 .map_err(md_error)?
-                + expiration.consensuses
-                >= now
-            {
+                .into();
+            if ent_modified.saturating_add(expiration.consensuses) >= now {
                 // this file is sufficiently recent that we should not remove it, just to be cautious.
                 continue;
             }
@@ -625,10 +624,22 @@ impl Store for SqliteStore {
         // In theory bad system clocks might generate table rows with times far in the future.
         // However, for data which is cached here which comes from the network consensus,
         // we rely on the fact that no consensus from the future exists, so this can't happen.
-        tx.execute(DROP_OLD_MICRODESCS, [now - expiration.microdescs])?;
-        tx.execute(DROP_OLD_AUTHCERTS, [now - expiration.authcerts])?;
-        tx.execute(DROP_OLD_CONSENSUSES, [now - expiration.consensuses])?;
-        tx.execute(DROP_OLD_ROUTERDESCS, [now - expiration.router_descs])?;
+        tx.execute(
+            DROP_OLD_MICRODESCS,
+            [now.saturating_sub(expiration.microdescs)],
+        )?;
+        tx.execute(
+            DROP_OLD_AUTHCERTS,
+            [now.saturating_sub(expiration.authcerts)],
+        )?;
+        tx.execute(
+            DROP_OLD_CONSENSUSES,
+            [now.saturating_sub(expiration.consensuses)],
+        )?;
+        tx.execute(
+            DROP_OLD_ROUTERDESCS,
+            [now.saturating_sub(expiration.router_descs)],
+        )?;
 
         // Bridge descriptors come from bridges and bridges might send crazy times,
         // so we need to discard any that look like they are from the future,
@@ -777,7 +788,7 @@ impl Store for SqliteStore {
 
         // After a few days have passed, a consensus is no good for
         // anything at all, not even diffs.
-        let expires = valid_until + CONSENSUS_LIFETIME;
+        let expires = valid_until.saturating_add(CONSENSUS_LIFETIME);
 
         let doctype = format!("con_{}", flavor.name());
 

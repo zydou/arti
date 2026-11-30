@@ -16,6 +16,7 @@ use futures::future;
 use futures::select;
 use futures::stream::{BoxStream, StreamExt};
 use futures::task::SpawnError;
+use saturating_time::SaturatingTime as _;
 use tor_netdoc::parse2::ParseInput;
 use tracing::{debug, info, trace};
 
@@ -778,7 +779,9 @@ impl State {
         // (This is not perfect but will mitigate the worst effects by ensuring
         // that we do *something* at least every `max_refetch`, in the worst case,
         // other than just getting completely stuck.)
-        let max_refetch_wall = now_wall + self.config.max_refetch;
+        let max_refetch_wall = now_wall
+            .checked_add(self.config.max_refetch)
+            .expect("Cannot add refetch maximum to wallclock time.  Is your clock set in the distant future?");
         if self
             .refetch_schedule
             .peek()
@@ -807,7 +810,7 @@ impl State {
                 // ie we should not be waiting: the wait duration should be 0.
                 let wait = re.when.duration_since(now_wall).unwrap_or_default();
 
-                mgr.runtime.now() + wait
+                mgr.runtime.now().saturating_add(wait)
             }),
         ]
         .into_iter()
@@ -969,7 +972,7 @@ impl<R: Runtime, M: Mockable<R>> StateGuard<'_, R, M> {
                 // misconfigured we will see it be fixed eventually.
                 let retry = {
                     let earliest = now;
-                    let latest = || now + self.config.max_refetch;
+                    let latest = || now.saturating_add(self.config.max_refetch);
                     match retry {
                         AbsRetryTime::Immediate => earliest,
                         AbsRetryTime::Never => latest(),
@@ -1177,7 +1180,10 @@ fn process_document<R: Runtime>(
             .checked_add(config.max_refetch)
             .ok_or(Error::ExtremeValidityTime)?,
     };
-    let refetch = refetch.clamp(now + config.min_refetch, now + config.max_refetch);
+    let refetch = refetch.clamp(
+        now.saturating_add(config.min_refetch),
+        now.saturating_add(config.max_refetch),
+    );
 
     let desc = BridgeDesc::new(Arc::new(desc));
 
@@ -1245,7 +1251,7 @@ async fn timeout_task<R: Runtime, M: Mockable<R>>(
                 if let Some(next_wakeup) = next_wakeup {
                     let now = runtime.now();
                     if next_wakeup > now {
-                        let duration = next_wakeup - now;
+                        let duration = next_wakeup.saturating_duration_since(now);
                         runtime.sleep(duration).await;
                     }
                 } else {
@@ -1530,7 +1536,7 @@ impl State {
         let adj_wall = |wallclock: SystemTime| {
             // Good grief what a palaver!
             if let Ok(ahead) = wallclock.duration_since(now_wall) {
-                now_mono + ahead
+                now_mono.saturating_add(ahead)
             } else if let Ok(behind) = now_wall.duration_since(wallclock) {
                 now_mono
                     .checked_sub(behind)
