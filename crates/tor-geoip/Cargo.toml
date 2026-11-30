@@ -23,7 +23,7 @@ tor-rpcbase = { version = "0.48.0", path = "../tor-rpcbase", optional = true }
 [features]
 embedded-db = ["tor-geoip-db"]
 default = ["embedded-db"]
-full = ["embedded-db", "rpc", "serde"]
+full = ["embedded-db", "rpc", "serde", "tor-rpcbase?/full"]
 
 rpc = ["dep:derive-deftly", "serde", "dep:tor-rpcbase"]
 serde = ["dep:serde", "serde_with"]
