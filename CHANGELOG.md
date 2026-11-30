@@ -13,7 +13,7 @@ of full relay and directory authority support in Arti:
 testing networks can now relay traffic!
 
 <!-- This is up-to-date with `main` as of
-     7c696aae8c92c3774c852b5d4d17be0c24d6a069. -->
+     26b148b9c769eb3d234b4f5c2106036e5dbb8f1d -->
 
 ### Breaking changes
 
@@ -26,6 +26,8 @@ testing networks can now relay traffic!
 - Upgrade dependency to `secmem-proc` version 0.3.9,
   to fix hardening behavior on windows. ([RUSTSEC-2026-0591],
   [TROVE-2026-077], [!4650])
+- Upgrade dependency to latest `curve25519-dalek` to
+  fix an issue on AVX512. ([#2912], [!4683], [RUSTSEC-2026-0620])
 
 ### Network updates
 
@@ -161,6 +163,9 @@ testing networks can now relay traffic!
   ([!4564])
 - Use `arti-extra` as the name for our arti CI binary. ([!4563])
 - Improved tooling for inspecting and bumping crate versions. ([!4562])
+- Build website unconditionally as part of regular CI jobs, to prevent
+  breakage.
+  ([#2911], [!4684], [!4693])
 
 ### Cleanups, minor features, and bugfixes
 
@@ -289,6 +294,9 @@ for funding the development of Arti!
 [!4674]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4674
 [!4678]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4678
 [!4681]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4681
+[!4683]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4683
+[!4684]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4684
+[!4693]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4693
 [#2568]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2568
 [#2699]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2699
 [#2746]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2746
@@ -304,6 +312,8 @@ for funding the development of Arti!
 [#2884]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2884
 [#2886]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2886
 [#2893]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2893
+[#2911]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2911
+[#2912]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2912
 [#3834]: https://gitlab.torproject.org/tpo/core/arti/-/issues/3834
 [0x20 hack]: https://datatracker.ietf.org/doc/html/draft-vixie-dnsext-dns0x20-00
 [4c1873d233a22124]: https://gitlab.torproject.org/tpo/core/arti/-/commit/4c1873d233a22124c4024410f6bc2c0a137cd335
@@ -311,6 +321,7 @@ for funding the development of Arti!
 [CVE-2026-119375]: https://nvd.nist.gov/vuln/detail/cve-2026-119375
 [RPC API reference]: https://tpo.pages.torproject.net/core/doc/arti-rpc/rpc-reference.html
 [RUSTSEC-2026-0591]: https://rustsec.org/advisories/RUSTSEC-2026-0591.html
+[RUSTSEC-2026-0620]: https://rustsec.org/advisories/RUSTSEC-2026-0620.html
 [SHOWCASE.md]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/SHOWCASE.md
 [Shadow]: https://shadow.github.io
 [TROVE-2026-077]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
