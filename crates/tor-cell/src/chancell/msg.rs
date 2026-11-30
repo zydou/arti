@@ -845,13 +845,13 @@ impl PaddingNegotiate {
     }
 
     /// Return the lower-bound value of the inter-packet timeout.
-    pub fn ito_low_ms(&self) -> u16 {
-        self.ito_low_ms
+    pub fn ito_low_ms(&self) -> IntegerMilliseconds<u16> {
+        IntegerMilliseconds::new(self.ito_low_ms)
     }
 
     /// Return the upper-bound value of the inter-packet timeout.
-    pub fn ito_high_ms(&self) -> u16 {
-        self.ito_high_ms
+    pub fn ito_high_ms(&self) -> IntegerMilliseconds<u16> {
+        IntegerMilliseconds::new(self.ito_high_ms)
     }
 
     /// Construct from the three fields: command, low_ms, high_ms, as a tuple

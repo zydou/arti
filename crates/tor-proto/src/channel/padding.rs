@@ -193,12 +193,16 @@ impl Parameters {
     /// Both values are capped at the max value defined by the spec (60 secs). This is
     /// also what C-tor does.
     #[cfg(feature = "relay")]
-    pub(crate) fn raised_to_requested(&self, low_ms: u16, high_ms: u16) -> Self {
+    pub(crate) fn raised_to_requested(
+        &self,
+        low_ms: IntegerMilliseconds<u16>,
+        high_ms: IntegerMilliseconds<u16>,
+    ) -> Self {
         /// Highest requested timeout that we honor, in milliseconds, for both low and high.
         const MAX_REQUESTED_MS: u32 = 60_000;
 
-        let requested_low = u32::from(low_ms).min(MAX_REQUESTED_MS);
-        let requested_high = u32::from(high_ms).min(MAX_REQUESTED_MS);
+        let requested_low = u32::from(low_ms.as_millis()).min(MAX_REQUESTED_MS);
+        let requested_high = u32::from(high_ms.as_millis()).min(MAX_REQUESTED_MS);
         let low = self.low.as_millis().max(requested_low);
         let high = self.high.as_millis().max(requested_high).max(low);
         Parameters {
