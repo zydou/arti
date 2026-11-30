@@ -444,7 +444,7 @@ impl<
         // non-zero for whatever reason, we must remember to register it with memquota
         // so that it counts towards the total memory usage for the circuit.
         #[allow(clippy::disallowed_methods)]
-        let (backward_reactor_tx, forward_reactor_rx) = mpsc::channel(0);
+        let (encrypting_reactor_tx, decrypting_reactor_rx) = mpsc::channel(0);
 
         // TODO: channels galore
         let (control_tx, control_rx) = mpsc::unbounded();
@@ -477,7 +477,7 @@ impl<
             inbound_chan_rx,
             dec_control_rx,
             dec_command_rx,
-            backward_reactor_tx,
+            encrypting_reactor_tx,
             dec_events,
             dec_events_tx,
             padding_ctrl.clone(),
@@ -491,7 +491,7 @@ impl<
             unique_id,
             backward_impl,
             shared,
-            forward_reactor_rx,
+            decrypting_reactor_rx,
             enc_control_rx,
             enc_command_rx,
             padding_ctrl,

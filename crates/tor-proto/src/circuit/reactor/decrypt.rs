@@ -89,7 +89,7 @@ pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
     ///
     /// The receiver is in [`EncryptingReactor`](super::EncryptingReactor), which is responsible for
     /// sending cell over the inbound channel.
-    backward_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
+    encrypting_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
     /// The per-hop state of the circuit.
     ///
     /// Contains the `CircHopList` and handles to the corresponding stream reactors.
@@ -273,7 +273,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
         inbound_chan_rx: CircuitRxReceiver,
         control_rx: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg>>,
         command_rx: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd>>,
-        backward_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
+        encrypting_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
         circ_events: mpsc::Receiver<F::CircEvent>,
         circ_events_tx: mpsc::Sender<F::CircEvent>,
         padding_ctrl: PaddingController,
@@ -287,7 +287,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
             control_rx,
             command_rx,
             inner,
-            backward_reactor_tx,
+            encrypting_reactor_tx,
             circ_state,
             circ_events,
             circ_events_tx,
@@ -560,7 +560,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
 
     /// Send a command to the backward reactor.
     ///
-    /// Blocks if the `backward_reactor_tx` channel is full, i.e. if the backward reactor
+    /// Blocks if the `encrypting_reactor_tx` channel is full, i.e. if the encrypting reactor
     /// is not ready to send any more cells.
     ///
     /// Returns an error if the backward reactor has shut down.
@@ -568,7 +568,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
         &mut self,
         forward: EncryptingReactorCmd,
     ) -> StdResult<(), ReactorError> {
-        self.backward_reactor_tx.send(forward).await.map_err(|_| {
+        self.encrypting_reactor_tx.send(forward).await.map_err(|_| {
             // The other reactor has shut down
             ReactorError::Shutdown
         })
