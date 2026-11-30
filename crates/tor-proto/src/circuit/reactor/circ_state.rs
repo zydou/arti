@@ -55,7 +55,7 @@ pub(crate) struct CircuitState<R: Runtime> {
     enc_tx: mpsc::Sender<ReadyStreamMsg>,
     /// The shared parts of the circuit state.
     ///
-    /// The backward reactor has a clone of this.
+    /// The encrypting reactor has a clone of this.
     shared: Arc<CircuitStateShared>,
     /// Memory quota account
     memquota: CircuitAccount,
@@ -63,9 +63,9 @@ pub(crate) struct CircuitState<R: Runtime> {
 
 /// The shared parts of a [`CircuitState`].
 ///
-/// Currently, this is used by the backward reactor,
+/// Currently, this is used by the encrypting reactor,
 /// which needs access to the congestion control objects.
-/// The backward reactor only ever *reads* from this
+/// The encrypting reactor only ever *reads* from this
 /// (it never mutates the circ hop list).
 pub(crate) struct CircuitStateShared {
     /// The underlying senders, indexed by [`HopNum`].

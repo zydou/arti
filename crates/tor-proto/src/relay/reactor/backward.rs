@@ -22,7 +22,7 @@ type CtrlMsg = ();
 /// Placeholder for our custom control command type.
 type CtrlCmd = ();
 
-/// Relay-specific state for the backward reactor.
+/// Relay-specific state for the encrypting reactor.
 pub(crate) struct Backward {
     /// The cryptographic state for this circuit for client-bound cells.
     crypto_in: Box<dyn InboundRelayLayer + Send>,

@@ -66,7 +66,7 @@ pub(crate) trait StreamHandler: Send + Sync + 'static {
 /// MPSC channel, and delivers them to the corresponding stream entries in the stream map.
 ///
 /// The local streams are polled from the main loop, and any ready messages are sent
-/// to the backward reactor over the `enc_tx` MPSC channel for packaging and delivery.
+/// to the encrypting reactor over the `enc_tx` MPSC channel for packaging and delivery.
 ///
 /// Shuts downs down if an error occurs, or if the sending end
 /// of the `cell_rx` MPSC channel, i.e. the decrypting reactor, closes.
@@ -291,7 +291,7 @@ impl StreamReactor {
             "Sending XON with rate {rate}",
         );
 
-        // Deliver the XON to the backward reactor which will send it back to the client
+        // Deliver the XON to the encrypting reactor which will send it back to the client
         // (if we're a relay), or exit (if we're a client).
         let msg = AnyRelayMsgOuter::new(Some(stream_id), xon.into());
         self.send_msg_to_bwd(msg).await
@@ -587,7 +587,7 @@ impl StreamReactor {
         self.send_msg_to_bwd(msg.cell).await
     }
 
-    /// Wrap `msg` in [`ReadyStreamMsg`], and send it to the backward reactor.
+    /// Wrap `msg` in [`ReadyStreamMsg`], and send it to the encrypting reactor.
     async fn send_msg_to_bwd(&mut self, msg: AnyRelayMsgOuter) -> StdResult<(), ReactorError> {
         // TODO(DEDUP): this contains parts of Circuit::send_relay_cell_inner()
 
@@ -690,7 +690,7 @@ fn parse_incoming_stream_req(msg: UnparsedRelayMsg) -> crate::Result<IncomingStr
     Ok(req)
 }
 
-/// A stream message to be sent to the backward reactor for delivery.
+/// A stream message to be sent to the encrypting reactor for delivery.
 pub(crate) struct ReadyStreamMsg {
     /// The hop number, or `None` if we are a relay.
     pub(crate) hop: Option<HopNum>,

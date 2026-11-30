@@ -168,7 +168,7 @@ pub(crate) enum CtrlCmd<C> {
     ///
     /// This is routed to the stream reactor because the it owns the stream map and the
     /// XON/XOFF state. It is also the reactor that decides to send an XOFF or not. It is
-    /// in charge of sending the XON to the backward reactor if need be.
+    /// in charge of sending the XON to the encrypting reactor if need be.
     StreamDrainRateUpdate {
         /// The hop number the stream is on.
         ///
@@ -236,7 +236,7 @@ pub(crate) trait DecryptingReactorInner: ControlHandler {
 
     /// Handle an implementation-specific circuit event.
     ///
-    /// Returns a command for the backward reactor.
+    /// Returns a command for the encrypting reactor.
     fn handle_event(
         &mut self,
         event: Self::CircEvent,
@@ -431,7 +431,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
         if let Some(msg) = sendme {
             let forward = EncryptingReactorCmd::SendRelayMsg { hop: hopnum, msg };
 
-            // NOTE: sending the SENDME to the backward reactor for handling
+            // NOTE: sending the SENDME to the encrypting reactor for handling
             // might seem counterintuitive, given that we have access to
             // the congestion control object right here (via circ_state).
             //
@@ -439,9 +439,9 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
             // outbound_chan_tx part of the inbound (towards the client) Tor channel,
             // and so it cannot handle the SENDME on its own
             // (because it cannot obtain the congestion signals),
-            // so the SENDME needs to be handled in the backward reactor.
+            // so the SENDME needs to be handled in the encrypting reactor.
             //
-            // NOTE: this will block if the backward reactor is not ready
+            // NOTE: this will block if the encrypting reactor is not ready
             // to send any more cells.
             self.send_reactor_cmd(forward).await?;
         }
@@ -558,12 +558,12 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
         self.send_reactor_cmd(cmd).await
     }
 
-    /// Send a command to the backward reactor.
+    /// Send a command to the encrypting reactor.
     ///
     /// Blocks if the `encrypting_reactor_tx` channel is full, i.e. if the encrypting reactor
     /// is not ready to send any more cells.
     ///
-    /// Returns an error if the backward reactor has shut down.
+    /// Returns an error if the encrypting reactor has shut down.
     async fn send_reactor_cmd(
         &mut self,
         forward: EncryptingReactorCmd,

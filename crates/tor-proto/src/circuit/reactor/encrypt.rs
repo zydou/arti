@@ -60,7 +60,7 @@ use tor_cell::relaycell::msg::Extended2;
 ///     causing the `EncryptingReactor` and top-level `Reactor` to follow suit
 #[derive(Deftly)]
 #[derive_deftly(CircuitReactor)]
-#[deftly(reactor_name = "backward reactor")]
+#[deftly(reactor_name = "encrypting reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
 pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
@@ -83,7 +83,7 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     outbound_chan_rx: Option<CircuitRxReceiver>,
     /// The per-hop state, shared with the decrypting reactor.
     ///
-    /// The backward reactor acquires a read lock to this whenever it needs to
+    /// The encrypting reactor acquires a read lock to this whenever it needs to
     ///
     ///   * send a circuit-level SENDME
     ///   * handle a circuit-level SENDME
@@ -134,7 +134,7 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     metrics: Arc<CircuitMetrics>,
 }
 
-/// A control message aimed at the generic backward reactor.
+/// A control message aimed at the generic encrypting reactor.
 pub(crate) enum CtrlMsg<M> {
     /// Inform the reactor that there's a flow control update for a given stream.
     ///
@@ -154,14 +154,14 @@ pub(crate) enum CtrlMsg<M> {
     Custom(M),
 }
 
-/// A control command aimed at the generic backward reactor.
+/// A control command aimed at the generic encrypting reactor.
 pub(crate) enum CtrlCmd<C> {
     /// An implementation-dependent control command.
     #[allow(unused)] // TODO(relay)
     Custom(C),
 }
 
-/// Trait for customizing the behavior of the backward reactor.
+/// Trait for customizing the behavior of the encrypting reactor.
 ///
 /// Used for plugging in the implementation-dependent (client vs relay)
 /// parts of the implementation into the generic one.
