@@ -355,10 +355,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             // State::LoadConsensus.  Depending on this, we download the missing
             // network documents (descriptors) from a directory authority, if
             // any.
-            ConsensusBoundData::Verified {
-                consensus,
-                futile,
-            } => {
+            ConsensusBoundData::Verified { consensus, futile } => {
                 // See if there are any missing descriptors that are not Refused
                 // yet.  It is important to not exclude the NotFound descriptors
                 // here because they may be available at a different authority.
@@ -462,10 +459,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             .ok_or_else(|| internal!("database externally modified?"))?;
         let futile = Box::new(FutileDescriptors::default());
 
-        *data = ConsensusBoundData::Verified {
-            consensus,
-            futile,
-        };
+        *data = ConsensusBoundData::Verified { consensus, futile };
         Ok(())
     }
 
@@ -789,7 +783,13 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             // TODO DIRMIRROR: Should the Unverified case be an error or a
             // success? In other words: Should we exclude the current authority
             // from the set of the next authorities to try?
-            ConsensusBoundData::Verified { consensus: ConsensusMeta { serve_until: ttl, .. }, .. }
+            ConsensusBoundData::Verified {
+                consensus:
+                    ConsensusMeta {
+                        serve_until: ttl, ..
+                    },
+                ..
+            }
             | ConsensusBoundData::Unverified { ttl, .. } => {
                 let timeout = *ttl - now;
                 debug!("hibernating for {}s", timeout.as_secs());
@@ -1483,9 +1483,7 @@ mod test {
             )
             .unwrap();
 
-        engine
-            .load_consensus(&pool, &mut data, time)
-            .unwrap();
+        engine.load_consensus(&pool, &mut data, time).unwrap();
 
         // El-cheapo assert_eq due to lack of PartialEq for tor-netdoc poc.
         match data {
@@ -1740,9 +1738,7 @@ mod test {
             .unwrap()
             .unwrap();
         assert_eq!(state, State::LoadConsensus);
-        engine
-            .load_consensus(&pool, &mut data, now)
-            .unwrap();
+        engine.load_consensus(&pool, &mut data, now).unwrap();
         assert!(matches!(data, ConsensusBoundData::Verified { .. }));
     }
 
