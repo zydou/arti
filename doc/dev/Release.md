@@ -92,7 +92,7 @@ THIS_VERSION=1.1.6
 Before we can finally release, we need to check a few things
 to make sure we aren't going to break our users.
 
-1. [ ] Make sure CI is passing.
+1. [ ] Make sure CI is passing (also check a [nightly build](https://gitlab.torproject.org/tpo/core/arti/-/pipelines?source=schedule&scope=all)).
 
 2. After making sure that the pipeline as a whole has passed,
    look at every part of the pipeline that "passed with warnings".
