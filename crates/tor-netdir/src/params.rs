@@ -521,6 +521,11 @@ pub struct NetParameters {
     pub unused_client_circ_timeout_while_learning_cbt: IntegerSeconds<BoundedInt32<10, 60_000>> = (3*60)
         from "cbtlearntimeout",
 
+    /// How long should an unused canonical relay-to-relay channel stays alive until we
+    /// close it (timeout).
+    pub unused_relay_chan_timeout: IntegerSeconds<BoundedInt32<60, 604_800>> = (60*60)
+        from "nf_conntimeout_relays",
+
     /// Lower bound on the number of INTRODUCE2 cells to allow per introduction
     /// circuit before the service decides to rotate to a new introduction
     /// circuit.
