@@ -162,12 +162,11 @@ impl<T: Eq> RetrySet<T> {
     /// [`RetrySet::with()`].
     ///
     /// Duplicates are permitted.
-    pub fn new<NowFn: Fn() -> Instant, R: Rng>(
+    pub fn new<R: Rng>(
         values: impl Iterator<Item = T>,
-        now: NowFn,
+        now: Instant,
         rng: &mut R,
     ) -> Result<Self, ValuesAreEmpty> {
-        let now = now();
         let mut values = values.into_iter().collect::<Vec<_>>();
         values.shuffle(rng);
         if values.is_empty() {
@@ -227,10 +226,10 @@ impl<T: Eq> RetrySet<T> {
     ///   SocketAddrV4::new(Ipv4Addr::LOCALHOST, 8081),
     /// ];
     /// let rng = &mut ThreadRng::default();
-    /// let mut set = RetrySet::new(endpoints.into_iter(), Instant::now, rng).unwrap();
+    /// let mut set = RetrySet::new(endpoints.into_iter(), Instant::now(), rng).unwrap();
     ///
     /// for _ in 0..16 {
-    ///   match set.with(Instant::now, rng, download) {
+    ///   match set.with(Instant::now(), rng, download) {
     ///     Ok(Ok(())) => {}, // Download succeeded,
     ///     Ok(Err(())) => {}, // Download failed,
     ///     Err(NotReadyYet { ready_at, .. }) => {
@@ -239,21 +238,20 @@ impl<T: Eq> RetrySet<T> {
     ///   }
     /// }
     /// ```
-    pub fn with<NowFn, R, F, U, E>(
+    pub fn with<R, F, U, E>(
         &mut self,
-        now: NowFn,
+        now: Instant,
         rng: &mut R,
         f: F,
     ) -> Result<Result<U, E>, NotReadyYet>
     where
-        NowFn: Fn() -> Instant,
         R: Rng,
         F: FnOnce(&T) -> Result<U, E>,
     {
         let ((mut ready_at, idx), (value, mut retry_delay)) =
             self.0.pop_first().expect("RetrySet must not be empty"); // Ensured by new().
 
-        let res = if now() < ready_at {
+        let res = if now < ready_at {
             Err(NotReadyYet { ready_at })
         } else {
             match f(&value) {
@@ -262,7 +260,7 @@ impl<T: Eq> RetrySet<T> {
                     Ok(Ok(x))
                 }
                 Err(e) => {
-                    ready_at = now().saturating_add(retry_delay.next_delay(rng));
+                    ready_at = now.saturating_add(retry_delay.next_delay(rng));
                     Ok(Err(e))
                 }
             }
@@ -343,8 +341,7 @@ mod test {
     #[test]
     fn retry_set_correct_pick() {
         let now = Instant::get();
-        let now = || now;
-        let prev_now = || now() - Duration::from_secs(30);
+        let prev_now = now - Duration::from_secs(30);
         let rng = &mut testing_rng();
         let mut set = RetrySet::new([1, 2].into_iter(), now, rng).unwrap();
 
@@ -353,9 +350,9 @@ mod test {
 
         // We should not get anything if we are in the past, for whatever reason.
         assert_eq!(
-            set.with::<_, _, _, (), ()>(prev_now, rng, |_| unreachable!())
+            set.with::<_, _, (), ()>(prev_now, rng, |_| unreachable!())
                 .unwrap_err(),
-            NotReadyYet { ready_at: now() }
+            NotReadyYet { ready_at: now }
         );
 
         // Because the previous inner run succeeded, calling with() again should
@@ -378,13 +375,13 @@ mod test {
         assert_ne!(cur, cur1);
 
         // Now, we should get a NotReady in any case for now.
-        let err = match set.with::<_, _, _, (), ()>(now, rng, |_| unreachable!()) {
+        let err = match set.with::<_, _, (), ()>(now, rng, |_| unreachable!()) {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
         };
 
         // If we set now to the next possible ready_at, it should work again.
-        let now = || err;
+        let now = err;
         set.with(now, rng, |i| Ok::<_, ()>(*i)).unwrap().unwrap();
     }
 
@@ -392,38 +389,38 @@ mod test {
     #[test]
     fn retry_set_reset() {
         let original_now = Instant::get();
-        let mut now: Box<dyn Fn() -> Instant> = Box::new(|| original_now);
+        let mut now = original_now;
         let rng = &mut testing_rng();
-        let mut set = RetrySet::new([1].into_iter(), &now, rng).unwrap();
+        let mut set = RetrySet::new([1].into_iter(), now, rng).unwrap();
 
         for _ in 0..1000 {
-            set.with(&now, rng, |_| Err::<(), _>(()))
+            set.with(now, rng, |_| Err::<(), _>(()))
                 .unwrap()
                 .unwrap_err();
-            let ready_at = match set.with(&now, rng, |_| Err::<(), _>(())) {
+            let ready_at = match set.with(now, rng, |_| Err::<(), _>(())) {
                 Err(NotReadyYet { ready_at }) => ready_at,
                 x => panic!("want NotReadyYet, got {x:?}"),
             };
-            now = Box::new(move || ready_at);
+            now = ready_at;
         }
 
         // After 1000 runs, now() should be very far off from original_now.
-        let hours_off = now().duration_since(original_now).as_secs() / 60 / 60;
+        let hours_off = now.duration_since(original_now).as_secs() / 60 / 60;
         assert!(hours_off > 1000); // This is a big under-estimation actually.
 
         // Now, if we succeed once and fail again ...
-        let original_now = now();
-        set.with(&now, rng, |_| Ok::<_, ()>(())).unwrap().unwrap();
-        set.with(&now, rng, |_| Err::<(), _>(()))
+        let original_now = now;
+        set.with(now, rng, |_| Ok::<_, ()>(())).unwrap().unwrap();
+        set.with(now, rng, |_| Err::<(), _>(()))
             .unwrap()
             .unwrap_err();
-        let ready_at = match set.with(&now, rng, |_| Err::<(), _>(())) {
+        let ready_at = match set.with(now, rng, |_| Err::<(), _>(())) {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
         };
-        now = Box::new(move || ready_at);
+        now = ready_at;
 
-        let seconds_off = now().duration_since(original_now).as_secs();
+        let seconds_off = now.duration_since(original_now).as_secs();
         assert!(seconds_off < 10); // This is a big over-estimation actually.
     }
 }
