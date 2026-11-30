@@ -190,7 +190,7 @@ impl StreamReactor {
             // Note: this does not block outgoing flow-control messages:
             //
             //   * circuit SENDMEs are initiated by the decrypting reactor,
-            //     by sending a EncryptingReactorCmd::SendRelayMsg to BWD,
+            //     by sending a EncryptingReactorCmd::SendRelayMsg to ENC,
             //   * stream SENDMEs will be initiated by StreamTarget::send_sendme(),
             //     by sending a control message to the reactor
             //     (TODO(relay): not yet implemented)
@@ -598,7 +598,7 @@ impl StreamReactor {
         self.hop.decrement_cell_limit()?;
 
         // We need to apply stream-level flow control *before* encoding the message
-        // (the BWD handles the encoding)
+        // (the ENC handles the encoding)
         if sendme::cmd_counts_towards_windows(msg.cmd()) {
             if let Some(stream_id) = msg.stream_id() {
                 self.hop
@@ -612,7 +612,7 @@ impl StreamReactor {
         // encoding the cell, so we don't have the SENDME tag
         // which is needed for note_data_sent().
         //
-        // Instead, we notify the CC algorithm in the BWD,
+        // Instead, we notify the CC algorithm in the ENC,
         // right after we've finished sending the cell.
 
         let msg = ReadyStreamMsg {
@@ -655,7 +655,7 @@ enum StreamEvent {
 //
 // We will likely need an implementation-specific hook for this,
 // similar to the `{Forward,Backward}Handler` implementation-specific handlers
-// we have for the FWD and BWD reactors.
+// we have for the DEC and ENC reactors.
 //
 // See https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4188#note_3432579
 #[cfg(any(feature = "hs-service", feature = "relay"))]

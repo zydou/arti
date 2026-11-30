@@ -35,7 +35,7 @@
 //! ```text
 //!                             <stream_tx
 //!                              MPSC (0)>
-//!   +--------------> FWD -------------------------+
+//!   +--------------> DEC -------------------------+
 //!   |                 |                           |
 //!   |                 |                           |
 //!   |                 |                           |
@@ -46,7 +46,7 @@
 //!   |                 |                           |
 //!   |                 |                           |
 //!   |                 v                           |
-//!   +--------------- BWD <------------------------+
+//!   +--------------- ENC <------------------------+
 //!     application stream data    <stream_rx
 //!                                 MPSC (0)>
 //!
@@ -54,7 +54,7 @@
 //! but middle relays can have one too, if leaky pipe is in use):
 //!
 //! ```text                   unrecognized cell
-//!   +--------------> FWD -------------------------+
+//!   +--------------> DEC -------------------------+
 //!   |                 |                           |
 //!   |                 |                           |
 //!   |                 |                           |
@@ -66,14 +66,14 @@
 //!   |                 |                           |
 //!   |                 |                           |
 //!   |                 v                           |
-//!   +--------------- BWD <------------------------+
+//!   +--------------- ENC <------------------------+
 //! ```
 //!
 //! On the client-side the `DecryptingReactor` reads cells from the Tor channel to the guard,
 //! and the `EncryptingReactor` writes to it.
 //!
 //! ```text
-//!   +--------------- FWD <--------------------+
+//!   +--------------- DEC <--------------------+
 //!   |                 |                       |
 //!   |                 |                       |
 //!   |                 |                       |
@@ -84,7 +84,7 @@
 //!   |                 |                       |
 //!   |                 |                       |
 //!   |                 v                       |
-//!   +--------------> BWD ---------------------+
+//!   +--------------> ENC ---------------------+
 //! ```
 //!
 //! Client with leaky pipe (`SR` = `StreamReactor`):
@@ -93,7 +93,7 @@
 //!   +------------------------------+
 //!   |       +--------------------+ | (1 MPSC TX per SR)
 //!   |       |                    | |
-//!   |       |       +----------- FWD <------------------+
+//!   |       |       +----------- DEC <------------------+
 //!   |       |       |             |                     |
 //!   |       |       |             |                     |
 //!   |       |       |             |                     |
@@ -104,7 +104,7 @@
 //!   |       |       |             |                     |
 //!   |       |       |             |                     |
 //!   |       |       |             v                     |
-//!   |       |       |            BWD -------------------+
+//!   |       |       |            ENC -------------------+
 //!   |       |       |             ^
 //!   |       |       |             |
 //!   |       |       |             | <stream_rx
@@ -218,7 +218,7 @@
 //! more convoluted, and so more difficult to maintain in the long run.
 //!
 //
-// NOTE: The FWD and BWD currently share the hop list containing the per-hop state,
+// NOTE: The DEC and ENC currently share the hop list containing the per-hop state,
 // (including the congestion control object, which is behind a mutex).
 //
 //! [multi-reactor circuit subsystem]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/dev/notes/relay-conflux.md
@@ -355,7 +355,7 @@ pub(crate) struct Reactor<R: Runtime, F: DecryptingReactorInner, B: EncryptingRe
     metrics: Arc<CircuitMetrics>,
 }
 
-/// A handle for sending control/command messages to a FWD or BWD.
+/// A handle for sending control/command messages to a DEC or ENC.
 struct ReactorCtrl<C, M> {
     /// Sender for control commands.
     command_tx: mpsc::UnboundedSender<C>,
@@ -466,7 +466,7 @@ impl<
         };
 
         // Grab a handle to the shared part of the circuit state
-        // (it's needed by the BWD)
+        // (it's needed by the ENC)
         let shared = Arc::clone(circ_state.shared());
         let forward = DecryptingReactor::new(
             runtime.clone(),

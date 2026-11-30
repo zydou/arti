@@ -138,7 +138,7 @@ impl<R: Runtime> Reactor<R> {
     /// If the `Stream` is dropped, the next incoming stream request
     /// (`BEGIN`, `BEGIN_DIR`, or RESOLVE`)
     /// on this circuit will cause the stream reactor to shut down,
-    /// which will trigger a shutdown of all the circuit reactors (FWD, BWD),
+    /// which will trigger a shutdown of all the circuit reactors (DEC, ENC),
     /// which causing the circuit to close.
     ///
     /// The streams not rejected by the `IncomingStreamRequestFilter` will

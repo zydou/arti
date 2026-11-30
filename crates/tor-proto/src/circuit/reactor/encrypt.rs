@@ -92,11 +92,11 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     // Note: For the sending/handling of SENDMEs, we lock the hop list
     // to extract the relay cell format and CC state of the hop.
     // Technically, for the SENDME cases, we could've avoided locking
-    // the hop list from the BWD, by having the FWD share the relay cell format
+    // the hop list from the ENC, by having the DEC share the relay cell format
     // and CC state in the EncryptingReactorCmd::{Send,Handle}Sendme command.
     // But for the padding case, we *need* the hop list, because we need
     // to work out what relay cell format to use when sending the padding cell.
-    // But for the sake of simplicity, I made the BWD consult the CircHopList in all cases.
+    // But for the sake of simplicity, I made the ENC consult the CircHopList in all cases.
     shared: Arc<CircuitStateShared>,
     /// The sending end of the backward Tor channel.
     ///
