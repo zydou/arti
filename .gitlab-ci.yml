@@ -969,7 +969,7 @@ website:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_NAME == "main"
   stage: build
-  image: docker.io/node:lts
+  image: docker.io/node:24-trixie
   script:
     # Install tools needed.
     - maint/common/apt-install git
