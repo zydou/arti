@@ -71,7 +71,7 @@ struct Inner<C: AbstractChannelFactory> {
     /// peer can coexist. Furthermore, these channels are never looked up for normal relay
     /// operations and so a pending state is not needed.
     #[cfg(feature = "relay")]
-    unauth_channels: Vec<Arc<C::Channel>>,
+    unauth_channels: Vec<OpenEntry<C::Channel>>,
 
     /// Parameters for channels that we create, and that all existing channels are using
     ///
@@ -296,19 +296,16 @@ enum ExpiredAction {
     Remove,
 }
 
-impl<C: AbstractChannel> ChannelState<C> {
+impl<C: AbstractChannel> OpenEntry<C> {
     /// Return true if a channel is ready to expire.
     /// Update `expire_after` if a smaller duration than
     /// the given value is required to expire this channel.
     fn ready_to_expire(&self, expire_after: &mut Duration) -> bool {
-        let ChannelState::Open(ent) = self else {
-            return false;
-        };
-        let Some(unused_duration) = ent.channel.duration_unused() else {
+        let Some(unused_duration) = self.channel.duration_unused() else {
             // still in use
             return false;
         };
-        let max_unused_duration = ent.max_unused_duration;
+        let max_unused_duration = self.max_unused_duration;
         let Some(remaining) = max_unused_duration.checked_sub(unused_duration) else {
             // no time remaining; drop now.
             return true;
@@ -414,7 +411,10 @@ impl<C: AbstractChannelFactory> MgrState<C> {
                 max_unused_duration: Self::random_max_unused_duration(),
             }));
         } else {
-            inner.unauth_channels.push(channel);
+            inner.unauth_channels.push(OpenEntry {
+                channel,
+                max_unused_duration: Self::random_max_unused_duration(),
+            });
         }
         Ok(())
     }
@@ -646,7 +646,7 @@ impl<C: AbstractChannelFactory> MgrState<C> {
             CS::Building(_) => None,
         });
         #[cfg(feature = "relay")]
-        let channels = channels.chain(inner.unauth_channels.iter());
+        let channels = channels.chain(inner.unauth_channels.iter().map(|ent| &ent.channel));
 
         for channel in channels {
             if let Some(ref update) = update {
@@ -700,19 +700,13 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         &self,
         mut on_expire: impl FnMut(&C::Channel) -> ExpiredAction,
     ) -> Duration {
-        // TODO(relay): Unauthenticated channels are relay only as in client/bridge
-        // connecting inbound. We need to expire any unused as well.
-
         let mut ret = Duration::from_secs(180);
         let mut inner = self.inner.lock().expect("Poisoned lock");
-        inner.channels.retain(|chan| {
-            let ChannelState::Open(ent) = chan else {
-                return true;
-            };
+        let mut keep = |ent: &OpenEntry<C::Channel>| {
             if !ent.channel.is_usable() {
                 return false;
             }
-            if !chan.ready_to_expire(&mut ret) {
+            if !ent.ready_to_expire(&mut ret) {
                 return true;
             }
             match on_expire(ent.channel.as_ref()) {
@@ -720,9 +714,13 @@ impl<C: AbstractChannelFactory> MgrState<C> {
                 ExpiredAction::Keep => true,
                 ExpiredAction::Remove => false,
             }
+        };
+        inner.channels.retain(|chan| match chan {
+            ChannelState::Open(ent) => keep(ent),
+            ChannelState::Building(_) => true,
         });
         #[cfg(feature = "relay")]
-        inner.unauth_channels.retain(|chan| chan.is_usable());
+        inner.unauth_channels.retain(&mut keep);
         ret
     }
 
