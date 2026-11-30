@@ -3,7 +3,7 @@
 //! See [`reactor`](crate::circuit::reactor) for a description of the overall architecture.
 //!
 //! All cells moving in the forward direction (i.e. away from the client)
-//! are handled by the forward reactor, which deals with
+//! are handled by the decrypting reactor, which deals with
 //!
 //!  * unrecognized RELAY* cells, by moving them in the forward direction (towards the exit)
 //!  * recognized RELAY* cells, by splitting each cell into messages, and handling
@@ -15,28 +15,28 @@
 //!
 //! ```text
 //!
-//! Legend: `F` = "forward reactor", `B` = "backward reactor", `S` = "stream reactor"
-//! `FH` = `DecryptingReactorInner`
+//! Legend: `D` = "decrypting reactor", `E` = "encrypting reactor", `S` = "stream reactor"
+//! `DI` = `DecryptingReactorInner`
 //!
 //! | RELAY cmd  | Received in | Handled in            | Description                            |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | DROP       | F           | FH::handle_meta_msg() | Passed to PaddingController for        |
+//! | DROP       | D           | DI::handle_meta_msg() | Passed to PaddingController for        |
 //! |            |             |                       | validation                             |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | EXTEND2    | F           | FH::handle_meta_msg() | Handled by the ExtendRequestHandler    |
+//! | EXTEND2    | D           | DI::handle_meta_msg() | Handled by the ExtendRequestHandler    |
 //! |            |             |                       | See [forward::extend_handler].         |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | TRUNCATE   | F           | FH::handle_meta_msg() | Not supported: TRUNCATE is considered  |
+//! | TRUNCATE   | D           | DI::handle_meta_msg() | Not supported: TRUNCATE is considered  |
 //! |            |             |                       | a protocol violation, because none of  |
 //! |            |             |                       | of our implementations send it.        |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | SENDME     | F           | B                     | Sent to EncryptingReactor for handling.  |
+//! | SENDME     | D           | E                     | Sent to EncryptingReactor for handling.|
 //! | (sid = 0)  |             |                       | See the [crate::circuit::reactor] docs |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | Other      | F           | FH::handle_meta_msg() | Rejected as unrecognized               |
+//! | Other      | D           | DI::handle_meta_msg() | Rejected as unrecognized               |
 //! | (sid = 0)  |             |                       |                                        |
 //! |------------|-------------|-----------------------|----------------------------------------|
-//! | Other      | F           | S                     | Handled in the `StreamReactor`         |
+//! | Other      | D           | E                     | Handled in the `StreamReactor`         |
 //! | (sid != 0) |             |                       |                                        |
 //! ```
 
