@@ -3,6 +3,327 @@
 This file describes changes in Arti through the current release.  Once Arti
 is more mature, we may switch to using a separate changelog for each crate.
 
+# Arti 2.8.1 — 30 November 2026
+
+Arti 2.8.1 fixes a few bugs in earlier versions, updates the list of
+directory authorities, and removes some now-unused features.
+
+It also contains _major_ developments towards our current goal
+of full relay and directory authority support in Arti:
+testing networks can now relay traffic!
+
+<!-- This is up-to-date with `main` as of
+     7c696aae8c92c3774c852b5d4d17be0c24d6a069. -->
+
+### Breaking changes
+
+- In `tor-cell`, the API for the `Begin` cell type has changed somewhat.
+  This will affect `arti-client` users who implement onion services
+  via `TorClient`.  ([!4421])
+
+### Security fixes
+
+- Upgrade dependency to `secmem-proc` version 0.3.9,
+  to fix hardening behavior on windows. ([RUSTSEC-2026-0591],
+  [TROVE-2026-077], [!4650])
+
+### Network updates
+
+- Remove the `bastet` directory authority due to possible network
+  compromise. ([!4570])
+- Added the new `sekhmet` directory authority as a replacement for `bastet`.
+  ([!4622])
+- Update the address of the `maatuska` directory authority. ([!4633])
+- Updated to the latest list of Tor fallback directories. ([!4523])
+
+### Breaking changes in lower-level crates
+
+- In `tor-async-utils`, changed APIs for bandwidth pools. ([!4510])
+- The `tor-netdir` crate no longer supports using, setting, or inspecting
+  legacy family lists. ([!4646])
+- The `tor-netdir` crate now uses slightly different types for its
+  test-network generation APIs. ([!4648])
+- The `tor-netdirmgr` crate now uses slightly different types for its
+  (unstable) experimental directory-filter functionality. ([!4648])
+- In `tor-netdir`, the `Error::NetDocError` variant has been
+  removed. ([!4648])
+- In `tor-netdoc`, support for legacy family list parsing has been removed
+  from microdescriptors.  ([!4648])
+- In `tor-netdoc`, `RelayFamilyId` has been renamed to `HappyFamilyId`
+  and `RelayFamily` to `LegacyFamily`.  ([!4639])
+- In `tor-netdoc`, changed the API of `ParseInput::retain_unknown_values`.
+  ([!4629])
+- In `tor-netdoc`, changed the API of `vote::NetworkStatusUnverified`.
+  ([ab0c3f211d1f7652])
+
+### Onion service development
+
+- Delete replay logs as they expire, to avoid excessive memory usage.
+  ([#2792], [!4541])
+- Fix a minor bug in PoW rendezvous queue handling that could
+  cause a low-effort request to be evicted by an even lower-effort request.
+  ([#2746], [!4575])
+
+### Relay development
+
+- Initial work on handling BEGIN cells, delivering exit traffic,
+  implementing data streams.
+  ([#2699], [!4421], [!4436], [!4567], [!4577], [!4582], [!4584],
+  [!4610], [!4624], [!4652])
+- Improved documentation about buffering in streams ([!4568])
+- Publish our relay's configured bandwidth weight. ([d64b0576a36e627b])
+- Testing-only option to permit connections to
+  localhost. ([cc94f160a98263eb])
+- Forbid testing-only options on the main network.
+  ([4c1873d233a22124], [f5449b101e2f6b03])
+- For now, never publish to the default (main network) authorities.
+  ([!4589], [!4590])
+- Fixes and features as needed to allow running `arti-relay` under
+  [`chutney`]. ([!4569])
+- Tests and bugfix for DNS handling. ([#2839], [!4539])
+- Remove several `allow(unused)` markers in the relay code,
+  and fix the warnings that they had suppressed. ([!4588])
+- Implement partial bandwidth-pool permits,
+  to improve behavior of bandwidth-constrained relays. ([#3834], [!4510])
+- Simplify bandwidth pool internals using a "reusable oneshot" (sic)
+  channel pattern.
+  ([!4552])
+- Refactor `HopMgr` code to avoid excessive mutability.
+  ([!4621])
+- Refactor `CircHopList` code for improved control over state-specific
+  operations. ([!4634])
+- Rename `HopMgr` to `CircuitState` and refactor its usage. ([!4674])
+- Refactor extend/extended handling code to use a less error-prone typestate
+  pattern. ([!4655])
+- Track and advertise relay uptime. ([!4656])
+- Document plans for directory mirror operation. ([!4666])
+- Initial backend support for operating as a directory mirror. ([!4630])
+- Clarify usage of the [0x20 hack] in DNS resolver code. ([#2699], [!4654])
+- Resolve open issues in channel selection for relays. ([!4658])
+- Initial circuit and stream metrics support. ([#2893], [!4663], [!4672])
+- Miscellaneous cleanups. ([!4641], [!4670])
+
+### Directory authority development
+
+- Functionality to compute a consensus from a set of votes. ([!4611],
+  [!4620], [!4638])
+- Select microdescriptor digests while computing consensus. ([!4535])
+- Compute `v` (version and platform) items while computing
+  consensus. ([!4549])
+- Compute `a` (address) and `p` (capabilities) items while computing
+  consensus. ([!4567])
+- Preliminary support for bandwidth weight consensus calculation. ([!4617])
+- Compute shared random values for the consensus. ([!4566])
+- Introduce a less error-prone wrapper for `NetParams`. ([!4544])
+- Rename the "bandwidth" item internally for better spec conformance. ([!4551])
+- Sketch architecture and data models for directory authority operations.
+  ([!4495])
+- Improve and clarify c tor "[authority plugin]" plans. ([!4581])
+- Explain use of SHA-1 digests on `KP_auth_id_rsa` keys. ([!4585])
+- Backend work to support authority plugin operation. ([!4616], [!4618])
+- Remove spurious md family line. ([!4640])
+- Support verifying multiple votes at once. ([!4613])
+- Fix `parse2` behavior for router descriptor `contact` lines
+  that begin with whitespace. ([!4644])
+- Improve documentation generated from `parse2` derive macros.
+  ([!4662])
+- Improved APIs for consensus verification. ([!4659])
+- Backend code to generate a signature on a vote or consensus. ([!4649])
+- Miscellaneous cleanups and fixes. ([!4623], [!4636], [!4643], [!4628],
+  [!4651])
+
+### RPC development
+
+- Fix documentation about connection point file extension. ([!4580])
+- RPC method to perform Geoip lookups. ([#2756], [!4518])
+
+### Testing
+
+- Fix compilation in equix benchmarks. ([#2853], [!4579])
+- Extend fuzzers to cover the newer `parse2` document
+  parser implementations. ([#2568], [!4595])
+- In [Shadow] CI, use multiple virtual hosts. ([!4583])
+- Improve robustness of tests for default directory authorities.
+  ([!4681])
+
+### Documentation
+
+- Improve documentation for building arti with RPC support. ([!4572])
+- Tidy, clarify, and correct our how-to-release Arti documentation. ([!4665])
+- New [SHOWCASE.md] to list projects that use Arti. ([!4627])
+
+### Infrastructure
+
+- Build the [RPC API reference] automatically from nightly CI,
+  and improve its user experience. ([!4545], [!4548])
+- Use Rust 1.100 in our continuous integration. ([!4561], [!4626])
+- Build `arti-relay` in our CI, so that we can use it in integration-tests.
+  ([!4564])
+- Use `arti-extra` as the name for our arti CI binary. ([!4563])
+- Improved tooling for inspecting and bumping crate versions. ([!4562])
+
+### Cleanups, minor features, and bugfixes
+
+- Use a longer timeout when downloading directory documents,
+  to ensure that connections are not closed prematurely.
+  ([#2838], [!4553])
+- Use the `unnameable_types` lint in crates where it doesn't cause
+  warnings. ([!4542])
+- API to create a `Listen` for an automatically chosen port,
+  for use by integrators. ([!4573])
+- Avoid crashing on WASM environments where `Instant::now()` begins
+  close to zero. ([#2798], [!4505])
+- In tor-geoip, treat IPv4-mapped IPv6 addresses correctly.
+  ([#2850], [!4608])
+- Implement `From<_> for Bug` on common uninhabited types. ([!4612])
+- Use "happy family" IDs when computing lists of known family members.
+  ([c76e17e2e7aef894])
+- Removed support for inspecting legacy relay family lists,
+  which are no longer generated by authorities.
+  ([#2821], [#2884], [#2886], [!4646])
+- Allow use of rusqlite 0.42, for projects affected by [CVE-2026-119375].
+  ([!4678])
+- Use improved `parse2` parsers for parsing most client documentations.
+  These parsers should be more efficient and consistent than our previous
+  hand-coded implementations. ([#2848], [!4648])
+- Miscellaneous small warning fixes. ([!4587], [!4609], [!4625])
+
+### Acknowledgments
+
+Thanks to everybody who's contributed to this release, including
+Aayan Karmali, Gaith Hallak, Sebastian Hahn, and Vinicius Pedrosa!
+Also, our deep thanks to
+the [Bureau of Democracy, Human Rights, and Labor],
+and our [other sponsors]
+for funding the development of Arti!
+
+[!4421]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4421
+[!4436]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4436
+[!4495]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4495
+[!4505]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4505
+[!4510]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4510
+[!4518]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4518
+[!4523]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4523
+[!4535]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4535
+[!4539]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4539
+[!4541]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4541
+[!4542]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4542
+[!4544]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4544
+[!4545]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4545
+[!4548]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4548
+[!4549]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4549
+[!4551]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4551
+[!4552]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4552
+[!4553]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4553
+[!4561]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4561
+[!4562]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4562
+[!4563]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4563
+[!4564]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4564
+[!4566]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4566
+[!4567]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4567
+[!4568]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4568
+[!4569]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4569
+[!4570]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4570
+[!4572]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4572
+[!4573]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4573
+[!4575]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4575
+[!4577]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4577
+[!4579]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4579
+[!4580]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4580
+[!4581]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4581
+[!4582]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4582
+[!4583]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4583
+[!4584]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4584
+[!4585]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4585
+[!4587]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4587
+[!4588]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4588
+[!4589]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4589
+[!4590]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4590
+[!4595]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4595
+[!4608]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4608
+[!4609]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4609
+[!4610]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4610
+[!4611]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4611
+[!4612]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4612
+[!4613]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4613
+[!4616]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4616
+[!4617]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4617
+[!4618]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4618
+[!4620]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4620
+[!4621]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4621
+[!4622]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4622
+[!4623]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4623
+[!4624]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4624
+[!4625]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4625
+[!4626]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4626
+[!4627]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4627
+[!4628]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4628
+[!4629]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4629
+[!4630]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4630
+[!4633]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4633
+[!4634]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4634
+[!4636]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4636
+[!4638]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4638
+[!4639]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4639
+[!4640]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4640
+[!4641]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4641
+[!4643]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4643
+[!4644]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4644
+[!4646]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4646
+[!4648]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4648
+[!4649]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4649
+[!4650]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4650
+[!4651]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4651
+[!4652]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4652
+[!4654]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4654
+[!4655]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4655
+[!4656]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4656
+[!4658]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4658
+[!4659]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4659
+[!4662]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4662
+[!4663]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4663
+[!4665]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4665
+[!4666]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4666
+[!4670]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4670
+[!4672]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4672
+[!4674]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4674
+[!4678]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4678
+[!4681]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4681
+[#2568]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2568
+[#2699]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2699
+[#2746]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2746
+[#2756]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2756
+[#2792]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2792
+[#2798]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2798
+[#2821]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2821
+[#2838]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2838
+[#2839]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2839
+[#2848]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2848
+[#2850]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2850
+[#2853]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2853
+[#2884]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2884
+[#2886]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2886
+[#2893]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2893
+[#3834]: https://gitlab.torproject.org/tpo/core/arti/-/issues/3834
+[0x20 hack]: https://datatracker.ietf.org/doc/html/draft-vixie-dnsext-dns0x20-00
+[4c1873d233a22124]: https://gitlab.torproject.org/tpo/core/arti/-/commit/4c1873d233a22124c4024410f6bc2c0a137cd335
+[Bureau of Democracy, Human Rights, and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
+[CVE-2026-119375]: https://nvd.nist.gov/vuln/detail/cve-2026-119375
+[RPC API reference]: https://tpo.pages.torproject.net/core/doc/arti-rpc/rpc-reference.html
+[RUSTSEC-2026-0591]: https://rustsec.org/advisories/RUSTSEC-2026-0591.html
+[SHOWCASE.md]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/SHOWCASE.md
+[Shadow]: https://shadow.github.io
+[TROVE-2026-077]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[`chutney`]: https://gitlab.torproject.org/tpo/core/chutney
+[ab0c3f211d1f7652]: https://gitlab.torproject.org/tpo/core/arti/-/commit/ab0c3f211d1f7652ab93c2219837e8ae4487e795
+[authority plugin]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/crates/arti-dirauth/authority-plugin.md?ref_type=heads
+[c76e17e2e7aef894]: https://gitlab.torproject.org/tpo/core/arti/-/commit/c76e17e2e7aef894ed74f7a23761fee9ad888901
+[cc94f160a98263eb]: https://gitlab.torproject.org/tpo/core/arti/-/commit/cc94f160a98263eb6046cef50f2dcb71f8bc3e3b
+[d64b0576a36e627b]: https://gitlab.torproject.org/tpo/core/arti/-/commit/d64b0576a36e627bec296a59402a3b1b3f3aa1a2
+[f5449b101e2f6b03]: https://gitlab.torproject.org/tpo/core/arti/-/commit/f5449b101e2f6b0369531c6c0bcbc24127c01ff8
+[other sponsors]: https://www.torproject.org/about/sponsors/
+
+
 
 # Arti 2.8.0 — 3 November 2026
 
