@@ -992,7 +992,9 @@ website:
 # deploy website to static component
 deploy-prod:
   rules:
-    - if: $CI_COMMIT_REF_NAME == "main"
+    # Ideally we would deploy every time we merged a new website content,
+    # but we need the coverage job which is only run in scheduled jobs.
+    - if: $CI_COMMIT_REF_NAME == "main" && $CI_PIPELINE_SOURCE == "schedule"
   script:
     # Add Coverage from previous job to the /coverage of the webroot.
     - if test -d coverage ; then mv coverage public; fi
