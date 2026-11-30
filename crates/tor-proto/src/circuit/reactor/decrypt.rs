@@ -41,7 +41,7 @@ use tracing::debug;
 
 use crate::circuit::CircuitRxReceiver;
 
-/// The forward circuit reactor.
+/// The decrypting circuit reactor.
 ///
 /// See the [`reactor`](crate::circuit::reactor) module-level docs.
 ///
@@ -54,7 +54,7 @@ use crate::circuit::CircuitRxReceiver;
 ///     which, in turn, causes the `DecryptingReactor` to shut down as described above
 #[derive(Deftly)]
 #[derive_deftly(CircuitReactor)]
-#[deftly(reactor_name = "forward reactor")]
+#[deftly(reactor_name = "decrypting reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
 pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
@@ -116,7 +116,7 @@ pub(super) struct DecryptingReactor<R: Runtime, F: DecryptingReactorInner> {
     metrics: Arc<CircuitMetrics>,
 }
 
-/// A control command aimed at the generic forward reactor.
+/// A control command aimed at the generic decrypting reactor.
 pub(crate) enum CtrlCmd<C> {
     /// Begin accepting streams on this circuit.
     //
@@ -184,14 +184,14 @@ pub(crate) enum CtrlCmd<C> {
     Custom(C),
 }
 
-/// A control message aimed at the generic forward reactor.
+/// A control message aimed at the generic decrypting reactor.
 pub(crate) enum CtrlMsg<M> {
     /// An implementation-dependent control message.
     #[allow(unused)] // TODO(relay)
     Custom(M),
 }
 
-/// Trait for customizing the behavior of the forward reactor.
+/// Trait for customizing the behavior of the decrypting reactor.
 ///
 /// Used for plugging in the implementation-dependent (client vs relay)
 /// parts of the implementation into the generic one.
@@ -329,7 +329,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
                     debug!(
                         circ_uniq_id = %self.unique_id,
                         backward_circ_id = %self.circ_id,
-                        "Backward channel has closed, shutting down forward relay reactor",
+                        "Backward channel has closed, shutting down decrypting reactor",
                     );
 
                     return Err(ReactorError::Shutdown);
@@ -435,7 +435,7 @@ impl<R: Runtime, F: DecryptingReactorInner> DecryptingReactor<R, F> {
             // might seem counterintuitive, given that we have access to
             // the congestion control object right here (via circ_state).
             //
-            // However, the forward reactor does not have access to the
+            // However, the decrypting reactor does not have access to the
             // outbound_chan_tx part of the inbound (towards the client) Tor channel,
             // and so it cannot handle the SENDME on its own
             // (because it cannot obtain the congestion signals),

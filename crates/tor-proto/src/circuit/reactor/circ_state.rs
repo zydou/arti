@@ -41,15 +41,15 @@ use std::sync::{Arc, Mutex, RwLock};
 /// The stream reactor of the hop is launched lazily,
 /// when the first [`CtrlMsg`] is sent via [`CircuitState::send`].
 ///
-/// This is owned by the forward reactor.
+/// This is owned by the decrypting reactor.
 pub(crate) struct CircuitState<R: Runtime> {
     /// A handle to the runtime.
     runtime: R,
     /// Context used when spawning a stream reactor.
     ctx: StreamReactorContext,
-    /// Sender for sending messages to BWD.
+    /// Sender for sending messages to the encrypting reactor.
     ///
-    /// The receiver is in BWD.
+    /// The receiver is in encrypting reactor.
     ///
     /// A clone of this is passed to each spawned StreamReactor
     enc_tx: mpsc::Sender<ReadyStreamMsg>,

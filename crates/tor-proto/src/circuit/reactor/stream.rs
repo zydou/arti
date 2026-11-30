@@ -62,14 +62,14 @@ pub(crate) trait StreamHandler: Send + Sync + 'static {
 ///
 /// Drives the application streams.
 ///
-/// This reactor accepts [`CtrlMsg`]s from the forward reactor over its [`Self::cell_rx`]
+/// This reactor accepts [`CtrlMsg`]s from the decrypting reactor over its [`Self::cell_rx`]
 /// MPSC channel, and delivers them to the corresponding stream entries in the stream map.
 ///
 /// The local streams are polled from the main loop, and any ready messages are sent
 /// to the backward reactor over the `enc_tx` MPSC channel for packaging and delivery.
 ///
 /// Shuts downs down if an error occurs, or if the sending end
-/// of the `cell_rx` MPSC channel, i.e. the forward reactor, closes.
+/// of the `cell_rx` MPSC channel, i.e. the decrypting reactor, closes.
 #[derive(Deftly)]
 #[derive_deftly(CircuitReactor)]
 #[deftly(reactor_name = "stream reactor")]
@@ -189,14 +189,14 @@ impl StreamReactor {
             //
             // Note: this does not block outgoing flow-control messages:
             //
-            //   * circuit SENDMEs are initiated by the forward reactor,
+            //   * circuit SENDMEs are initiated by the decrypting reactor,
             //     by sending a EncryptingReactorCmd::SendRelayMsg to BWD,
             //   * stream SENDMEs will be initiated by StreamTarget::send_sendme(),
             //     by sending a control message to the reactor
             //     (TODO(relay): not yet implemented)
             //   * XOFFs are sent in response to messages on streams
             //     (i.e. RELAY messages with non-zero stream IDs).
-            //     These messages are delivered to us by the forward reactor
+            //     These messages are delivered to us by the decrypting reactor
             //     inside EncryptingReactorCmd::HandleMsg
             //   * XON will be initiated by StreamTarget::drain_rate_update(),
             //     by sending a control message to the reactor
@@ -235,7 +235,7 @@ impl StreamReactor {
         select_biased! {
             res = self.cell_rx.next().fuse() => {
                 let Some(cmd) = res else {
-                    // The forward reactor has shut down
+                    // The decrypting reactor has shut down
                     return Err(ReactorError::Shutdown);
                 };
 
@@ -249,7 +249,7 @@ impl StreamReactor {
         Ok(())
     }
 
-    /// Handle a stream message sent to us by the forward reactor.
+    /// Handle a stream message sent to us by the decrypting reactor.
     ///
     /// Delivers the message to its corresponding application stream.
     async fn handle_reactor_cmd(&mut self, msg: CtrlMsg) -> StdResult<(), ReactorError> {

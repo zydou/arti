@@ -51,7 +51,9 @@ type CtrlCmd = ();
 // TODO(relay): should we come up with a consensus parameter for this? (arti#2349)
 const MAX_RELAY_EARLY_CELLS_PER_CIRCUIT: usize = 8;
 
-/// Relay-specific state for the forward reactor.
+/// Relay-specific state for the decrypting reactor.
+///
+/// Handles cells moving in the "forward" direction.
 pub(crate) struct Forward {
     /// An identifier for logging about this reactor's circuit.
     unique_id: UniqId,
@@ -86,7 +88,7 @@ enum ExtendStatus {
     Extended(Outbound),
 }
 
-/// A type of event issued by the relay forward reactor.
+/// A type of event issued by the relay decrypting reactor.
 pub(crate) enum CircEvent {
     /// The outcome of an EXTEND2 request.
     ExtendResult(StdResult<ExtendResult, ReactorError>),

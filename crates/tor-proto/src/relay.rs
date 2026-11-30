@@ -88,7 +88,7 @@ impl RelayCirc {
         rate: XonKBpsEwma,
     ) -> crate::Result<()> {
         // Inform the stream reactor which will then take the decision on sending the
-        // XON/XOFF. That is why we need to send it to the forward reactor as it will
+        // XON/XOFF. That is why we need to send it to the decrypting reactor as it will
         // re-route it to the stream reactor.
         let cmd = decrypt::CtrlCmd::StreamDrainRateUpdate {
             hop: None,

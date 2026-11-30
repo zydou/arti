@@ -81,7 +81,7 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     ///
     /// Yields cells moving from the exit towards the client, if we are a middle relay.
     outbound_chan_rx: Option<CircuitRxReceiver>,
-    /// The per-hop state, shared with the forward reactor.
+    /// The per-hop state, shared with the decrypting reactor.
     ///
     /// The backward reactor acquires a read lock to this whenever it needs to
     ///
@@ -107,7 +107,7 @@ pub(super) struct EncryptingReactor<B: EncryptingReactorInner> {
     command_rx: mpsc::UnboundedReceiver<CtrlCmd<B::CtrlCmd>>,
     /// Channel for receiving control messages.
     control_rx: mpsc::UnboundedReceiver<CtrlMsg<B::CtrlMsg>>,
-    /// Receiver for [`EncryptingReactorCmd`]s coming from the forward reactor.
+    /// Receiver for [`EncryptingReactorCmd`]s coming from the decrypting reactor.
     ///
     /// The sender is in [`DecryptingReactor`](super::DecryptingReactor), which will forward all cells
     /// carrying Tor stream data to us.
@@ -307,7 +307,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
             let event = match self.decrypting_reactor_rx.next().await {
                 Some(cmd) => CircuitEvent::Forwarded(cmd),
                 None => {
-                    // The forward reactor has crashed, so we have to shut down.
+                    // The decrypting reactor has crashed, so we have to shut down.
                     CircuitEvent::ForwardShutdown
                 }
             };
@@ -333,7 +333,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
                         }
                     }
                     None => {
-                        // The forward reactor has crashed, so we have to shut down.
+                        // The decrypting reactor has crashed, so we have to shut down.
                         CircuitEvent::ForwardShutdown
                     }
                 }
@@ -355,12 +355,12 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
             //
             //   1. From the application streams (received from StreamReactor), if there are any.
             //
-            //   2. From the decrypting_reactor_rx channel, used by the forward reactor to send us
+            //   2. From the decrypting_reactor_rx channel, used by the decrypting reactor to send us
             //
             //     - a circuit-level SENDME that we have received, or
             //     - a circuit-level SENDME that we need to deliver to the client
             //
-            //     Not reading from the decrypting_reactor_rx channel, in turn, causes the forward reactor
+            //     Not reading from the decrypting_reactor_rx channel, in turn, causes the decrypting reactor
             //     to block and therefore stop reading from **its** input sources,
             //     propagating backpressure all the way to the other endpoint of the circuit.
             //
@@ -637,11 +637,11 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
             }
             Forwarded(cmd) => self.handle_reactor_cmd(cmd).await,
             ForwardShutdown => {
-                // The forward reactor has crashed, so we have to shut down.
+                // The decrypting reactor has crashed, so we have to shut down.
                 trace!(
                     circ_uniq_id = %self.unique_id,
                     backward_circ_id = %self.circ_id,
-                    "Backward relay reactor shutdown (forward reactor has closed)",
+                    "Backward relay reactor shutdown (decrypting reactor has closed)",
                 );
 
                 Err(ReactorError::Shutdown)
@@ -650,7 +650,7 @@ impl<B: EncryptingReactorInner> EncryptingReactor<B> {
         }
     }
 
-    /// Handle a command sent to us by the forward reactor.
+    /// Handle a command sent to us by the decrypting reactor.
     async fn handle_reactor_cmd(
         &mut self,
         msg: EncryptingReactorCmd,
@@ -889,7 +889,7 @@ enum CircuitEvent<M> {
     ///   * a circuit-level SENDME that we have received, or
     ///   * a circuit-level SENDME that we need to deliver to the client
     Forwarded(EncryptingReactorCmd),
-    /// The forward reactor has shut down.
+    /// The decrypting reactor has shut down.
     ///
     /// We need to shut down too.
     ForwardShutdown,
@@ -899,7 +899,7 @@ enum CircuitEvent<M> {
     ProtoViolation(Error),
 }
 
-/// Instructions from the forward reactor.
+/// Instructions from the decrypting reactor.
 pub(crate) enum EncryptingReactorCmd {
     /// A circuit SENDME we received from the other endpoint.
     HandleSendme {
@@ -923,7 +923,7 @@ pub(crate) enum EncryptingReactorCmd {
     ///
     // TODO: I wish we didn't need to expose this relay-specific variant
     // in the generic reactor but we have no choice: abstracting it away
-    // means either introducing a mutex between the relay-side forward/backward
+    // means either introducing a mutex between the relay-side decrypting/encrypting
     // handlers, or yet another mpsc between them.
     #[cfg(feature = "relay")]
     HandleCircuitExtended {
