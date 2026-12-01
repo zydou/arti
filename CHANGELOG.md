@@ -300,6 +300,7 @@ for funding the development of Arti!
 [!4684]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4684
 [!4693]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4693
 [#2568]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2568
+[#2690]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2690
 [#2699]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2699
 [#2746]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2746
 [#2756]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2756
@@ -326,6 +327,7 @@ for funding the development of Arti!
 [RUSTSEC-2026-0620]: https://rustsec.org/advisories/RUSTSEC-2026-0620.html
 [SHOWCASE.md]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/SHOWCASE.md
 [Shadow]: https://shadow.github.io
+[TROVE-2026-073]: XXXX
 [TROVE-2026-077]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
 [`chutney`]: https://gitlab.torproject.org/tpo/core/chutney
 [ab0c3f211d1f7652]: https://gitlab.torproject.org/tpo/core/arti/-/commit/ab0c3f211d1f7652ab93c2219837e8ae4487e795
