@@ -17,7 +17,7 @@ use tor_basic_utils::token_bucket::{NeverEnoughTokensError, TokenBucket, TokenBu
 ///
 /// This can be used as a wrapper around an existing [`AsyncWrite`] writer.
 #[derive(educe::Educe)]
-#[educe(Debug)]
+#[educe(Debug(bound(false)))]
 #[pin_project::pin_project]
 pub struct RateLimitedWriter<W: AsyncWrite, P: SleepProvider> {
     /// The token bucket.

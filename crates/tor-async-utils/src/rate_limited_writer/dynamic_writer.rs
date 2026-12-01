@@ -15,7 +15,7 @@ use super::writer::{RateLimitedWriter, RateLimitedWriterConfig};
 /// This wraps a [`RateLimitedWriter`] and watches a stream for configuration changes (such as rate
 /// limit changes).
 #[derive(educe::Educe)]
-#[educe(Debug)]
+#[educe(Debug(bound(false)))]
 #[pin_project::pin_project]
 pub struct DynamicRateLimitedWriter<W: AsyncWrite, S, P: SleepProvider> {
     /// The rate-limited writer.

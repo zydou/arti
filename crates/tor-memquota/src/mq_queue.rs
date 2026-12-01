@@ -83,7 +83,7 @@ use tor_async_utils::{ErasedSinkTrySendError, SinkCloseChannel, SinkTrySend};
 /// Returned by [`ChannelSpec::new_mq`], a method on `C`.
 /// See the [module-level docs](crate::mq_queue).
 #[derive(Educe)]
-#[educe(Debug, Clone(bound = "C::Sender<Entry<T>>: Clone"))]
+#[educe(Debug(bound(false)), Clone(bound = "C::Sender<Entry<T>>: Clone"))]
 pub struct Sender<T: Debug + Send + 'static, C: ChannelSpec> {
     /// The inner sink
     tx: C::Sender<Entry<T>>,
@@ -103,7 +103,7 @@ pub struct Sender<T: Debug + Send + 'static, C: ChannelSpec> {
 /// Returned by [`ChannelSpec::new_mq`], a method on `C`.
 /// See the [module-level docs](crate::mq_queue).
 #[derive(Educe)] // not Clone, see below
-#[educe(Debug)]
+#[educe(Debug(bound(false)))]
 pub struct Receiver<T: Debug + Send + 'static, C: ChannelSpec> {
     /// Payload
     //

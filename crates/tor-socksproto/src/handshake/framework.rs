@@ -103,7 +103,7 @@ pub struct PreciseReads;
 // `P` prevents accidentally mixing `Finished.into_output`
 // with reads into the whole buffer, not limited by the deficit.
 #[derive(Educe)]
-#[educe(Debug)]
+#[educe(Debug(bound(false)))]
 pub struct Buffer<P: ReadPrecision = ()> {
     /// The actual buffer
     #[educe(Debug(ignore))]
