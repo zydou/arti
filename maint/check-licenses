@@ -41,6 +41,8 @@ RECOGNIZED_LICENSES=(
     "Apache-2.0 AND MIT"
     # Used by moka
     "(Apache-2.0 OR MIT) AND Apache-2.0"
+    # Used by zstd-sys
+    "BSD-2-Clause AND BSD-3-Clause"
 )
 
 # List of packages that don't list a license.
