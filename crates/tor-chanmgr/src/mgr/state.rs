@@ -82,6 +82,9 @@ struct Inner<C: AbstractChannelFactory> {
     /// created using being-replaced parameters, but not get an update.)
     channels_params: ChannelParams,
 
+    /// The base idle timeout of relay-to-relay channels, from the consensus.
+    relay_chan_timeout: Duration,
+
     /// The configuration (from the config file or API caller)
     config: ChannelConfig,
 
@@ -220,6 +223,9 @@ struct NetParamsExtract {
 
     /// The KIST parameters.
     kist: KistParams,
+
+    /// `nf_conntimeout_relays`, the base idle timeout of relay-to-relay channels.
+    relay_chan_timeout: Duration,
 }
 
 impl From<&NetParameters> for NetParamsExtract {
@@ -240,6 +246,9 @@ impl From<&NetParameters> for NetParamsExtract {
                 [p.nf_ito_low_reduced, p.nf_ito_high_reduced],
             ],
             kist,
+            relay_chan_timeout: Duration::from_secs(
+                p.unused_relay_chan_timeout.as_secs().get_u32().into(),
+            ),
         }
     }
 }
@@ -348,6 +357,7 @@ impl<C: AbstractChannelFactory> MgrState<C> {
                 unauth_channels: Vec::new(),
                 config,
                 channels_params,
+                relay_chan_timeout: netparams.relay_chan_timeout,
                 dormancy,
             }),
         }
@@ -403,17 +413,17 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         let mut inner = self.inner.lock()?;
         // Make sure this channel has verified relay identities. Else, put it in the
         // unauthenticated channel list (ex: client channel as a relay responder).
+        let max_unused_duration =
+            Self::max_unused_duration(channel.as_ref(), inner.relay_chan_timeout);
         if channel.has_any_identity() {
             inner.channels.insert(ChannelState::Open(OpenEntry {
                 channel,
-                // TODO(relay): Relay need a different unused duration (if any). We can't use the
-                // client timeout value. Need to be figured out before production.
-                max_unused_duration: Self::random_max_unused_duration(),
+                max_unused_duration,
             }));
         } else {
             inner.unauth_channels.push(OpenEntry {
                 channel,
-                max_unused_duration: Self::random_max_unused_duration(),
+                max_unused_duration,
             });
         }
         Ok(())
@@ -565,9 +575,11 @@ impl<C: AbstractChannelFactory> MgrState<C> {
                 .reparameterize(update.into())
                 .map_err(|_| internal!("failure on new channel"))?;
         }
+        let max_unused_duration =
+            Self::max_unused_duration(channel.as_ref(), inner.relay_chan_timeout);
         let new_entry = ChannelState::Open(OpenEntry {
             channel,
-            max_unused_duration: Self::random_max_unused_duration(),
+            max_unused_duration,
         });
         inner.channels.insert(new_entry);
 
@@ -614,6 +626,7 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         if let Some(new_dormancy) = new_dormancy {
             inner.dormancy = new_dormancy;
         }
+        inner.relay_chan_timeout = netdir.relay_chan_timeout;
 
         let update = parameterize(
             &mut inner.channels_params.padding,
@@ -724,12 +737,45 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         ret
     }
 
+    /// Helper: Return the max unused duration for the given channel.
+    ///
+    /// Like C-tor, only a canonical relay-to-relay channel uses `relay_chan_timeout`.
+    fn max_unused_duration(channel: &C::Channel, relay_chan_timeout: Duration) -> Duration {
+        if !channel.is_client() && channel.is_canonical() {
+            Self::random_relay_max_unused_duration(relay_chan_timeout)
+        } else {
+            Self::random_max_unused_duration()
+        }
+    }
+
     /// Helper: Return the default max unused duration for a channel.
     fn random_max_unused_duration() -> Duration {
         Duration::from_secs(
             rand::rng()
                 .gen_range_checked(180..270)
                 .expect("not 180 < 270 !"),
+        )
+    }
+
+    /// Helper: Return the max unused duration for a canonical relay-to-relay channel.
+    ///
+    /// The given `timeout` comes from the relay idle timeout attached to the inner state
+    /// which should come from the consensus.
+    ///
+    /// The randomizing part is from C-tor, not the spec, and it is only used for
+    /// canonical channels.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `timeout` is less than 2 seconds. The consensus parameter has a lower
+    /// bound of 60 seconds (nf_conntimeout_relays).
+    fn random_relay_max_unused_duration(timeout: Duration) -> Duration {
+        let secs = timeout.as_secs();
+        let low = secs * 3 / 4;
+        Duration::from_secs(
+            rand::rng()
+                .gen_range_checked(low..low + secs / 2)
+                .expect("empty relay timeout range"),
         )
     }
 }
