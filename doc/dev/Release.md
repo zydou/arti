@@ -20,7 +20,7 @@ Set the "Blocker" label on that ticket and assign it to yourself.
 We're going to use the following.
 Why not upgrade to the latest version before you start?
 
-  * `cargo-semver-checks`
+  * `cargo-semver-checks` (to 0.49.0, not the latest; see [#2844]).
   * `cargo-edit`
   * `cargo-audit`
   * `cargo-license`
@@ -92,7 +92,7 @@ THIS_VERSION=1.1.6
 Before we can finally release, we need to check a few things
 to make sure we aren't going to break our users.
 
-1. [ ] Make sure CI is passing.
+1. [ ] Make sure CI is passing (also check a [nightly build](https://gitlab.torproject.org/tpo/core/arti/-/pipelines?source=schedule&scope=all)).
 
 2. After making sure that the pipeline as a whole has passed,
    look at every part of the pipeline that "passed with warnings".
@@ -124,10 +124,14 @@ to make sure we aren't going to break our users.
    not noted in our semver.md files?
    If so, add them.
 
+   Do not update to cargo-semver-checks 0.51.0; see [#2844].
+   Use `cargo install --locked cargo-semver-checks --version=0.49.0`.
+
    (Note that not every issue reported by cargo-semver-checks
    is necessarily significant.  See issue [#1983].)
 
 [#1983]: https://gitlab.torproject.org/tpo/core/arti/-/issues/1983
+[#2844]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2844
 
 Note that you can do these steps _in parallel_ with "preparing for the
 release" below.
@@ -210,14 +214,14 @@ release?" above.
    even if there have been no changes.
    These can be identified with:
    ```
-   maint/list-crates --only-unstable --only-matching-regex='^(tor|arti)-'
+   maint/list-crates --only-unstable --only-matching-regex='^(tor|arti)-' | tee ../t.versions-unstable-set-minor
    ```
 
    For other crates, things are more complicated:
 
-   You can identify crates that have no changes using:
+   You can identify other crates that have changes using:
    ```
-   maint/list-crates --last-rev="arti-v$LAST_VERSION" --only-changed
+   maint/list-crates --last-rev="arti-v$LAST_VERSION" --only-changed | grep -vFxf ../t.versions-unstable-set-minor
    ```
 
    To see whether a crate has only non-functional changes,

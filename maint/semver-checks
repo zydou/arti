@@ -3,7 +3,8 @@
 # Run "cargo-semver-checks" on each of our crates, with the "full" features
 # set, comparing against a provided arti version.
 #
-# You will need cargo semver-checks >= 0.22.1.
+# Rune for nailing-cargo users:
+#     CARGO='nailing-cargo -C' maint/semver-checks "arti-v$LAST_VERSION" | tee ../semver.log
 
 set -euo pipefail
 
