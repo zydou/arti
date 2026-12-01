@@ -62,14 +62,22 @@ use std::{
 };
 
 use digest::Digest;
+use p256::ecdsa::DerSignature;
 use rand::CryptoRng;
-use rsa::pkcs8::{EncodePrivateKey as _, SubjectPublicKeyInfo};
+use rsa::{
+    Generate as _,
+    pkcs8::{EncodePrivateKey as _, SubjectPublicKeyInfo},
+};
 use tor_error::into_internal;
-use tor_llcrypto::{pk::rsa::KeyPair as RsaKeypair, util::rng::RngCompat};
+use tor_llcrypto::pk::rsa::KeyPair as RsaKeypair;
 use x509_cert::{
-    builder::{Builder, CertificateBuilder, Profile},
-    der::{DateTime, Encode, asn1::GeneralizedTime, zeroize::Zeroizing},
-    ext::pkix::{KeyUsage, KeyUsages},
+    builder::{Builder, CertificateBuilder, profile::cabf::tls::CertificateType},
+    der::{
+        DateTime, Encode,
+        asn1::{GeneralizedTime, Ia5String},
+        zeroize::Zeroizing,
+    },
+    ext::pkix::{KeyUsage, KeyUsages, name::GeneralName},
     serial_number::SerialNumber,
     time::Validity,
 };
@@ -98,6 +106,29 @@ pub fn create_legacy_rsa_id_cert<Rng: CryptoRng>(
     keypair: &RsaKeypair,
 ) -> Result<Vec<u8>, X509CertError> {
     use rsa::pkcs1v15::SigningKey;
+    use x509_cert::{builder::profile::BuilderProfile, name::Name};
+    struct Profile {
+        subject: Name,
+    }
+    impl BuilderProfile for Profile {
+        fn get_issuer(&self, subject: &x509_cert::name::Name) -> x509_cert::name::Name {
+            subject.clone()
+        }
+
+        fn get_subject(&self) -> x509_cert::name::Name {
+            self.subject.clone()
+        }
+
+        fn build_extensions(
+            &self,
+            _spk: rsa::pkcs8::SubjectPublicKeyInfoRef<'_>,
+            _issuer_spk: rsa::pkcs8::SubjectPublicKeyInfoRef<'_>,
+            _tbs: &x509_cert::TbsCertificate,
+        ) -> x509_cert::builder::Result<std::vec::Vec<x509_cert::ext::Extension>> {
+            Ok(vec![])
+        }
+    }
+
     let public = keypair.to_public_key();
     if !public.exponent_is(EXPECT_ID_EXPONENT) {
         return Err(X509CertError::InvalidSigningKey("Invalid exponent".into()));
@@ -108,35 +139,32 @@ pub fn create_legacy_rsa_id_cert<Rng: CryptoRng>(
         ));
     }
 
-    let self_signed_profile = Profile::Manual { issuer: None };
     let serial_number = random_serial_number(rng)?;
     let (validity, _) = cert_validity(now, ID_CERT_LIFETIME_DAYS)?;
     // NOTE: This is how C Tor builds its DNs, but that doesn't mean it's a good idea.
     let subject: x509_cert::name::Name = format!("CN={hostname}")
         .parse()
         .map_err(X509CertError::InvalidHostname)?;
-    let spki = SubjectPublicKeyInfo::from_key(keypair.to_public_key().as_key().clone())?;
+    let self_signed_profile = Profile {
+        subject: subject.clone(),
+    };
+    let spki = SubjectPublicKeyInfo::from_key(keypair.to_public_key().as_key())?;
 
     // TODO: Use tor_llcrypto::d::Sha256 once rsa crate upgrades.
     let signer = SigningKey::<rsa::sha2::Sha256>::new(keypair.as_key().clone());
 
-    let mut builder = CertificateBuilder::new(
-        self_signed_profile,
-        serial_number,
-        validity,
-        subject,
-        spki,
-        &signer,
-    )?;
+    let mut builder = CertificateBuilder::new(self_signed_profile, serial_number, validity, spki)?;
 
     // We do not, strictly speaking, need this extension: Tor doesn't care that it's there.
     // We do, however, need _some_ extension, or else we'll generate a v1 certificate,
     // which we don't want to do.
-    builder.add_extension(&KeyUsage(
-        KeyUsages::KeyCertSign | KeyUsages::DigitalSignature,
-    ))?;
+    builder
+        .add_extension(&KeyUsage(
+            KeyUsages::KeyCertSign | KeyUsages::DigitalSignature,
+        ))
+        .map_err(X509CertError::CouldNotEncode)?;
 
-    let cert = builder.build()?;
+    let cert = builder.build(&signer)?;
 
     let mut output = Vec::new();
     let _ignore_length: x509_cert::der::Length = cert
@@ -165,7 +193,7 @@ pub struct TlsKeyAndCert {
     //
     // Disabled:
     // private_key: ecdsa::SigningKey<p256::NistP256>,
-    private_key: rsa::RsaPrivateKey,
+    private_key: rsa::PrivateKey,
 
     /// A SHA256 digest of the link certificate
     /// (the one certifying the private key's public component).
@@ -207,7 +235,7 @@ impl TlsKeyAndCert {
     /// Return the private key in (unencrypted) PKCS8 PEM ("BEGIN PRIVATE KEY") format.
     pub fn private_key_pkcs8_pem(&self) -> Result<Zeroizing<String>, X509CertError> {
         self.private_key
-            .to_pkcs8_pem(p256::pkcs8::LineEnding::LF)
+            .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
             .map_err(X509CertError::CouldNotFormatPkcs8)
     }
     /// Return the earliest time at which any of these certificates will expire.
@@ -262,14 +290,14 @@ impl TlsKeyAndCert {
         // let public_key = p256::ecdsa::VerifyingKey::from(&private_key);
 
         const RSA_KEY_BITS: usize = 2048;
-        let private_key = rsa::RsaPrivateKey::new(&mut RngCompat::new(&mut *rng), RSA_KEY_BITS)
+        let private_key = rsa::PrivateKey::new(rng, RSA_KEY_BITS)
             .map_err(into_internal!("Unable to generate RSA key"))?;
         let public_key = private_key.to_public_key();
 
         // Note that we'll discard this key after signing the certificate with it:
         // The real certification for private_key is done in the SIGNING_V_TLS_CERT
         // certificate.
-        let issuer_private_key = p256::ecdsa::SigningKey::random(&mut RngCompat::new(&mut *rng));
+        let issuer_private_key = p256::ecdsa::SigningKey::generate_from_rng(rng);
 
         // NOTE: This is how C Tor builds its DNs, but that doesn't mean it's a good idea.
         let issuer = format!("CN={issuer_hostname}")
@@ -279,26 +307,29 @@ impl TlsKeyAndCert {
             .parse()
             .map_err(X509CertError::InvalidHostname)?;
 
-        let self_signed_profile = Profile::Leaf {
+        let self_signed_profile = x509_cert::builder::profile::cabf::tls::Subscriber {
+            certificate_type: CertificateType::domain_validated(
+                subject,
+                vec![GeneralName::DnsName(
+                    Ia5String::new(subject_hostname)
+                        .map_err(into_internal!("Could not convert hostname into ia5string"))?,
+                )],
+            )?,
             issuer,
-            enable_key_agreement: true,
-            enable_key_encipherment: true,
-            include_subject_key_identifier: true,
+            client_auth: true,
+            tls12_options: x509_cert::builder::profile::cabf::tls::Tls12Options {
+                enable_key_encipherment: true,
+                enable_key_agreement: true,
+            },
+            enable_data_encipherment: false,
         };
         let serial_number = random_serial_number(rng)?;
         let (validity, expiration) = cert_validity(now, TLS_CERT_LIFETIME_DAYS)?;
-        let spki = SubjectPublicKeyInfo::from_key(public_key)?;
+        let spki = SubjectPublicKeyInfo::from_key(&public_key)?;
 
-        let builder = CertificateBuilder::new(
-            self_signed_profile,
-            serial_number,
-            validity,
-            subject,
-            spki,
-            &issuer_private_key,
-        )?;
+        let builder = CertificateBuilder::new(self_signed_profile, serial_number, validity, spki)?;
 
-        let cert = builder.build::<ecdsa::der::Signature<_>>()?;
+        let cert = builder.build::<_, DerSignature>(&issuer_private_key)?;
 
         let mut certificate_der = Vec::new();
         let _ignore_length: x509_cert::der::Length = cert
@@ -343,10 +374,10 @@ fn cert_validity(
     let start_on_day = now - ONE_DAY;
     let end_on_day = start_on_day + ONE_DAY * lifetime_days;
 
-    let validity = Validity {
-        not_before: start_of_day_containing(start_on_day)?,
-        not_after: start_of_day_containing(end_on_day)?,
-    };
+    let validity = Validity::new(
+        start_of_day_containing(start_on_day)?,
+        start_of_day_containing(end_on_day)?,
+    );
     let expiration = validity.not_after.into();
     Ok((validity, expiration))
 }
@@ -386,7 +417,7 @@ pub enum X509CertError {
 
     /// We constructed a key but couldn't format it as PKCS8.
     #[error("Unable to format key as PKCS8")]
-    CouldNotFormatPkcs8(#[source] p256::pkcs8::Error),
+    CouldNotFormatPkcs8(#[source] rsa::pkcs8::Error),
 
     /// We've encountered some kind of a bug.
     #[error("Internal error while creating certificate")]
@@ -444,7 +475,7 @@ mod test {
     #[test]
     fn identity_cert_generation_size_check() {
         let mut rng = testing_rng();
-        let keypair = rsa::RsaPrivateKey::new(&mut RngCompat::new(&mut rng), 2048).unwrap();
+        let keypair = rsa::PrivateKey::new(&mut rng, 2048).unwrap();
         let keypair: RsaKeypair = keypair.into();
 
         // This fails since it's not 1024 bits.
