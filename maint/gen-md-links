@@ -12,6 +12,7 @@ Example:
 """
 
 import json
+import re
 import subprocess
 
 
@@ -84,17 +85,22 @@ class LinkType:
     Issue = 2
     Commit = 3
     Other = 4
+    TROVE = 5
 
 
 class Link:
     def __init__(self, s):
         self._s = s
+        trove = re.compile(r"TROVE-(\d{4})-\d+").fullmatch(s)
         if s.startswith("!") and s[1:].isdecimal():
             self._type = LinkType.MergeRequest
             self._id = int(s[1:])
         elif s.startswith("#") and s[1:].isdecimal():
             self._type = LinkType.Issue
             self._id = int(s[1:])
+        elif trove is not None:
+            self._type = LinkType.TROVE
+            self._id = trove.group(1)
         elif is_commit(s):
             self._type = LinkType.Commit
             self._id = s.lower()
@@ -110,6 +116,8 @@ class Link:
             return f"https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/{self._id}"
         elif self._type == LinkType.Issue:
             return f"https://gitlab.torproject.org/tpo/core/arti/-/issues/{self._id}"
+        elif self._type == LinkType.TROVE:
+            return f"https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/{self._id}"
         elif self._type == LinkType.Commit:
             full_id = lookup_git_commit(self._id)
             return f"https://gitlab.torproject.org/tpo/core/arti/-/commit/{full_id}"
