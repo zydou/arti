@@ -54,22 +54,13 @@ impl Backward {
             outbound_chan_rx: None,
         }
     }
-}
 
-impl EncryptingReactorInner for Backward {
-    type CircChanMsg = RelayCircChanMsg;
-
-    fn originate_relay_cell(
-        &mut self,
-        cmd: ChanCmd,
-        body: &mut RelayCellBody,
-        hop: Option<HopNum>,
-    ) -> SendmeTag {
-        // TODO(DEDUP): the hop is used on the client side
-        let _ = hop;
-        self.crypto_in.originate(cmd, body)
-    }
-
+    /// Encrypt a client-bound cell that did not originate from us.
+    ///
+    /// Returns the cell to forward towards the client,
+    /// or an error if the reactor should shut down.
+    ///
+    /// Relay-only.
     fn encrypt_clientbound_cell(
         &mut self,
         circ_uniq_id: UniqId,
@@ -111,6 +102,21 @@ impl EncryptingReactorInner for Backward {
         };
 
         Ok(disp)
+    }
+}
+
+impl EncryptingReactorInner for Backward {
+    type CircChanMsg = RelayCircChanMsg;
+
+    fn originate_relay_cell(
+        &mut self,
+        cmd: ChanCmd,
+        body: &mut RelayCellBody,
+        hop: Option<HopNum>,
+    ) -> SendmeTag {
+        // TODO(DEDUP): the hop is used on the client side
+        let _ = hop;
+        self.crypto_in.originate(cmd, body)
     }
 
     // IMPORTANT: this function must remain cancel-safe

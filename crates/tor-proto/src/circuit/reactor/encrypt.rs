@@ -173,19 +173,6 @@ pub(crate) trait EncryptingReactorInner: ControlHandler + Send {
         hop: Option<HopNum>,
     ) -> SendmeTag;
 
-    /// Encrypt a client-bound cell that did not originate from us.
-    ///
-    /// Returns the cell to forward towards the client,
-    /// or an error if the reactor should shut down.
-    ///
-    /// Relay-only.
-    fn encrypt_clientbound_cell(
-        &mut self,
-        circ_uniq_id: UniqId,
-        circ_id: CircId,
-        cell: Self::CircChanMsg,
-    ) -> StdResult<AnyChanMsg, ReactorError>;
-
     /// Await an implementation-specific event.
     ///
     /// Returns a cell that should be written to inbound Tor channel.
