@@ -1036,6 +1036,9 @@ mod test {
         fn is_canonical(&self) -> bool {
             true
         }
+        fn is_client(&self) -> bool {
+            true
+        }
         fn is_canonical_to_peer(&self) -> bool {
             unimplemented!()
         }

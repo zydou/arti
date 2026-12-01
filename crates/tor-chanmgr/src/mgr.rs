@@ -36,6 +36,13 @@ pub(crate) trait AbstractChannel: HasRelayIds {
     fn is_canonical(&self) -> bool;
     /// Return true if we think the peer considers this channel as canonical.
     fn is_canonical_to_peer(&self) -> bool;
+    /// Return true iff this is a client channel meaning only one side of the channel has
+    /// proved its identity.
+    ///
+    /// As a client/bridge, all channels are considered "client".
+    /// As a relay, unauthenticated channels as a responder are considered client.
+    /// Everything else is authenticated as the peer is another relay.
+    fn is_client(&self) -> bool;
     /// Return true iff the IP address of this channel's peer matches the given method.
     fn peer_matches_chan_method(&self, method: &ChannelMethod) -> bool;
     /// Return the amount of time that has passed since this channel became open.
@@ -895,6 +902,9 @@ mod test {
 
     impl AbstractChannel for FakeChannel {
         fn is_canonical(&self) -> bool {
+            true
+        }
+        fn is_client(&self) -> bool {
             true
         }
         fn is_canonical_to_peer(&self) -> bool {

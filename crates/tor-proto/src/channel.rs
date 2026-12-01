@@ -312,6 +312,8 @@ pub struct Channel {
     details: Arc<ChannelDetails>,
     /// Canonicity of this channel.
     canonicity: Canonicity,
+    /// The type of this channel.
+    channel_type: ChannelType,
 }
 
 /// This is information shared between the reactor and the frontend (`Channel` object).
@@ -542,6 +544,7 @@ impl Channel {
     #[allow(clippy::too_many_arguments)] // TODO consider if we want a builder
     fn new<R>(
         channel_mode: ChannelMode,
+        channel_type: ChannelType,
         link_protocol: u16,
         sink: BoxedChannelSink,
         stream: BoxedChannelStream,
@@ -605,6 +608,7 @@ impl Channel {
             mutable: Mutex::new(mutable),
             details: Arc::clone(&details),
             canonicity,
+            channel_type,
         });
 
         // We start disabled; the channel manager will `reconfigure` us soon after creation.
@@ -816,6 +820,20 @@ impl Channel {
     /// Return true if we think the peer considers this channel as canonical.
     pub fn is_canonical_to_peer(&self) -> bool {
         self.canonicity.canonical_to_peer
+    }
+
+    /// Return true iff this is a client channel meaning only one side of the channel has
+    /// proved its identity.
+    ///
+    /// As a client/bridge, all channels are considered "client".
+    /// As a relay, unauthenticated channels as a responder are considered client.
+    /// Everything else is authenticated as the peer is another relay.
+    pub fn is_client(&self) -> bool {
+        match self.channel_type {
+            ChannelType::ClientInitiator => true,
+            ChannelType::RelayInitiator => false,
+            ChannelType::RelayResponder { authenticated } => !authenticated,
+        }
     }
 
     /// Return true iff the IP address of this channel's peer matches the given
@@ -1049,7 +1067,7 @@ impl Channel {
     #[cfg(feature = "testing")]
     pub fn new_fake(
         rt: impl SleepProvider + CoarseTimeProvider,
-        _channel_type: ChannelType,
+        channel_type: ChannelType,
     ) -> (Channel, mpsc::UnboundedReceiver<CtrlMsg>) {
         let (control, control_recv) = mpsc::unbounded();
         let details = fake_channel_details();
@@ -1078,6 +1096,7 @@ impl Channel {
             mutable: Default::default(),
             details,
             canonicity: Canonicity::new_canonical(),
+            channel_type,
         };
         (channel, control_recv)
     }
@@ -1223,7 +1242,7 @@ mod test {
     /// Make a new fake reactor-less channel.  For testing only, obviously.
     fn fake_channel(
         rt: impl SleepProvider + CoarseTimeProvider,
-        _channel_type: ChannelType,
+        channel_type: ChannelType,
     ) -> Channel {
         let unique_id = UniqId::new();
         let peer_id = OwnedChanTarget::builder()
@@ -1247,6 +1266,7 @@ mod test {
             mutable: Default::default(),
             details: fake_channel_details(),
             canonicity: Canonicity::new_canonical(),
+            channel_type,
         }
     }
 

@@ -535,6 +535,7 @@ impl<
 
         super::Channel::new(
             channel_mode,
+            channel_type,
             self.link_protocol,
             Box::new(tls_sink),
             Box::new(tls_stream),
@@ -629,6 +630,7 @@ impl<
 
         super::Channel::new(
             channel_mode,
+            channel_type,
             self.link_protocol,
             Box::new(tls_sink),
             Box::new(tls_stream),

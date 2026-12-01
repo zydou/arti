@@ -1033,8 +1033,14 @@ pub(crate) mod test {
             }
         });
         let stream_ops = NoOpStreamOpsHandle::default();
+        let channel_type = match &mode {
+            ChannelMode::Client => crate::channel::ChannelType::ClientInitiator,
+            #[cfg(feature = "relay")]
+            ChannelMode::Relay { .. } => crate::channel::ChannelType::RelayInitiator,
+        };
         let (chan, reactor) = crate::channel::Channel::new(
             mode,
+            channel_type,
             link_protocol,
             Box::new(send1),
             Box::new(recv2),
