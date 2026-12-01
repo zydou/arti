@@ -1358,6 +1358,7 @@ struct FutileDescriptors {
 // as a hazard here is not the end of the world, but solving it may be more
 // elegant.
 #[derive(Educe)]
+// bound(false) works around an infelicity in educe, https://github.com/magiclen/educe/issues/55
 #[educe(Debug(bound(false)), Clone, Default)]
 struct FutileDescriptorSet<T: Debug + Copy + Eq + Hash> {
     /// The descriptors that are not found on a given endpoint.
