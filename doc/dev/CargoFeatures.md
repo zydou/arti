@@ -132,7 +132,7 @@ Experimental features can be simply renamed/removed/altered.
 
 ### Abolishing some functionality, and the feature that gates it
 
- 1. Deprecation
+ 1. Deprecation (phase 1)
  
     1. Document the feature as deprecated in `README.md`.
        (This will usually involve moving it to a separate section
@@ -145,13 +145,13 @@ Experimental features can be simply renamed/removed/altered.
 
     3. No change yet to `Cargo.toml`
 
- 2. Render experimental
+ 2. Render experimental (phase 2)
  
     1. Document the feature as deprecated and unstable in `README.md`.
 
     2. Move the feature from `full` to `experimental` in `Cargo.toml`.
 
- 3. Remove
+ 3. Remove (phase 3)
  
     1. Remove the feature from `README.md`.
        (Or, leave behind a note about it in a "removed features" section.)
@@ -165,9 +165,9 @@ Experimental features can be simply renamed/removed/altered.
 
 ### Making code unconditional, and abolishing the cargo feature 
 
- 0. The feature should be stable!  If not, stabilise it first.
+ 0. The feature should be stable! (phase 0)  If not, stabilise it first.
 
- 1. Make code unconditional
+ 1. Make code unconditional (phase 1)
 
     1. Move the feature to deprecated in `README.md`, and note that
        it is now empty and retained only for compatibility.
@@ -187,13 +187,13 @@ Experimental features can be simply renamed/removed/altered.
        (There is no way to get cargo to generate a deprecation
        warning, unfortunately.)
 
- 2. Abolish the feature
+ 2. Abolish the feature (phase 2)
 
     1. Remove the feature entirely from `Cargo.toml`.
 
 ### Renaming a feature
 
- 1. Add the new feature name
+ 1. Add the new feature name (phase 1)
  
     1. Change to the new name in `README.md`, but add a mention of the
        old name, as deprecated.
@@ -207,7 +207,7 @@ Experimental features can be simply renamed/removed/altered.
     3. In the code, change all the cfg gates.
        (This can be postponed to phase 2.)
 
- 2. Abolish the old name
+ 2. Abolish the old name (phase 2)
  
     1. Remove the old name from `README.md`.
        (Or, leave behind a note about it in a "removed features" section.)
