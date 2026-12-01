@@ -1021,6 +1021,8 @@ mod test {
             Ok(())
         }
         fn engage_padding_activities(&self) {}
+        #[cfg(feature = "relay")]
+        fn terminate_if_unused(&self) {}
     }
     impl tor_linkspec::HasRelayIds for FakeChannel {
         fn identity(

@@ -792,6 +792,10 @@ impl crate::mgr::AbstractChannel for tor_proto::channel::Channel {
     fn engage_padding_activities(&self) {
         tor_proto::channel::Channel::engage_padding_activities(self);
     }
+    #[cfg(feature = "relay")]
+    fn terminate_if_unused(&self) {
+        tor_proto::channel::Channel::terminate_if_unused(self);
+    }
 }
 
 #[cfg(test)]

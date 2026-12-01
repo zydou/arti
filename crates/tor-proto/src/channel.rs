@@ -967,6 +967,20 @@ impl Channel {
         let _ = self.send_control(CtrlMsg::Shutdown);
     }
 
+    /// Shut down this channel unless it is being used as in it has active circuit(s).
+    ///
+    /// The decision is pushed down to the reactor itself which only terminates if no
+    /// active circuits on it.
+    ///
+    /// One of the primary use case for this is when a relay expires a channel, there is
+    /// a race between the realization that it can be expired and the shutdown message.
+    /// In between, a new circuit may open hence the reason this pushes that terminate
+    /// decision down to the reactor.
+    #[instrument(level = "trace", skip_all)]
+    pub fn terminate_if_unused(&self) {
+        let _ = self.send_control(CtrlMsg::ShutdownIfUnused);
+    }
+
     /// Tell the reactor that the circuit with the given ID has gone away.
     #[instrument(level = "trace", skip_all)]
     pub fn close_circuit(&self, circid: CircId) -> Result<()> {

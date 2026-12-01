@@ -71,6 +71,10 @@ pub(crate) trait AbstractChannel: HasRelayIds {
     ///
     /// [`Channel::engage_padding_activities`]: tor_proto::channel::Channel::engage_padding_activities
     fn engage_padding_activities(&self);
+
+    /// Shut down this channel, unless it has circuits using it.
+    #[cfg(feature = "relay")]
+    fn terminate_if_unused(&self);
 }
 
 /// Trait to describe how channels-like objects are created.
@@ -918,6 +922,8 @@ mod test {
             Ok(())
         }
         fn engage_padding_activities(&self) {}
+        #[cfg(feature = "relay")]
+        fn terminate_if_unused(&self) {}
     }
 
     impl HasRelayIds for FakeChannel {
