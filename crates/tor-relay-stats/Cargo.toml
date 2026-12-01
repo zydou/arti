@@ -13,9 +13,10 @@ repository = "https://gitlab.torproject.org/tpo/core/arti.git/"
 
 [features]
 default = []
-full = ["tor-rtcompat/full", "web-time-compat/full"]
+full = ["tor-async-utils/full", "tor-rtcompat/full", "web-time-compat/full"]
 
 [dependencies]
+tor-async-utils = { path = "../tor-async-utils", version = "0.49.0" }
 tor-rtcompat = { path = "../tor-rtcompat", version = "0.49.0" }
 web-time-compat = { path = "../web-time-compat", version = "0.3.0" }
 

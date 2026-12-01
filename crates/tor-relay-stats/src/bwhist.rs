@@ -34,6 +34,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
+use tor_async_utils::global_rate_limit::IoObserver;
 use tor_rtcompat::{DynTimeProvider, SleepProvider as _};
 use web_time_compat::{Duration, Instant};
 
@@ -378,6 +379,16 @@ impl BwHistory {
         // we bucket over 10 seconds.
         let elapsed = self.time.now().saturating_duration_since(self.created_at);
         elapsed.as_secs()
+    }
+}
+
+impl IoObserver for BwHistory {
+    fn note_read(&self, n: u64) {
+        Self::note_read(self, n);
+    }
+
+    fn note_written(&self, n: u64) {
+        Self::note_written(self, n);
     }
 }
 
