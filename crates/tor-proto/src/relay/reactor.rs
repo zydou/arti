@@ -246,7 +246,7 @@ impl<R: Runtime> Reactor<R> {
             memquota.clone(),
             Arc::clone(&metrics),
         );
-        let backward = Backward::new(crypto_in);
+        let backward = Backward::new(circ_id, unique_id, crypto_in);
 
         let (inner, handle) = BaseReactor::new(
             runtime,

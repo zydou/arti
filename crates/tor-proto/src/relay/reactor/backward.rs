@@ -24,14 +24,18 @@ type CtrlCmd = ();
 
 /// Relay-specific state for the encrypting reactor.
 pub(crate) struct Backward {
+    /// An identifier for logging about this reactor's circuit.
+    uniq_id: UniqId,
+    /// The circuit identifier on the backward Tor channel.
+    circ_id: CircId,
     /// The cryptographic state for this circuit for client-bound cells.
     crypto_in: Box<dyn InboundRelayLayer + Send>,
 }
 
 impl Backward {
     /// Create a new [`Backward`].
-    pub(crate) fn new(crypto_in: Box<dyn InboundRelayLayer + Send>) -> Self {
-        Self { crypto_in }
+    pub(crate) fn new(circ_id: CircId, uniq_id: UniqId, crypto_in: Box<dyn InboundRelayLayer + Send>) -> Self {
+        Self { circ_id, uniq_id, crypto_in }
     }
 }
 
