@@ -12,9 +12,6 @@ It also contains _major_ developments towards our current goal
 of full relay and directory authority support in Arti:
 testing networks can now relay traffic!
 
-<!-- This is up-to-date with `main` as of
-     26b148b9c769eb3d234b4f5c2106036e5dbb8f1d -->
-
 ### Breaking changes
 
 - In `tor-cell`, the API for the `Begin` cell type has changed somewhat.
