@@ -12,9 +12,6 @@ It also contains _major_ developments towards our current goal
 of full relay and directory authority support in Arti:
 testing networks can now relay traffic!
 
-<!-- This is up-to-date with `main` as of
-     26b148b9c769eb3d234b4f5c2106036e5dbb8f1d -->
-
 ### Breaking changes
 
 - In `tor-cell`, the API for the `Begin` cell type has changed somewhat.
@@ -28,6 +25,8 @@ testing networks can now relay traffic!
   [TROVE-2026-077], [!4650])
 - Upgrade dependency to latest `curve25519-dalek` to
   fix an issue on AVX512. ([#2912], [!4683], [RUSTSEC-2026-0620])
+- Avoid panic in dirmgr code related to consensus document validity times.
+  ([#2690], [TROVE-2026-073])
 
 ### Network updates
 
@@ -298,6 +297,7 @@ for funding the development of Arti!
 [!4684]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4684
 [!4693]: https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4693
 [#2568]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2568
+[#2690]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2690
 [#2699]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2699
 [#2746]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2746
 [#2756]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2756
@@ -324,6 +324,7 @@ for funding the development of Arti!
 [RUSTSEC-2026-0620]: https://rustsec.org/advisories/RUSTSEC-2026-0620.html
 [SHOWCASE.md]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/SHOWCASE.md
 [Shadow]: https://shadow.github.io
+[TROVE-2026-073]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
 [TROVE-2026-077]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
 [`chutney`]: https://gitlab.torproject.org/tpo/core/chutney
 [ab0c3f211d1f7652]: https://gitlab.torproject.org/tpo/core/arti/-/commit/ab0c3f211d1f7652ab93c2219837e8ae4487e795
