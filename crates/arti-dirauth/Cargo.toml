@@ -41,7 +41,7 @@ clap = { version = "4.6.7", features = ["string", "wrap_help", "derive"] }
 derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_more = { version = "2.1.1", features = ["full"] }
 digest = "0.11.3"
-educe = "0.4.23"
+educe = "0.8.2"
 thiserror = "2"
 tor-checkable = { path = "../tor-checkable", version = "0.49.0" }
 tor-dirauth = { path = "../tor-dirauth", version = "0.49.0" }

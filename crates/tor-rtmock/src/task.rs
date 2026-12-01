@@ -169,7 +169,7 @@ struct Data {
     ///
     ///  1. no-one but the named thread is allowed to modify this field.
     ///  2. after modifying this field, signal `thread_condvar`
-    #[educe(Default(expression = "ThreadDescriptor::Executor"))]
+    #[educe(Default(expression = ThreadDescriptor::Executor))]
     thread_to_run: ThreadDescriptor,
 }
 

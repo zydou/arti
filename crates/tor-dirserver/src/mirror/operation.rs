@@ -1358,8 +1358,9 @@ struct FutileDescriptors {
 // as a hazard here is not the end of the world, but solving it may be more
 // elegant.
 #[derive(Educe)]
-#[educe(Debug, Clone, Default)]
-struct FutileDescriptorSet<T: Debug + Clone + Copy + Eq + Hash> {
+// bound(false) works around an infelicity in educe, https://github.com/magiclen/educe/issues/55
+#[educe(Debug(bound(false)), Clone, Default)]
+struct FutileDescriptorSet<T: Debug + Copy + Eq + Hash> {
     /// The descriptors that are not found on a given endpoint.
     not_found: HashSet<(T, Box<DownloadAuthority>)>,
     /// The descriptor that are outright refused.

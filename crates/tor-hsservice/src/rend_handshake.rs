@@ -133,6 +133,7 @@ impl HasKind for EstablishSessionError {
 pub(crate) struct IntroRequest {
     /// The introduce2 message itself. We keep this in case we want to look at
     /// the outer header.
+    #[allow(unused)] // TODO we don't currently use this?
     req: Introduce2,
 
     /// The key generator we'll use to derive our shared keys with the client when

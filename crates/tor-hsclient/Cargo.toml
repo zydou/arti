@@ -60,7 +60,7 @@ async-trait = "0.1.92"
 cfg-if = "1.0.5"
 derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_more = { version = "2.1.1", features = ["full"] }
-educe = "0.4.23"
+educe = "0.8.2"
 either = "1"
 futures = "0.3.34"
 itertools = "0.15.0"

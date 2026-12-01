@@ -56,7 +56,7 @@ derive-deftly = { version = "~1.15.0" }
 derive_more = { version = "2.1.1", features = ["full"] }
 digest = "0.11.3"
 ed25519-dalek = { version = "3.0", features = ["batch", "hazmat"] }
-educe = "0.4.23"
+educe = "0.8.2"
 hex = "0.4"
 openssl = { version = "0.10.81", optional = true }
 rand = "0.10.3"

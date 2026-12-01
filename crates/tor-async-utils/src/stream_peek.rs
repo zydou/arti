@@ -301,7 +301,7 @@ impl<S: Stream> FusedStream for StreamUnobtrusivePeeker<S> {
 /// Future from [`StreamUnobtrusivePeeker::peek`]
 // TODO: Move to tor_async_utils::peekable_stream.
 #[derive(Educe)]
-#[educe(Debug(bound("S: Debug")))]
+#[educe(Debug(bound(*)))]
 #[must_use = "peek() return a Future, which does nothing unless awaited"]
 pub struct PeekFuture<'s, S> {
     /// The underlying stream.

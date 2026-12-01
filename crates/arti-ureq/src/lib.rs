@@ -167,7 +167,7 @@ pub fn default_agent() -> Result<ureq::Agent, Error> {
 /// );
 /// ```
 #[derive(Educe)]
-#[educe(Debug)]
+#[educe(Debug(bound(false)))]
 pub struct Connector<R: Runtime> {
     /// [`arti_client::TorClient`] used to make requests.
     #[educe(Debug(ignore))]

@@ -84,16 +84,7 @@ pub use flags::unsafe_logging_enabled;
 /// This behavior can be overridden locally by using
 /// [`with_safe_logging_suppressed`] and globally with [`disable_safe_logging`].
 #[derive(Educe, Clone, Copy)]
-#[educe(
-    Default(bound),
-    Deref,
-    DerefMut,
-    Eq(bound),
-    Hash(bound),
-    Ord(bound),
-    PartialEq(bound),
-    PartialOrd(bound)
-)]
+#[educe(Default, Deref, DerefMut, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
 pub struct Sensitive<T>(T);
@@ -328,16 +319,7 @@ impl<'a, T: Redactable + ?Sized> Redactable for &'a T {
 
 /// A wrapper around a `Redactable` that displays it in redacted format.
 #[derive(Educe, Clone, Copy)]
-#[educe(
-    Default(bound),
-    Deref,
-    DerefMut,
-    Eq(bound),
-    Hash(bound),
-    Ord(bound),
-    PartialEq(bound),
-    PartialOrd(bound)
-)]
+#[educe(Default, Deref, DerefMut, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[derive(derive_more::From)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]

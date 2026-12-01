@@ -15,7 +15,7 @@ use crate::{Error, Result};
 // We give this construction its own type to simplify its users, and make
 // sure we don't hold the lock against any async suspend points.
 #[derive(Debug, Educe)]
-#[educe(Default)]
+#[educe(Default(bound(false)))]
 #[cfg_attr(docsrs, doc(cfg(feature = "experimental-api")))]
 #[cfg_attr(not(feature = "experimental-api"), allow(unreachable_pub))]
 pub struct SharedMutArc<T> {

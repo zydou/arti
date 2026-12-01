@@ -171,7 +171,7 @@ define_channels_insns_and_automatic_impls! {
     // The initial configuration of the padding timer used by the reactor has no
     // parameters, so does not send padding.  We need to mirror that here, so that we
     // give the reactor an initial set of timing parameters.
-    #[field educe(Default(expression = "padding::Parameters::disabled()"))]
+    #[field educe(Default(expression = padding::Parameters::disabled()))]
     padding_parameters: padding::Parameters,
 
     /// Channel padding negotiation cell

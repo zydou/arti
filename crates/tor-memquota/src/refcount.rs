@@ -72,7 +72,7 @@ pub(crate) struct Count<K> {
 /// The `Default` value does *not* contribute to a reference count,
 /// and is fine to drop.
 #[derive(Deref, Educe)]
-#[educe(Debug, Default, Ord, Eq, PartialEq)]
+#[educe(Debug, Default, Ord, PartialOrd, Eq, PartialEq)]
 pub(crate) struct Ref<K: slotmap_careful::Key> {
     /// Actual key (without generics)
     #[deref]
@@ -83,16 +83,9 @@ pub(crate) struct Ref<K: slotmap_careful::Key> {
     /// Drop bomb
     ///
     /// Also forces `Ref` not to be Clone
-    #[educe(Debug(ignore), Ord(ignore), Eq(ignore), PartialEq(ignore))]
+    #[educe(Debug(ignore), Ord(ignore), PartialEq(ignore))]
     #[allow(dead_code)]
     bomb: DropBombCondition,
-}
-
-// educe's Ord is open-coded and triggers clippy::non_canonical_partial_ord_impl
-impl<K: slotmap_careful::Key> PartialOrd for Ref<K> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 // Ideally we'd assert_not_impl on Ref but it has generics

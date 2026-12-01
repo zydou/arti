@@ -100,7 +100,7 @@ use state::{Config, MockableConnectorData, Services};
 /// This object is handle-like: it is fairly cheap to clone,
 ///  and contains `Arc`s internally.
 #[derive(Educe)]
-#[educe(Clone)]
+#[educe(Clone(bound(false)))]
 pub struct HsClientConnector<R: Runtime, D: state::MockableConnectorData = connect::Data> {
     /// The runtime
     runtime: R,
@@ -110,6 +110,7 @@ pub struct HsClientConnector<R: Runtime, D: state::MockableConnectorData = conne
     /// Information we are remembering about different onion services.
     services: Arc<Mutex<state::Services<D>>>,
     /// For mocking in tests of `state.rs`
+    #[allow(unused)]
     mock_for_state: D::MockGlobalState,
 }
 

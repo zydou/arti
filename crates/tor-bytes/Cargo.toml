@@ -15,7 +15,7 @@ repository = "https://gitlab.torproject.org/tpo/core/arti.git/"
 bytes = "1"
 derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 digest = { version = "0.11.3", features = ["mac"] }
-educe = "0.4.23"
+educe = "0.8.2"
 safelog = { path = "../safelog", version = "0.10.1" }
 thiserror = "2"
 tor-error = { path = "../tor-error", version = "0.49.0", default-features = false }
