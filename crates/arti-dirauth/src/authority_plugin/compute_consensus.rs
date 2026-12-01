@@ -109,11 +109,24 @@ impl VoteError {
 }
 
 /// Check that a vote is good
+///
+/// Operates in the context of a set of votes, supposedly for the same consensus
+/// and from different authorities,
+///
+/// `verifier`, from `tor-netdoc`, checks authority distinctness.
+///
+/// `identical_lifetimes_store` is used to check that the multiple votes are for the same
+/// period (ie, all have the same lifetime.  The caller must pass a `mut` variable,
+/// which should start out as `None`.  Then, if any of the votes disagree about the
+/// `Lifetime`, it is an error.  This behaviour conforms to the C Tor plugin spec,
+/// which says that we (the plugin) must check all the lifetimes are identical.
+/// Arti dirauth may do something different here, which is why this check is *here*
+/// in the plugin code.
 fn check_vote(
     now: SystemTime,
     authorities: &[TrustedAuthority],
     verifier: &mut netstatus::VoteVerifier,
-    identical_lifetimes: &mut Option<netstatus::Lifetime>,
+    identical_lifetimes_store: &mut Option<netstatus::Lifetime>,
     uv: netstatus::vote::NetworkStatusUnverified,
 ) -> Result<CheckedVote, VoteError> {
     let alleged_signer = uv
@@ -145,7 +158,7 @@ fn check_vote(
 
     {
         let this = &vote.preamble.lifetime;
-        let prev = identical_lifetimes.get_or_insert_with(|| this.clone());
+        let prev = identical_lifetimes_store.get_or_insert_with(|| this.clone());
         if this != prev {
             return Err(VoteError::VaryingLifetimes(prev.clone(), this.clone()));
         }
@@ -166,7 +179,7 @@ fn compute(
     authorities: &[TrustedAuthority],
     votes: impl Iterator<Item = netstatus::vote::NetworkStatusUnverified>,
 ) -> Result<consensus::Consensuses, CliError> {
-    let mut identical_lifetimes = None;
+    let mut identical_lifetimes_store = None;
     let mut verifier = netstatus::VoteVerifier::new(authorities.iter().map(|a| *a.kp_auth_id_rsa));
 
     let votes: Vec<_> = votes
@@ -182,7 +195,7 @@ fn compute(
                 now,
                 authorities,
                 &mut verifier,
-                &mut identical_lifetimes,
+                &mut identical_lifetimes_store,
                 uv,
             ) {
                 Err(e) => match e.crash() {
