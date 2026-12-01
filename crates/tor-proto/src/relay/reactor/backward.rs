@@ -10,6 +10,7 @@ use crate::{Error, HopNum};
 
 use tor_cell::chancell::msg::{AnyChanMsg, Relay};
 use tor_cell::chancell::{BoxedCellBody, ChanCmd, CircId};
+use tor_cell::relaycell::msg::Extended2;
 use tor_cell::relaycell::msg::SendmeTag;
 
 use std::result::Result as StdResult;
@@ -17,8 +18,26 @@ use std::result::Result as StdResult;
 use futures::{StreamExt as _, future};
 use tracing::debug;
 
-/// Placeholder for our custom control message type.
-type CtrlMsg = ();
+use oneshot_fused_workaround as oneshot;
+
+/// A custom control message type for the `Backward` impl.
+pub(crate) enum CtrlMsg {
+    /// This relay circuit was extended by another hop.
+    ///
+    /// This instructs the reactor send the `extended2` message on its inbound channel,
+    /// and start reading from `outbound_chan_rx` in the main loop.
+    ExtendCircuit {
+        /// The cell to send to the specified hop,
+        extended2: Extended2,
+        /// The reading end of the outbound Tor channel, if we are not the last hop.
+        ///
+        /// Yields cells moving from the exit towards the client, if we are a middle relay.
+        outbound_chan_rx: CircuitRxReceiver,
+        /// Channel for signaling when the reactor is done handling
+        /// this control message.
+        done_tx: oneshot::Sender<()>,
+    },
+}
 
 /// Placeholder for our custom control command type.
 type CtrlCmd = ();
@@ -151,7 +170,23 @@ impl ControlHandler for Backward {
     }
 
     fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError> {
-        let () = msg;
+        match msg {
+            CtrlMsg::ExtendCircuit {
+                extended2,
+                outbound_chan_rx,
+                done_tx,
+            } => {
+                self.outbound_chan_rx = Some(outbound_chan_rx);
+
+                // XXX tell the base DecryptingReactor reactor
+                // to write this EXTENDED2 to the Tor Channel
+                // (i.e. send it to the client!)
+                let _ = extended2;
+
+                let _ = done_tx.send(());
+            }
+        }
+
         Ok(())
     }
 }
