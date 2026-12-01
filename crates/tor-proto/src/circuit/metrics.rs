@@ -20,6 +20,10 @@ const CELL_LEN: u64 = 514;
 /// Name of the stream requests counter.
 const STREAM_REQUESTS_TOTAL: &str = "arti_stream_requests_total";
 
+/// Description of the stream requests counter.
+const STREAM_REQUESTS_DESCRIPTION: &str =
+    "Total number of stream requests received (exit, directory and DNS streams)";
+
 /// The metrics counters of the circuits.
 ///
 /// This is created once and shared between circuit reactors.
@@ -86,19 +90,19 @@ impl CircuitMetrics {
                 "direction" => "backward",
             ),
             stream_requests_begin: metrics::counter!(
-                description: "Total number of exit stream requests received",
+                description: STREAM_REQUESTS_DESCRIPTION,
                 unit: metrics::Unit::Count,
                 STREAM_REQUESTS_TOTAL,
                 "type" => "begin",
             ),
             stream_requests_begin_dir: metrics::counter!(
-                description: "Total number of directory requests received",
+                description: STREAM_REQUESTS_DESCRIPTION,
                 unit: metrics::Unit::Count,
                 STREAM_REQUESTS_TOTAL,
                 "type" => "begin_dir",
             ),
             stream_requests_resolve: metrics::counter!(
-                description: "Total number of DNS query requests received",
+                description: STREAM_REQUESTS_DESCRIPTION,
                 unit: metrics::Unit::Count,
                 STREAM_REQUESTS_TOTAL,
                 "type" => "resolve",

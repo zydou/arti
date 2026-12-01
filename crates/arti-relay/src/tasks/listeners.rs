@@ -57,7 +57,7 @@ pub(crate) async fn or_listener<R: Runtime>(
         // This may be sensitive (for example if this is a client connecting to a guard).
         let remote_addr = Sensitive::new(remote_addr);
 
-        debug!("New incoming OR connection from {remote_addr} on local address {local_addr}");
+        debug!(local_addr = %local_addr, "New incoming OR connection from {remote_addr}");
 
         // Spawn a task to handle the incoming connection (for example the channel handshake).
         let chan_mgr = Arc::clone(&chan_mgr);
