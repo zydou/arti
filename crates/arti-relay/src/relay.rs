@@ -29,7 +29,8 @@ use tor_netdir::params::NetParameters;
 use tor_persist::state_dir::StateDirectory;
 use tor_persist::{FsStateMgr, StateMgr};
 use tor_proto::relay::{CircuitIncomingStreamReceiver, CreateRequestHandler};
-use tor_rtcompat::{NetStreamProvider, Runtime};
+use tor_relay_stats::bwhist::BwHistory;
+use tor_rtcompat::{DynTimeProvider, NetStreamProvider, Runtime};
 
 use crate::client::RelayClient;
 use crate::config::{DnsConfig, TorRelayConfig};
@@ -287,6 +288,9 @@ impl<R: Runtime> TorRelay<R> {
             info!("No bandwidth rate limit configured, bandwidth is unlimited");
             None
         };
+        // The bandwidth history is told about the bytes of all channels.
+        let bw_history = Arc::new(BwHistory::new(DynTimeProvider::new(runtime.clone())));
+        config = config.with_io_observer(Arc::clone(&bw_history) as _);
         let chanmgr = Arc::new(
             ChanMgr::new(
                 runtime.clone(),
@@ -307,6 +311,7 @@ impl<R: Runtime> TorRelay<R> {
             contact: inert.config.relay.contact.clone(),
             advertise: inert.config.relay.advertise.clone(),
             bandwidth: inert.config.relay.bandwidth.clone(),
+            bw_history,
         };
 
         // Init the relay's client.

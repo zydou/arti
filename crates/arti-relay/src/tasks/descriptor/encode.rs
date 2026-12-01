@@ -22,6 +22,10 @@ use super::{RouterDescInfo, cert};
 /// 0..=INT_MAX.
 const MAX_DESC_BANDWIDTH: u64 = i32::MAX as u64;
 
+/// How long must the current day be observed before it counts for the observed bandwidth.
+/// C-tor uses `TestingMinTimeToReportBandwidth` for this and defaults to 24h.
+const MIN_BW_OBSERVATION: Duration = Duration::from_hours(24);
+
 /// Helper: Return the descriptor value of a configured bandwidth limit.
 ///
 /// It is capped to our `MAX_DESC_BANDWIDTH`.
@@ -62,8 +66,10 @@ pub(super) fn encode_and_sign_router_desc(
         bandwidth: BandwidthConstructor {
             average: cap_desc_bandwidth(info.bandwidth.rate),
             burst: cap_desc_bandwidth(info.bandwidth.burst),
-            // TODO(relay): Use the value from our non-existent "history" subsystem.
-            observed: cap_desc_bandwidth(info.bandwidth.rate),
+            observed: info
+                .bw_history
+                .observed(MIN_BW_OBSERVATION)
+                .min(MAX_DESC_BANDWIDTH),
         }
         .construct(),
         // These are all other IPs except the primary one.
@@ -117,6 +123,7 @@ mod test {
 
     use super::*;
     use crate::config;
+    use std::sync::Arc;
     use tor_key_forge::Keygen as _;
     use tor_netdoc::doc::routerdesc::{NtorOnionKeyCrossCertConstructor, RouterDescUnverified};
     use tor_netdoc::parse2::{ParseInput, parse_netdoc};
@@ -124,6 +131,9 @@ mod test {
     use tor_relay_crypto::pk::{
         RelayIdentityKeypair, RelayIdentityRsaKeypair, RelayNtorKeypair, RelaySigningKeypair,
     };
+    use tor_relay_stats::bwhist::BwHistory;
+    use tor_rtcompat::DynTimeProvider;
+    use tor_rtmock::simple_time::SimpleMockTimeProvider;
 
     /// Uptime used in the test descriptors.
     const UPTIME: Duration = Duration::from_secs(3600);
@@ -150,6 +160,9 @@ mod test {
                 rate: None,
                 burst: None,
             },
+            bw_history: Arc::new(BwHistory::new(DynTimeProvider::new(
+                SimpleMockTimeProvider::from_real(),
+            ))),
         };
         let rng = &mut tor_llcrypto::rng::CautiousRng;
         let now = SystemTime::UNIX_EPOCH;

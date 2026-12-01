@@ -459,6 +459,7 @@ dependencies = [
  "tor-proto",
  "tor-protover",
  "tor-relay-crypto",
+ "tor-relay-stats",
  "tor-rtcompat",
  "tor-rtmock",
  "tor-units",
