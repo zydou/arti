@@ -1358,7 +1358,7 @@ struct FutileDescriptors {
 // as a hazard here is not the end of the world, but solving it may be more
 // elegant.
 #[derive(Educe)]
-#[educe(Debug, Clone, Default)]
+#[educe(Debug(bound(false)), Clone, Default)]
 struct FutileDescriptorSet<T: Debug + Copy + Eq + Hash> {
     /// The descriptors that are not found on a given endpoint.
     not_found: HashSet<(T, Box<DownloadAuthority>)>,
