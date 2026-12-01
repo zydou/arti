@@ -1855,8 +1855,8 @@ for funding the development of Arti!
 [#2590]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2590
 [#2601]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2601
 [Bureau of Democracy, Human Rights, and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
-[TROVE-2026-24]: https://gitlab.torproject.org/tpo/core/arti/-/work_items/2566
-[TROVE-2026-27]: https://gitlab.torproject.org/tpo/core/arti/-/work_items/2601
+[TROVE-2026-24]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
+[TROVE-2026-27]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [other sponsors]: https://www.torproject.org/about/sponsors/
 
 
@@ -2708,7 +2708,7 @@ for funding the development of Arti!
 [9018c73d34ca60c5]: https://gitlab.torproject.org/tpo/core/arti/-/commit/9018c73d34ca60c5f671eeafc540446864998941
 [Bureau of Democracy, Human Rights, and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
 [CGO]: https://blog.torproject.org/introducing-cgo/
-[TROVE-2026-005]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2418
+[TROVE-2026-005]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [`imara-diff`]: https://crates.io/crates/imara-diff
 [`mypy` issue 20962]: https://github.com/python/mypy/issues/20962
 [`polyval`]: https://crates.io/crates/polyval
@@ -3038,7 +3038,7 @@ for funding the development of Arti!
 [MSRV policy]: https://gitlab.torproject.org/tpo/core/arti/#minimum-supported-rust-version
 [RUSTSEC-2026-0007]: https://rustsec.org/advisories/RUSTSEC-2026-0007
 [RUSTSEC-2026-0009]: https://rustsec.org/advisories/RUSTSEC-2026-0009
-[TROVE-2026-001]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2337
+[TROVE-2026-001]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [`bytes`]: https://crates.io/crates/bytes
 [`criterion`]: https://crates.io/crates/criterion
 [`keccak`]: https://crates.io/crates/keccak
@@ -7523,7 +7523,7 @@ for funding the development of Arti!
 [#737]: https://gitlab.torproject.org/tpo/core/arti/-/issues/737
 [Bureau of Democracy, Human Rights and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
 [RUSTSEC-2024-0357]: https://rustsec.org/advisories/RUSTSEC-2024-0357.html
-[TROVE-2024-009]: https://gitlab.torproject.org/tpo/core/arti/-/issues/1495
+[TROVE-2024-009]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
 [Zcash Community Grants]: https://zcashcommunitygrants.org/
 [arti-rpc-client-core-header]: https://gitlab.torproject.org/tpo/core/arti/-/tree/main/crates/arti-rpc-client-core
 [arti-rpc-client-core]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/crates/arti-rpc-client-core/arti-rpc-client-core.h?ref_type=heads
