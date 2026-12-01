@@ -35,7 +35,10 @@ amplify = { version = "4", default-features = false, features = ["derive"], opti
 derive-deftly = { version = "~1.14.0", features = ["full", "beta"] }
 derive_more = { version = "2.1.1", features = ["full"] }
 extend = "1.2.0"
-filetime = { version = "0.2", default-features = false }
+# TODO MSRV 1.99 drop `filetime` and use std instead
+# filetime 0.2.30 deprecates our entrypoints and conditionally reimplements via std (whyyyyy),
+# with autodetection that is busted for at least some Nightly Rust.  Pin to 0.2.29.
+filetime = { version = "=0.2.29", default-features = false }
 fs-mistrust = { path = "../fs-mistrust", version = "0.16.1", features = ["walkdir"] }
 fslock-guard = { path = "../fslock-guard", version = "0.9.0" }
 futures = "0.3.34"
