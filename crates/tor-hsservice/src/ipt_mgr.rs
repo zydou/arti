@@ -32,7 +32,7 @@ const IPT_PUBLISH_CERTAIN: Duration = IPT_PUBLISH_UNCERTAIN;
 
 /// IPT Manager (for one hidden service)
 #[derive(Educe)]
-#[educe(Debug(bound))]
+#[educe(Debug)]
 pub(crate) struct IptManager<R, M> {
     /// Immutable contents
     imm: Immutable<R>,
@@ -46,7 +46,7 @@ pub(crate) struct IptManager<R, M> {
 /// Contains things inherent to our identity, and
 /// handles to services that we'll be using.
 #[derive(Educe)]
-#[educe(Debug(bound))]
+#[educe(Debug)]
 pub(crate) struct Immutable<R> {
     /// Runtime
     #[educe(Debug(ignore))]
@@ -87,7 +87,7 @@ pub(crate) struct Immutable<R> {
 
 /// State of an IPT Manager
 #[derive(Educe)]
-#[educe(Debug(bound))]
+#[educe(Debug)]
 pub(crate) struct State<R, M> {
     /// Source of configuration updates
     //

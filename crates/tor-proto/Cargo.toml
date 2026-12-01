@@ -103,7 +103,7 @@ derive-deftly = "~1.15.0"
 derive_builder = { version = "0.11.2", package = "derive_builder_fork_arti" }
 derive_more = { version = "2.1.1", features = ["full"] }
 digest = { version = "0.11.3", features = ["block-api"] }
-educe = "0.4.23"
+educe = "0.8.2"
 enum_dispatch = "0.3.13"
 futures = "0.3.34"
 futures-util = "0.3.34"

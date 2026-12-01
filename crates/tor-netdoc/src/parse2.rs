@@ -145,7 +145,7 @@ pub struct ParseOptions {
     /// but less useful for types that appear only in a netstatus preamble.
     ///
     /// This is currently used for router flags.
-    #[educe(Default(expression = "Unknown::new_discard()"))]
+    #[educe(Default(expression = Unknown::new_discard()))]
     pub retain_unknown_values: Unknown<()>,
 
     // Like `#[non_exhaustive]`, but doesn't prevent use of struct display syntax with `..`

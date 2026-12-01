@@ -85,14 +85,14 @@ pub use flags::unsafe_logging_enabled;
 /// [`with_safe_logging_suppressed`] and globally with [`disable_safe_logging`].
 #[derive(Educe, Clone, Copy)]
 #[educe(
-    Default(bound),
+    Default,
     Deref,
     DerefMut,
-    Eq(bound),
-    Hash(bound),
-    Ord(bound),
-    PartialEq(bound),
-    PartialOrd(bound)
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
@@ -329,14 +329,14 @@ impl<'a, T: Redactable + ?Sized> Redactable for &'a T {
 /// A wrapper around a `Redactable` that displays it in redacted format.
 #[derive(Educe, Clone, Copy)]
 #[educe(
-    Default(bound),
+    Default,
     Deref,
     DerefMut,
-    Eq(bound),
-    Hash(bound),
-    Ord(bound),
-    PartialEq(bound),
-    PartialOrd(bound)
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
 )]
 #[derive(derive_more::From)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]

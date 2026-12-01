@@ -87,7 +87,7 @@ pub enum TestTempDir {
 /// (Typically, if it were to, things would malfunction.
 /// There might even be security hazards!)
 #[derive(Clone, Copy, Deref, DerefMut, Educe)]
-#[educe(Debug(bound))]
+#[educe(Debug)]
 pub struct TestTempDirGuard<'d, T> {
     /// The thing
     #[deref]

@@ -15,7 +15,7 @@ repository = "https://gitlab.torproject.org/tpo/core/arti.git/"
 [dependencies]
 derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_more = { version = "2.1.1", features = ["full"] }
-educe = "0.4.23"
+educe = "0.8.2"
 extend = "1.2.0"
 hex = "0.4"
 itertools = "0.15.0"
@@ -32,7 +32,7 @@ web-time-compat = { version = "0.3.0", path = "../web-time-compat" }
 
 [dev-dependencies]
 derive_more = { version = "2.1.1", features = ["full"] }
-educe = "0.4.23"
+educe = "0.8.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde-value = "0.7.0"
 serde_json = "1.0.154"

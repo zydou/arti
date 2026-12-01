@@ -77,7 +77,7 @@ derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_builder = { version = "0.11.2", package = "derive_builder_fork_arti" }
 derive_more = { version = "2.1.1", features = ["full"] }
 digest = "0.11.3"
-educe = "0.4.23"
+educe = "0.8.2"
 enumset = "1.1.14"
 extend = "1.2.0"
 hex = "0.4"

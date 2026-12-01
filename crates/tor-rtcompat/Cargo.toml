@@ -75,7 +75,7 @@ coarsetime = "0.1.38"
 derive_builder = { version = "0.11", package = "derive_builder_fork_arti" }
 derive_more = { version = "2.1.1", features = ["full"] }
 dyn-clone = "1.0.20"
-educe = "0.4.23"
+educe = "0.8.2"
 futures = "0.3.34"
 futures-rustls = { version = "0.26.0", optional = true, default-features = false, features = [
     "tls12",

@@ -71,7 +71,7 @@ base64ct = "1.8.3"
 derive_builder = { version = "0.11.2", package = "derive_builder_fork_arti" }
 derive_more = { version = "2.1.1", features = ["full"] }
 digest = "0.11.3"
-educe = "0.4.23"
+educe = "0.8.2"
 event-listener = "5"
 fs-mistrust = { path = "../fs-mistrust", version = "0.16.1" }
 fslock-guard = { path = "../fslock-guard", version = "0.9.0" }
