@@ -63,7 +63,7 @@ __is_experimental = []
 [dependencies]
 amplify = { version = "4", default-features = false, features = ["derive"] }
 base64ct = "1.8.3"
-derive-deftly = { version = "~1.14.0", features = ["full", "beta"] }
+derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_builder = { version = "0.11", package = "derive_builder_fork_arti" }
 derive_more = { version = "2.1.1", features = ["full"] }
 dyn-clone = "1.0.20"
