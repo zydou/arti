@@ -64,7 +64,7 @@ rand_core = "0.10.1"
 rand_core_06 = { package = "rand_core", version = "0.6", default-features = false }
 rand_jitter = { version = "0.6", features = ["std"] }
 reseeding_rng = "0.10.7"
-rsa = { version = "0.9.10", features = ["sha2"] }
+rsa = { version = "0.10.0", features = ["encoding", "pkcs1v15"] }
 safelog = { version = "0.10.1", path = "../safelog" }
 serde = "1.0.229"
 sha1 = "0.11.0"
