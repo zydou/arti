@@ -110,6 +110,7 @@ pub struct HsClientConnector<R: Runtime, D: state::MockableConnectorData = conne
     /// Information we are remembering about different onion services.
     services: Arc<Mutex<state::Services<D>>>,
     /// For mocking in tests of `state.rs`
+    #[allow(unused)]
     mock_for_state: D::MockGlobalState,
 }
 

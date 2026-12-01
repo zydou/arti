@@ -24,6 +24,7 @@ use tor_proto::stream::{IncomingStream, IncomingStreamRequest};
 #[educe(Debug)]
 pub struct RendRequest {
     /// The introduction point that sent this request.
+    #[allow(unused)] // TODO we don't currently use this?
     ipt_lid: IptLocalId,
 
     /// The message as received from the remote introduction point.
