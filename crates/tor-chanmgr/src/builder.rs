@@ -25,9 +25,13 @@ use tor_rtcompat::{CertifiedConn, Runtime, StreamOps, TlsProvider, tls::TlsConne
 
 #[cfg(feature = "relay")]
 use {
-    crate::mgr::ChannelBandwidthPools, safelog::Sensitive, std::net::SocketAddr,
-    tor_async_utils::global_rate_limit::GlobalRateLimitedConn, tor_error::bad_api_usage,
-    tor_proto::RelayChannelAuthMaterial, tor_proto::relay::CreateRequestHandler,
+    crate::mgr::ChannelBandwidthPools,
+    safelog::Sensitive,
+    std::net::SocketAddr,
+    tor_async_utils::global_rate_limit::{GlobalRateLimitedConn, IoObserver},
+    tor_error::bad_api_usage,
+    tor_proto::RelayChannelAuthMaterial,
+    tor_proto::relay::CreateRequestHandler,
 };
 
 /// Handshake timeout in seconds.
@@ -76,6 +80,9 @@ where
     /// Bandwidth pools shared by all channels for global rate limiting.
     #[cfg(feature = "relay")]
     bw_pools: Option<ChannelBandwidthPools>,
+    /// Observer told about the bytes read and written by all channels.
+    #[cfg(feature = "relay")]
+    io_observer: Option<Arc<dyn IoObserver>>,
     /// Allow outgoing relay channels to all addresses, including local and private
     /// addresses.
     #[cfg(feature = "relay")]
@@ -103,6 +110,8 @@ where
             create_request_handler: None,
             #[cfg(feature = "relay")]
             bw_pools: None,
+            #[cfg(feature = "relay")]
+            io_observer: None,
             #[cfg(feature = "relay")]
             allow_any_addrs: false,
         }
@@ -143,6 +152,13 @@ where
         self
     }
 
+    /// Set the observer told about the bytes read and written by all channels.
+    #[cfg(feature = "relay")]
+    pub(crate) fn with_io_observer(mut self, io_observer: Option<Arc<dyn IoObserver>>) -> Self {
+        self.io_observer = io_observer;
+        self
+    }
+
     /// Set whether outgoing relay channels may connect to all addresses, including local
     /// and private addresses.
     #[cfg(feature = "relay")]
@@ -172,6 +188,7 @@ where
         )
         .map(|b| {
             b.with_bandwidth_pools(self.bw_pools.as_ref().map(ChannelBandwidthPools::share))
+                .with_io_observer(self.io_observer.clone())
                 .allow_any_addrs(self.allow_any_addrs)
         })
     }
@@ -202,16 +219,23 @@ where
         )
         .map(|b| {
             b.with_bandwidth_pools(self.bw_pools.as_ref().map(ChannelBandwidthPools::share))
+                .with_io_observer(self.io_observer.clone())
                 .allow_any_addrs(self.allow_any_addrs)
         })
     }
 
     /// Return `stream` rate limited by our bandwidth pools, or unlimited if we have none.
+    ///
+    /// Our IO observer, if any, is set on it.
     #[cfg(feature = "relay")]
     fn rate_limit<S>(&self, stream: S) -> GlobalRateLimitedConn<S> {
-        match &self.bw_pools {
+        let conn = match &self.bw_pools {
             Some(bw_pools) => bw_pools.rate_limit(stream),
             None => GlobalRateLimitedConn::unlimited(stream),
+        };
+        match &self.io_observer {
+            Some(io_observer) => conn.with_observer(Arc::clone(io_observer)),
+            None => conn,
         }
     }
 
