@@ -20,7 +20,7 @@ Set the "Blocker" label on that ticket and assign it to yourself.
 We're going to use the following.
 Why not upgrade to the latest version before you start?
 
-  * `cargo-semver-checks`
+  * `cargo-semver-checks` (to 0.49.0, not the latest; see [#2844]).
   * `cargo-edit`
   * `cargo-audit`
   * `cargo-license`
