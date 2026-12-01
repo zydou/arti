@@ -1014,8 +1014,11 @@ fn touch_instance_dir(dir: &CheckedDir) -> Result<()> {
     let resource = || Resource::Directory { dir: dir.into() };
 
     let mtime = filetime::FileTime::from_system_time(SystemTime::get());
-    filetime::set_file_mtime(dir, mtime)
-        .map_err(|source| Error::new(source, Action::Initializing, resource()))
+    {
+        #[allow(deprecated)] // TODO MSRV 1.99
+        filetime::set_file_mtime(dir, mtime)
+    }
+    .map_err(|source| Error::new(source, Action::Initializing, resource()))
 }
 
 /// A place in the state or cache directory, where we can load/store a serialisable type
@@ -1364,6 +1367,7 @@ mod test {
             } else {
                 let now = now();
                 let set_mtime = |mtime: SystemTime| {
+                    #[allow(deprecated)] // TODO MSRV 1.99
                     filetime::set_file_mtime(inst.dir.as_path(), mtime.into()).unwrap();
                 };
                 if which.age > 0 {
@@ -1634,7 +1638,11 @@ mod test {
                     inst.raw_subdir(R_EXISTS).unwrap();
 
                     let mtime = now() - days(2);
-                    filetime::set_file_mtime(inst.dir.as_path(), mtime.into()).unwrap();
+                    ({
+                        #[allow(deprecated)] // TODO MSRV 1.99
+                        filetime::set_file_mtime
+                    })(inst.dir.as_path(), mtime.into())
+                    .unwrap();
 
                     acts(state_dir, inst);
                 });

@@ -1887,7 +1887,10 @@ pub(crate) mod test {
         store
             .blob_dir
             .write_and_replace("fairly_old", b"old contents will be removed")?;
-        filetime::set_file_mtime(
+        ({
+            #[allow(deprecated)] // TODO MSRV 1.99
+            filetime::set_file_mtime
+        })(
             store.blob_dir.join("fairly_old")?,
             SystemTime::from(now - one_week).into(),
         )
