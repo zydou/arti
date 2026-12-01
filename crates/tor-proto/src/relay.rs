@@ -29,7 +29,7 @@ use tor_memquota::derive_deftly_template_HasMemoryCost;
 
 use crate::Error;
 use crate::circuit::celltypes::derive_deftly_template_RestrictedChanMsgSet;
-use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, backward, forward};
+use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, decrypt, encrypt};
 use crate::relay::reactor::backward::Backward;
 use crate::relay::reactor::forward::Forward;
 use crate::stream::incoming::IncomingStreamRequestFilter;
@@ -88,16 +88,16 @@ impl RelayCirc {
         rate: XonKBpsEwma,
     ) -> crate::Result<()> {
         // Inform the stream reactor which will then take the decision on sending the
-        // XON/XOFF. That is why we need to send it to the forward reactor as it will
+        // XON/XOFF. That is why we need to send it to the decrypting reactor as it will
         // re-route it to the stream reactor.
-        let cmd = forward::CtrlCmd::StreamDrainRateUpdate {
+        let cmd = decrypt::CtrlCmd::StreamDrainRateUpdate {
             hop: None,
             stream_id,
             rate,
         };
         self.0
             .command
-            .unbounded_send(CtrlCmd::Forward(cmd))
+            .unbounded_send(CtrlCmd::Decrypting(cmd))
             .map_err(|_| Error::CircuitClosed)?;
 
         Ok(())
@@ -107,9 +107,9 @@ impl RelayCirc {
     ///
     /// See [`StreamTarget::send_sendme`].
     pub(crate) fn send_sendme(&self, stream_id: StreamId) -> crate::Result<()> {
-        let msg = backward::CtrlMsg::FlowCtrlUpdate {
+        let msg = encrypt::CtrlMsg::FlowCtrlUpdate {
             hop: None,
-            msg: backward::FlowCtrlMsg::Sendme,
+            msg: encrypt::FlowCtrlMsg::Sendme,
             stream_id,
         };
         self.0
@@ -157,7 +157,7 @@ impl RelayCirc {
     ) -> crate::Result<oneshot::Receiver<crate::Result<()>>> {
         let (tx, rx) = oneshot::channel();
 
-        let cmd = forward::CtrlCmd::ClosePendingStream {
+        let cmd = decrypt::CtrlCmd::ClosePendingStream {
             stream_id,
             hop: None,
             message,
@@ -166,7 +166,7 @@ impl RelayCirc {
 
         self.0
             .command
-            .unbounded_send(CtrlCmd::Forward(cmd))
+            .unbounded_send(CtrlCmd::Decrypting(cmd))
             .map_err(|_| Error::CircuitClosed)?;
 
         Ok(rx)

@@ -2,8 +2,8 @@
 
 use crate::circuit::UniqId;
 use crate::circuit::metrics::CircuitMetrics;
-use crate::circuit::reactor::backward::BackwardReactorCmd;
 use crate::circuit::reactor::circ_state::CircuitState;
+use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::circuit::reactor::macros::derive_deftly_template_CircuitReactor;
 use crate::circuit::reactor::stream;
 use crate::circuit::reactor::{ControlHandler, ReactorResultChannel};
@@ -41,23 +41,23 @@ use tracing::debug;
 
 use crate::circuit::CircuitRxReceiver;
 
-/// The forward circuit reactor.
+/// The decrypting circuit reactor.
 ///
 /// See the [`reactor`](crate::circuit::reactor) module-level docs.
 ///
 /// Shuts downs down if an error occurs, or if either the [`Reactor`](super::Reactor)
-/// or the [`BackwardReactor`](super::BackwardReactor) shuts down:
+/// or the [`EncryptingReactor`](super::EncryptingReactor) shuts down:
 ///
 ///   * if the `Reactor` shuts down, we are alerted via the ctrl/command mpsc channels
 ///     (their sending ends will close, which causes run_once() to return ReactorError::Shutdown)
-///   * if `BackwardReactor` shuts down, the `Reactor` will notice and will itself shut down,
-///     which, in turn, causes the `ForwardReactor` to shut down as described above
+///   * if `EncryptingReactor` shuts down, the `Reactor` will notice and will itself shut down,
+///     which, in turn, causes the `DecryptingReactor` to shut down as described above
 #[derive(Deftly)]
 #[derive_deftly(CircuitReactor)]
-#[deftly(reactor_name = "forward reactor")]
+#[deftly(reactor_name = "decrypting reactor")]
 #[deftly(run_inner_fn = "Self::run_once")]
 #[must_use = "If you don't call run() on a reactor, the circuit won't work."]
-pub(super) struct ForwardReactor<R: Runtime, F: ForwardHandler> {
+pub(super) struct DecryptingReactor<R: Runtime, D: DecryptingReactorInner> {
     /// A handle to the runtime.
     runtime: R,
     /// An identifier for logging about this reactor's circuit.
@@ -68,28 +68,28 @@ pub(super) struct ForwardReactor<R: Runtime, F: ForwardHandler> {
     ///
     /// This enables us to customize the behavior of the reactor,
     /// depending on whether we are a client or a relay.
-    inner: F,
+    inner: D,
     /// Channel for receiving control commands.
-    command_rx: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd>>,
+    command_rx: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd>>,
     /// Channel for receiving control messages.
-    control_rx: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg>>,
+    control_rx: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg>>,
     /// The reading end of the inbound Tor channel.
     ///
     /// Yields cells moving from the client towards the exit, if we are a relay,
     /// or cells moving towards *us*, if we are a client.
     inbound_chan_rx: CircuitRxReceiver,
-    /// Sender for sending commands to the BackwardReactor.
+    /// Sender for sending commands to the EncryptingReactor.
     ///
     /// Used for sending:
     ///
     ///    * circuit-level SENDMEs received from the other endpoint
-    ///      (`[BackwardReactorCmd::HandleSendme]`)
+    ///      (`[EncryptingReactorCmd::HandleSendme]`)
     ///    * circuit-level SENDMEs that need to be delivered to the other endpoint
-    ///      (using `[BackwardReactorCmd::SendRelayMsg]`)
+    ///      (using `[EncryptingReactorCmd::SendRelayMsg]`)
     ///
-    /// The receiver is in [`BackwardReactor`](super::BackwardReactor), which is responsible for
+    /// The receiver is in [`EncryptingReactor`](super::EncryptingReactor), which is responsible for
     /// sending cell over the inbound channel.
-    backward_reactor_tx: mpsc::Sender<BackwardReactorCmd>,
+    encrypting_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
     /// The per-hop state of the circuit.
     ///
     /// Contains the `CircHopList` and handles to the corresponding stream reactors.
@@ -97,8 +97,8 @@ pub(super) struct ForwardReactor<R: Runtime, F: ForwardHandler> {
     /// An implementation-specific event stream.
     ///
     /// Polled from the main loop of the reactor.
-    /// Each event is passed to [`ForwardHandler::handle_event`].
-    circ_events: mpsc::Receiver<F::CircEvent>,
+    /// Each event is passed to [`DecryptingReactorInner::handle_event`].
+    circ_events: mpsc::Receiver<D::CircEvent>,
     /// Sender for for the circ_events MPSC.
     ///
     /// This is unused, but we need it here in order to keep the circ_events MPSC open,
@@ -109,14 +109,14 @@ pub(super) struct ForwardReactor<R: Runtime, F: ForwardHandler> {
     // TODO(relay): this whole circ_events indirection is hard to follow and brittle.
     // It would be nice if we could replace it with a simpler approach
     #[allow(unused)]
-    circ_events_tx: mpsc::Sender<F::CircEvent>,
+    circ_events_tx: mpsc::Sender<D::CircEvent>,
     /// A padding controller to which padding-related events should be reported.
     padding_ctrl: PaddingController,
     /// The circuit metrics.
     metrics: Arc<CircuitMetrics>,
 }
 
-/// A control command aimed at the generic forward reactor.
+/// A control command aimed at the generic decrypting reactor.
 pub(crate) enum CtrlCmd<C> {
     /// Begin accepting streams on this circuit.
     //
@@ -168,7 +168,7 @@ pub(crate) enum CtrlCmd<C> {
     ///
     /// This is routed to the stream reactor because the it owns the stream map and the
     /// XON/XOFF state. It is also the reactor that decides to send an XOFF or not. It is
-    /// in charge of sending the XON to the backward reactor if need be.
+    /// in charge of sending the XON to the encrypting reactor if need be.
     StreamDrainRateUpdate {
         /// The hop number the stream is on.
         ///
@@ -184,18 +184,18 @@ pub(crate) enum CtrlCmd<C> {
     Custom(C),
 }
 
-/// A control message aimed at the generic forward reactor.
+/// A control message aimed at the generic decrypting reactor.
 pub(crate) enum CtrlMsg<M> {
     /// An implementation-dependent control message.
     #[allow(unused)] // TODO(relay)
     Custom(M),
 }
 
-/// Trait for customizing the behavior of the forward reactor.
+/// Trait for customizing the behavior of the decrypting reactor.
 ///
 /// Used for plugging in the implementation-dependent (client vs relay)
 /// parts of the implementation into the generic one.
-pub(crate) trait ForwardHandler: ControlHandler {
+pub(crate) trait DecryptingReactorInner: ControlHandler {
     /// Type that explains how to build an outgoing channel.
     type BuildSpec: HasRelayIds;
 
@@ -204,7 +204,7 @@ pub(crate) trait ForwardHandler: ControlHandler {
 
     /// An opaque event type.
     ///
-    /// The [`ForwardReactor`] polls an MPSC stream yielding `CircEvent`s from the main loop.
+    /// The [`DecryptingReactor`] polls an MPSC stream yielding `CircEvent`s from the main loop.
     /// Each event is passed to [`Self::handle_event`] for handling.
     type CircEvent;
 
@@ -217,29 +217,30 @@ pub(crate) trait ForwardHandler: ControlHandler {
         msg: UnparsedRelayMsg,
     ) -> StdResult<(), ReactorError>;
 
-    /// Handle a forward (TODO terminology) cell.
+    /// Try to handle a ChanMsg that arrived on this circuit.
     ///
     /// The cell is
     ///   - moving from the client towards the exit, if we're a relay
     ///   - moving from the guard towards us, if we're a client
     ///
     /// Returns an error if the cell should cause the reactor to shut down,
-    /// or a [`ForwardCellDisposition`] specifying how it should be handled.
+    /// or a [`DecodedRelayCell`], if the cell was successfully decoded.
     ///
     /// Returns `None` if the cell was handled internally by this handler.
-    async fn handle_forward_cell<R: Runtime>(
+    /// Returns `Some` if the cell needs to be handled by the base reactor.
+    async fn maybe_handle_cell<R: Runtime>(
         &mut self,
         circ_state: &CircuitState<R>,
         cell: Self::CircChanMsg,
-    ) -> StdResult<Option<ForwardCellDisposition>, ReactorError>;
+    ) -> StdResult<Option<DecodedRelayCell>, ReactorError>;
 
     /// Handle an implementation-specific circuit event.
     ///
-    /// Returns a command for the backward reactor.
+    /// Returns a command for the encrypting reactor.
     fn handle_event(
         &mut self,
         event: Self::CircEvent,
-    ) -> StdResult<Option<BackwardReactorCmd>, ReactorError>;
+    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError>;
 
     /// Wait until the outbound channel, if there is one, is ready to accept more cells.
     ///
@@ -248,36 +249,33 @@ pub(crate) trait ForwardHandler: ControlHandler {
     async fn outbound_chan_ready(&mut self) -> Result<()>;
 }
 
-/// What action to take in response to a cell arriving on our inbound Tor channel.
-pub(crate) enum ForwardCellDisposition {
-    /// Handle a decoded RELAY or RELAY_EARLY cell in the [`ForwardReactor`].
-    HandleRecognizedRelay {
-        /// The decoded cell.
-        cell: RelayCellDecoderResult,
-        /// Whether this was a RELAY_EARLY.
-        early: bool,
-        /// The hop this cell was for.
-        hopnum: Option<HopNum>,
-        /// The SENDME tag.
-        tag: SendmeTag,
-    },
+/// A decoded RELAY or RELAY_EARLY cell.
+pub(crate) struct DecodedRelayCell {
+    /// The decoded cell.
+    pub(crate) cell: RelayCellDecoderResult,
+    /// Whether this was a RELAY_EARLY.
+    pub(crate) early: bool,
+    /// The hop this cell was for.
+    pub(crate) hopnum: Option<HopNum>,
+    /// The SENDME tag.
+    pub(crate) tag: SendmeTag,
 }
 
-impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
-    /// Create a new [`ForwardReactor`].
+impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
+    /// Create a new [`DecryptingReactor`].
     #[allow(clippy::too_many_arguments)] // TODO
     pub(super) fn new(
         runtime: R,
         unique_id: UniqId,
         circ_id: CircId,
-        inner: F,
+        inner: D,
         circ_state: CircuitState<R>,
         inbound_chan_rx: CircuitRxReceiver,
-        control_rx: mpsc::UnboundedReceiver<CtrlMsg<F::CtrlMsg>>,
-        command_rx: mpsc::UnboundedReceiver<CtrlCmd<F::CtrlCmd>>,
-        backward_reactor_tx: mpsc::Sender<BackwardReactorCmd>,
-        circ_events: mpsc::Receiver<F::CircEvent>,
-        circ_events_tx: mpsc::Sender<F::CircEvent>,
+        control_rx: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg>>,
+        command_rx: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd>>,
+        encrypting_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
+        circ_events: mpsc::Receiver<D::CircEvent>,
+        circ_events_tx: mpsc::Sender<D::CircEvent>,
         padding_ctrl: PaddingController,
         metrics: Arc<CircuitMetrics>,
     ) -> Self {
@@ -289,7 +287,7 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
             control_rx,
             command_rx,
             inner,
-            backward_reactor_tx,
+            encrypting_reactor_tx,
             circ_state,
             circ_events,
             circ_events_tx,
@@ -331,7 +329,7 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
                     debug!(
                         circ_uniq_id = %self.unique_id,
                         backward_circ_id = %self.circ_id,
-                        "Backward channel has closed, shutting down forward relay reactor",
+                        "Backward channel has closed, shutting down decrypting reactor",
                     );
 
                     return Err(ReactorError::Shutdown);
@@ -339,23 +337,20 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
                 // TODO(relay): This assumes cells travel in the forward direction.
                 self.metrics.forward_cell_read();
 
-                let cell: F::CircChanMsg = cell.try_into()?;
-                let Some(disp) = self.inner.handle_forward_cell(&self.circ_state, cell).await? else {
+                let cell: D::CircChanMsg = cell.try_into()?;
+                let Some(decoded_cell) = self.inner.maybe_handle_cell(&self.circ_state, cell).await? else {
                     return Ok(());
                 };
 
-                match disp {
-                    ForwardCellDisposition::HandleRecognizedRelay { cell, early, hopnum, tag } => {
-                        self.handle_relay_cell(cell, early, hopnum, tag).await
-                    }
-                }
+                let DecodedRelayCell { cell, early, hopnum, tag } = decoded_cell;
+                self.handle_relay_cell(cell, early, hopnum, tag).await
             },
         }
     }
 
     /// Handle a control command.
     #[allow(clippy::unused_async)] // used if feature = "hs-service"
-    async fn handle_cmd(&mut self, cmd: CtrlCmd<F::CtrlCmd>) -> StdResult<(), ReactorError> {
+    async fn handle_cmd(&mut self, cmd: CtrlCmd<D::CtrlCmd>) -> StdResult<(), ReactorError> {
         match cmd {
             #[cfg(feature = "hs-service")]
             CtrlCmd::AwaitStreamRequests {
@@ -401,7 +396,7 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
     }
 
     /// Handle a control message.
-    fn handle_msg(&mut self, msg: CtrlMsg<F::CtrlMsg>) -> StdResult<(), ReactorError> {
+    fn handle_msg(&mut self, msg: CtrlMsg<D::CtrlMsg>) -> StdResult<(), ReactorError> {
         match msg {
             CtrlMsg::Custom(c) => self.inner.handle_msg(c),
         }
@@ -434,19 +429,19 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
 
         // If we do need to send a circuit-level SENDME cell, do so.
         if let Some(msg) = sendme {
-            let forward = BackwardReactorCmd::SendRelayMsg { hop: hopnum, msg };
+            let forward = EncryptingReactorCmd::SendRelayMsg { hop: hopnum, msg };
 
-            // NOTE: sending the SENDME to the backward reactor for handling
+            // NOTE: sending the SENDME to the encrypting reactor for handling
             // might seem counterintuitive, given that we have access to
             // the congestion control object right here (via circ_state).
             //
-            // However, the forward reactor does not have access to the
+            // However, the decrypting reactor does not have access to the
             // outbound_chan_tx part of the inbound (towards the client) Tor channel,
             // and so it cannot handle the SENDME on its own
             // (because it cannot obtain the congestion signals),
-            // so the SENDME needs to be handled in the backward reactor.
+            // so the SENDME needs to be handled in the encrypting reactor.
             //
-            // NOTE: this will block if the backward reactor is not ready
+            // NOTE: this will block if the encrypting reactor is not ready
             // to send any more cells.
             self.send_reactor_cmd(forward).await?;
         }
@@ -555,7 +550,7 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
             .map_err(|e| Error::from_bytes_err(e, "sendme message"))?
             .into_msg();
 
-        let cmd = BackwardReactorCmd::HandleSendme {
+        let cmd = EncryptingReactorCmd::HandleSendme {
             hop: hopnum,
             sendme,
         };
@@ -563,17 +558,17 @@ impl<R: Runtime, F: ForwardHandler> ForwardReactor<R, F> {
         self.send_reactor_cmd(cmd).await
     }
 
-    /// Send a command to the backward reactor.
+    /// Send a command to the encrypting reactor.
     ///
-    /// Blocks if the `backward_reactor_tx` channel is full, i.e. if the backward reactor
+    /// Blocks if the `encrypting_reactor_tx` channel is full, i.e. if the encrypting reactor
     /// is not ready to send any more cells.
     ///
-    /// Returns an error if the backward reactor has shut down.
+    /// Returns an error if the encrypting reactor has shut down.
     async fn send_reactor_cmd(
         &mut self,
-        forward: BackwardReactorCmd,
+        forward: EncryptingReactorCmd,
     ) -> StdResult<(), ReactorError> {
-        self.backward_reactor_tx.send(forward).await.map_err(|_| {
+        self.encrypting_reactor_tx.send(forward).await.map_err(|_| {
             // The other reactor has shut down
             ReactorError::Shutdown
         })

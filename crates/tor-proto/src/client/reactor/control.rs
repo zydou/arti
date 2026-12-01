@@ -264,7 +264,7 @@ pub(crate) enum CtrlCmd {
     #[cfg(test)]
     AddFakeHop {
         relay_cell_format: RelayCellFormat,
-        fwd_lasthop: bool,
+        dec_lasthop: bool,
         rev_lasthop: bool,
         peer_id: path::HopDetail,
         // `CircParameters` is large and this command is test-only, so we box it.
@@ -735,7 +735,7 @@ impl<'a> ControlHandler<'a> {
             #[cfg(test)]
             CtrlCmd::AddFakeHop {
                 relay_cell_format,
-                fwd_lasthop,
+                dec_lasthop,
                 rev_lasthop,
                 peer_id,
                 params,
@@ -753,7 +753,7 @@ impl<'a> ControlHandler<'a> {
 
                 leg.handle_add_fake_hop(
                     relay_cell_format,
-                    fwd_lasthop,
+                    dec_lasthop,
                     rev_lasthop,
                     peer_id,
                     &params,

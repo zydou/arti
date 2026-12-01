@@ -10,9 +10,9 @@ use crate::circuit::UniqId;
 use crate::circuit::celltypes::RelayMaybeEarlyChanMsg;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
-use crate::circuit::reactor::backward::BackwardReactorCmd;
 use crate::circuit::reactor::circ_state::CircuitState;
-use crate::circuit::reactor::forward::{ForwardCellDisposition, ForwardHandler};
+use crate::circuit::reactor::decrypt::{DecodedRelayCell, DecryptingReactorInner};
+use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
 use crate::relay::RelayCircChanMsg;
@@ -51,7 +51,9 @@ type CtrlCmd = ();
 // TODO(relay): should we come up with a consensus parameter for this? (arti#2349)
 const MAX_RELAY_EARLY_CELLS_PER_CIRCUIT: usize = 8;
 
-/// Relay-specific state for the forward reactor.
+/// Relay-specific state for the decrypting reactor.
+///
+/// Handles cells moving in the "forward" direction.
 pub(crate) struct Forward {
     /// An identifier for logging about this reactor's circuit.
     unique_id: UniqId,
@@ -86,7 +88,7 @@ enum ExtendStatus {
     Extended(Outbound),
 }
 
-/// A type of event issued by the relay forward reactor.
+/// A type of event issued by the relay decrypting reactor.
 pub(crate) enum CircEvent {
     /// The outcome of an EXTEND2 request.
     ExtendResult(StdResult<ExtendResult, ReactorError>),
@@ -212,7 +214,7 @@ impl Forward {
     fn handle_extend_result(
         &mut self,
         res: StdResult<ExtendResult, ReactorError>,
-    ) -> StdResult<Option<BackwardReactorCmd>, ReactorError> {
+    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
         let ExtendResult {
             extended2,
             outbound,
@@ -222,7 +224,7 @@ impl Forward {
         debug_assert!(matches!(self.extend_status, ExtendStatus::Pending));
         self.extend_status = ExtendStatus::Extended(outbound);
 
-        Ok(Some(BackwardReactorCmd::HandleCircuitExtended {
+        Ok(Some(EncryptingReactorCmd::HandleCircuitExtended {
             hop: None,
             extended2,
             outbound_chan_rx,
@@ -234,7 +236,7 @@ impl Forward {
         &mut self,
         circ_state: &CircuitState<R>,
         cell: RelayMaybeEarlyChanMsg,
-    ) -> StdResult<Option<ForwardCellDisposition>, ReactorError> {
+    ) -> StdResult<Option<DecodedRelayCell>, ReactorError> {
         let early = matches!(cell, RelayMaybeEarlyChanMsg::RelayEarly(_));
 
         if early {
@@ -256,7 +258,7 @@ impl Forward {
             CellDecodeResult::Recognized(tag, res) => (tag, res),
         };
 
-        Ok(Some(ForwardCellDisposition::HandleRecognizedRelay {
+        Ok(Some(DecodedRelayCell {
             cell: decode_res,
             early,
             hopnum,
@@ -336,7 +338,7 @@ impl Forward {
     }
 }
 
-impl ForwardHandler for Forward {
+impl DecryptingReactorInner for Forward {
     type BuildSpec = OwnedChanTarget;
     type CircChanMsg = RelayCircChanMsg;
     type CircEvent = CircEvent;
@@ -356,11 +358,11 @@ impl ForwardHandler for Forward {
         }
     }
 
-    async fn handle_forward_cell<R: Runtime>(
+    async fn maybe_handle_cell<R: Runtime>(
         &mut self,
         circ_state: &CircuitState<R>,
         cell: RelayCircChanMsg,
-    ) -> StdResult<Option<ForwardCellDisposition>, ReactorError> {
+    ) -> StdResult<Option<DecodedRelayCell>, ReactorError> {
         use RelayCircChanMsg::*;
 
         match cell {
@@ -380,7 +382,7 @@ impl ForwardHandler for Forward {
     fn handle_event(
         &mut self,
         event: Self::CircEvent,
-    ) -> StdResult<Option<BackwardReactorCmd>, ReactorError> {
+    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
         match event {
             CircEvent::ExtendResult(res) => self.handle_extend_result(res),
         }

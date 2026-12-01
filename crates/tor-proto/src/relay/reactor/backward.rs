@@ -2,7 +2,7 @@
 
 use crate::circuit::UniqId;
 use crate::circuit::reactor::ControlHandler;
-use crate::circuit::reactor::backward::{BackwardCellDisposition, BackwardHandler};
+use crate::circuit::reactor::encrypt::EncryptingReactorInner;
 use crate::crypto::cell::{InboundRelayLayer, RelayCellBody};
 use crate::relay::RelayCircChanMsg;
 use crate::util::err::ReactorError;
@@ -22,7 +22,7 @@ type CtrlMsg = ();
 /// Placeholder for our custom control command type.
 type CtrlCmd = ();
 
-/// Relay-specific state for the backward reactor.
+/// Relay-specific state for the encrypting reactor.
 pub(crate) struct Backward {
     /// The cryptographic state for this circuit for client-bound cells.
     crypto_in: Box<dyn InboundRelayLayer + Send>,
@@ -35,10 +35,10 @@ impl Backward {
     }
 }
 
-impl BackwardHandler for Backward {
+impl EncryptingReactorInner for Backward {
     type CircChanMsg = RelayCircChanMsg;
 
-    fn encrypt_relay_cell(
+    fn originate_relay_cell(
         &mut self,
         cmd: ChanCmd,
         body: &mut RelayCellBody,
@@ -49,12 +49,12 @@ impl BackwardHandler for Backward {
         self.crypto_in.originate(cmd, body)
     }
 
-    fn handle_backward_cell(
+    fn encrypt_clientbound_cell(
         &mut self,
         circ_uniq_id: UniqId,
         circ_id: CircId,
         cell: RelayCircChanMsg,
-    ) -> StdResult<BackwardCellDisposition, ReactorError> {
+    ) -> StdResult<AnyChanMsg, ReactorError> {
         let disp = match cell {
             RelayCircChanMsg::Relay(c) => {
                 let body = c.into_relay_body();
@@ -63,9 +63,7 @@ impl BackwardHandler for Backward {
                 self.crypto_in
                     .encrypt_inbound(ChanCmd::RELAY, &mut relay_body);
 
-                let cell = AnyChanMsg::Relay(Relay::from(BoxedCellBody::from(relay_body)));
-
-                BackwardCellDisposition::Forward(cell)
+                AnyChanMsg::Relay(Relay::from(BoxedCellBody::from(relay_body)))
             }
             RelayCircChanMsg::RelayEarly(_) => {
                 return Err(ReactorError::Err(Error::CircProto(

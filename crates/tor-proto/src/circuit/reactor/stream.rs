@@ -62,14 +62,14 @@ pub(crate) trait StreamHandler: Send + Sync + 'static {
 ///
 /// Drives the application streams.
 ///
-/// This reactor accepts [`CtrlMsg`]s from the forward reactor over its [`Self::cell_rx`]
+/// This reactor accepts [`CtrlMsg`]s from the decrypting reactor over its [`Self::cell_rx`]
 /// MPSC channel, and delivers them to the corresponding stream entries in the stream map.
 ///
 /// The local streams are polled from the main loop, and any ready messages are sent
-/// to the backward reactor over the `bwd_tx` MPSC channel for packaging and delivery.
+/// to the encrypting reactor over the `enc_tx` MPSC channel for packaging and delivery.
 ///
 /// Shuts downs down if an error occurs, or if the sending end
-/// of the `cell_rx` MPSC channel, i.e. the forward reactor, closes.
+/// of the `cell_rx` MPSC channel, i.e. the decrypting reactor, closes.
 #[derive(Deftly)]
 #[derive_deftly(CircuitReactor)]
 #[deftly(reactor_name = "stream reactor")]
@@ -91,14 +91,14 @@ pub(crate) struct StreamReactor {
     /// Receiver for Tor stream data that need to be delivered to a Tor stream.
     ///
     /// The sender is in the [`CircuitState`](super::circ_state::CircuitState) of the
-    /// [`ForwardReactor`](super::ForwardReactor), which will forward all cells
+    /// [`DecryptingReactor`](super::DecryptingReactor), which will forward all cells
     /// carrying Tor stream data to us.
     ///
     /// This serves a dual purpose:
     ///
-    ///   * it enables the `ForwardReactor` to deliver Tor stream data received from the client
-    ///   * it lets the `StreamReactor` know if the `ForwardReactor` has shut down:
-    ///     we select! on this MPSC channel in the main loop, so if the `ForwardReactor`
+    ///   * it enables the `DecryptingReactor` to deliver Tor stream data received from the client
+    ///   * it lets the `StreamReactor` know if the `DecryptingReactor` has shut down:
+    ///     we select! on this MPSC channel in the main loop, so if the `DecryptingReactor`
     ///     shuts down, we will get EOS upon calling `.next()`)
     ///
     /// NOTE: The channel should have relatively little buffering in order
@@ -108,8 +108,8 @@ pub(crate) struct StreamReactor {
     /// If adding more than a relatively small amount of buffering,
     /// we'll need to consider that buffering in the flow control code somehow.
     cell_rx: mpsc::Receiver<CtrlMsg>,
-    /// Sender for sending Tor stream data to [`BackwardReactor`](super::BackwardReactor).
-    bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+    /// Sender for sending Tor stream data to [`EncryptingReactor`](super::EncryptingReactor).
+    enc_tx: mpsc::Sender<ReadyStreamMsg>,
     /// A handler for incoming streams.
     ///
     /// Set to `None` if incoming streams are not allowed on this circuit.
@@ -139,7 +139,7 @@ impl StreamReactor {
         unique_id: UniqId,
         circ_id: CircId,
         cell_rx: mpsc::Receiver<CtrlMsg>,
-        bwd_tx: mpsc::Sender<ReadyStreamMsg>,
+        enc_tx: mpsc::Sender<ReadyStreamMsg>,
         inner: Arc<dyn StreamHandler>,
         #[cfg(any(feature = "hs-service", feature = "relay"))] //
         incoming: Arc<Mutex<Option<IncomingStreamRequestHandler>>>,
@@ -155,7 +155,7 @@ impl StreamReactor {
             #[cfg(any(feature = "hs-service", feature = "relay"))]
             incoming,
             cell_rx,
-            bwd_tx,
+            enc_tx,
             inner,
             memquota,
             metrics,
@@ -167,7 +167,7 @@ impl StreamReactor {
     /// Polls the stream map for messages
     /// that need to be delivered to the other endpoint,
     /// and the `cells_rx` MPSC stream for stream messages received
-    /// from the `ForwardReactor` that need to be delivered to the application streams.
+    /// from the `DecryptingReactor` that need to be delivered to the application streams.
     async fn run_once(&mut self) -> StdResult<(), ReactorError> {
         // Garbage-collect all halfstreams that have expired.
         //
@@ -189,15 +189,15 @@ impl StreamReactor {
             //
             // Note: this does not block outgoing flow-control messages:
             //
-            //   * circuit SENDMEs are initiated by the forward reactor,
-            //     by sending a BackwardReactorCmd::SendRelayMsg to BWD,
+            //   * circuit SENDMEs are initiated by the decrypting reactor,
+            //     by sending a EncryptingReactorCmd::SendRelayMsg to ENC,
             //   * stream SENDMEs will be initiated by StreamTarget::send_sendme(),
             //     by sending a control message to the reactor
             //     (TODO(relay): not yet implemented)
             //   * XOFFs are sent in response to messages on streams
             //     (i.e. RELAY messages with non-zero stream IDs).
-            //     These messages are delivered to us by the forward reactor
-            //     inside BackwardReactorCmd::HandleMsg
+            //     These messages are delivered to us by the decrypting reactor
+            //     inside EncryptingReactorCmd::HandleMsg
             //   * XON will be initiated by StreamTarget::drain_rate_update(),
             //     by sending a control message to the reactor
             //     (TODO(relay): not yet implemented)
@@ -235,7 +235,7 @@ impl StreamReactor {
         select_biased! {
             res = self.cell_rx.next().fuse() => {
                 let Some(cmd) = res else {
-                    // The forward reactor has shut down
+                    // The decrypting reactor has shut down
                     return Err(ReactorError::Shutdown);
                 };
 
@@ -249,7 +249,7 @@ impl StreamReactor {
         Ok(())
     }
 
-    /// Handle a stream message sent to us by the forward reactor.
+    /// Handle a stream message sent to us by the decrypting reactor.
     ///
     /// Delivers the message to its corresponding application stream.
     async fn handle_reactor_cmd(&mut self, msg: CtrlMsg) -> StdResult<(), ReactorError> {
@@ -291,7 +291,7 @@ impl StreamReactor {
             "Sending XON with rate {rate}",
         );
 
-        // Deliver the XON to the backward reactor which will send it back to the client
+        // Deliver the XON to the encrypting reactor which will send it back to the client
         // (if we're a relay), or exit (if we're a client).
         let msg = AnyRelayMsgOuter::new(Some(stream_id), xon.into());
         self.send_msg_to_bwd(msg).await
@@ -306,10 +306,10 @@ impl StreamReactor {
     ) -> StdResult<(), ReactorError> {
         // We need to apply stream-level flow control *before* encoding the message.
         // May optionally return a message that needs to be sent back to the client.
-        let bwd_msg = self.handle_msg(sid, msg, cell_counts_toward_windows)?;
+        let enc_msg = self.handle_msg(sid, msg, cell_counts_toward_windows)?;
 
-        if let Some(bwd_msg) = bwd_msg {
-            self.send_msg_to_bwd(bwd_msg).await?;
+        if let Some(enc_msg) = enc_msg {
+            self.send_msg_to_bwd(enc_msg).await?;
         }
 
         Ok(())
@@ -587,7 +587,7 @@ impl StreamReactor {
         self.send_msg_to_bwd(msg.cell).await
     }
 
-    /// Wrap `msg` in [`ReadyStreamMsg`], and send it to the backward reactor.
+    /// Wrap `msg` in [`ReadyStreamMsg`], and send it to the encrypting reactor.
     async fn send_msg_to_bwd(&mut self, msg: AnyRelayMsgOuter) -> StdResult<(), ReactorError> {
         // TODO(DEDUP): this contains parts of Circuit::send_relay_cell_inner()
 
@@ -598,7 +598,7 @@ impl StreamReactor {
         self.hop.decrement_cell_limit()?;
 
         // We need to apply stream-level flow control *before* encoding the message
-        // (the BWD handles the encoding)
+        // (the ENC handles the encoding)
         if sendme::cmd_counts_towards_windows(msg.cmd()) {
             if let Some(stream_id) = msg.stream_id() {
                 self.hop
@@ -612,7 +612,7 @@ impl StreamReactor {
         // encoding the cell, so we don't have the SENDME tag
         // which is needed for note_data_sent().
         //
-        // Instead, we notify the CC algorithm in the BWD,
+        // Instead, we notify the CC algorithm in the ENC,
         // right after we've finished sending the cell.
 
         let msg = ReadyStreamMsg {
@@ -622,7 +622,7 @@ impl StreamReactor {
             msg,
         };
 
-        self.bwd_tx
+        self.enc_tx
             .send(msg)
             .await
             .map_err(|_| ReactorError::Shutdown)?;
@@ -655,7 +655,7 @@ enum StreamEvent {
 //
 // We will likely need an implementation-specific hook for this,
 // similar to the `{Forward,Backward}Handler` implementation-specific handlers
-// we have for the FWD and BWD reactors.
+// we have for the DEC and ENC reactors.
 //
 // See https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4188#note_3432579
 #[cfg(any(feature = "hs-service", feature = "relay"))]
@@ -690,7 +690,7 @@ fn parse_incoming_stream_req(msg: UnparsedRelayMsg) -> crate::Result<IncomingStr
     Ok(req)
 }
 
-/// A stream message to be sent to the backward reactor for delivery.
+/// A stream message to be sent to the encrypting reactor for delivery.
 pub(crate) struct ReadyStreamMsg {
     /// The hop number, or `None` if we are a relay.
     pub(crate) hop: Option<HopNum>,

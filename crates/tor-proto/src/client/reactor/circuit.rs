@@ -334,7 +334,7 @@ impl Circuit {
     pub(super) fn handle_add_fake_hop(
         &mut self,
         format: RelayCellFormat,
-        fwd_lasthop: bool,
+        dec_lasthop: bool,
         rev_lasthop: bool,
         dummy_peer_id: path::HopDetail,
         // TODO-CGO: Take HopSettings instead of CircParams.
@@ -350,7 +350,7 @@ impl Circuit {
         assert!(matches!(format, RelayCellFormat::V0));
         let _ = format; // TODO-CGO: remove this once we have CGO+hs implemented.
 
-        let fwd = Box::new(DummyCrypto::new(fwd_lasthop));
+        let fwd = Box::new(DummyCrypto::new(dec_lasthop));
         let rev = Box::new(DummyCrypto::new(rev_lasthop));
         let binding = None;
 
