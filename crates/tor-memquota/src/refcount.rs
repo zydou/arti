@@ -83,7 +83,7 @@ pub(crate) struct Ref<K: slotmap_careful::Key> {
     /// Drop bomb
     ///
     /// Also forces `Ref` not to be Clone
-    #[educe(Debug(ignore), Ord(ignore), Eq(ignore), PartialEq(ignore))]
+    #[educe(Debug(ignore), Ord(ignore), PartialEq(ignore))]
     #[allow(dead_code)]
     bomb: DropBombCondition,
 }

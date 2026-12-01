@@ -639,7 +639,7 @@ pub struct TorClientConfig {
     // require public API changes.
     #[as_ref]
     #[deftly(tor_config(skip, build = "|_| tor_config_path::arti_client_base_resolver()"))]
-    #[educe(PartialEq(ignore), Eq(ignore))]
+    #[educe(PartialEq(ignore))]
     pub(crate) path_resolver: CfgPathResolver,
 }
 
