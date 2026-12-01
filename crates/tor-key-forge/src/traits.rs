@@ -359,9 +359,10 @@ impl ItemType for rsa::KeyPair {
 
 impl EncodableItem for rsa::KeyPair {
     fn as_keystore_item(&self) -> Result<KeystoreItem> {
-        let keypair = self.as_key().try_into().map_err(tor_error::into_internal!(
-            "Error converting rsa::PrivateKey into ssh_key::private::RsaKeypair."
-        ))?;
+        let keypair =
+            crate::rsa_cvt::keypair_to_ssh(self.as_key()).map_err(tor_error::into_internal!(
+                "Error converting rsa::PrivateKey into ssh_key::private::RsaKeypair."
+            ))?;
 
         SshKeyData::try_from_keypair_data(KeypairData::Rsa(keypair)).map(KeystoreItem::from)
     }
@@ -378,9 +379,10 @@ impl ItemType for rsa::PublicKey {
 
 impl EncodableItem for rsa::PublicKey {
     fn as_keystore_item(&self) -> Result<KeystoreItem> {
-        let key_data = self.as_key().try_into().map_err(tor_error::into_internal!(
-            "Error converting rsa::PublicKey into ssh_key::public::rsa::RsaPublicKey."
-        ))?;
+        let key_data =
+            crate::rsa_cvt::pubkey_to_ssh(self.as_key()).map_err(tor_error::into_internal!(
+                "Error converting rsa::PublicKey into ssh_key::public::rsa::RsaPublicKey."
+            ))?;
 
         SshKeyData::try_from_key_data(ssh_key::public::KeyData::Rsa(key_data))
             .map(KeystoreItem::from)
