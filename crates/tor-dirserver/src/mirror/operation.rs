@@ -1359,7 +1359,7 @@ struct FutileDescriptors {
 // elegant.
 #[derive(Educe)]
 #[educe(Debug, Clone, Default)]
-struct FutileDescriptorSet<T: Debug + Clone + Copy + Eq + Hash> {
+struct FutileDescriptorSet<T: Debug + Copy + Eq + Hash> {
     /// The descriptors that are not found on a given endpoint.
     not_found: HashSet<(T, Box<DownloadAuthority>)>,
     /// The descriptor that are outright refused.
