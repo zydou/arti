@@ -624,7 +624,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
                 Err(ReactorError::Shutdown)
             }
-            ProtoViolation(err) => Err(err.into()),
         }
     }
 
@@ -858,10 +857,6 @@ enum CircuitEvent {
     ///
     /// We need to shut down too.
     ReactorShutdown,
-    /// Protocol violation.
-    ///
-    /// This can happen if we receive a channel message that is not supported on the channel.
-    ProtoViolation(Error),
 }
 
 /// Instructions from the decrypting reactor.
