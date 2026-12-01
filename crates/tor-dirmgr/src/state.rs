@@ -11,6 +11,7 @@
 //! load or download directory information.
 
 use digest::Digest;
+use saturating_time::SaturatingTime as _;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::mem;
@@ -765,8 +766,10 @@ impl<R: Runtime> DirState for GetCertsState<R> {
 
     fn reset_time(&self) -> Option<SystemTime> {
         Some(
-            self.consensus_meta.lifetime().valid_until()
-                + self.config.tolerance.post_valid_tolerance(),
+            self.consensus_meta
+                .lifetime()
+                .valid_until()
+                .saturating_add(self.config.tolerance.post_valid_tolerance()),
         )
     }
     fn reset(self: Box<Self>) -> Box<dyn DirState> {
@@ -969,7 +972,7 @@ impl<R: Runtime> GetMicrodescsState<R> {
         #[cfg(feature = "dirfilter")] filter: Arc<dyn crate::filter::DirFilter>,
     ) -> Self {
         let reset_time = SystemTime::from(consensus.preamble.lifetime.valid_until)
-            + config.tolerance.post_valid_tolerance();
+            .saturating_add(config.tolerance.post_valid_tolerance());
         let n_microdescs = consensus.routers.len();
 
         let params = &config.override_net_params;

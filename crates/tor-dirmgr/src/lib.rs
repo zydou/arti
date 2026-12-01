@@ -1182,7 +1182,10 @@ pub(crate) fn default_consensus_cutoff(
     /// for the fact that consensuses have some lifetime.
     const MIN_AGE_TO_ALLOW: Duration = Duration::from_secs(3 * 3600);
     let allow_skew = std::cmp::max(MIN_AGE_TO_ALLOW, tolerance.post_valid_tolerance());
-    let cutoff = time::OffsetDateTime::from(now - allow_skew);
+    let cutoff = time::OffsetDateTime::from(
+        now.checked_sub(allow_skew)
+            .expect("Unable to subtract from now. Is your clock incorrect?"),
+    );
     // We now round cutoff to the next hour, so that we aren't leaking our exact
     // time to the directory cache.
     //
@@ -1194,7 +1197,9 @@ pub(crate) fn default_consensus_cutoff(
         time::Time::from_hms(h, 0, 0)
             .map_err(tor_error::into_internal!("Failed clock calculation"))?,
     );
-    let cutoff = cutoff + Duration::from_secs(3600);
+    let cutoff = cutoff
+        .checked_add(time::Duration::seconds(3600))
+        .expect("Unable to add to cutoff. Is your clock incorrect?");
 
     Ok(cutoff.into())
 }
