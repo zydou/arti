@@ -83,7 +83,7 @@ use tor_async_utils::{ErasedSinkTrySendError, SinkCloseChannel, SinkTrySend};
 /// Returned by [`ChannelSpec::new_mq`], a method on `C`.
 /// See the [module-level docs](crate::mq_queue).
 #[derive(Educe)]
-#[educe(Debug(bound(false)), Clone(bound = "C::Sender<Entry<T>>: Clone"))]
+#[educe(Debug(bound(false)), Clone(bound(C::Sender<Entry<T>>: Clone)))]
 pub struct Sender<T: Debug + Send + 'static, C: ChannelSpec> {
     /// The inner sink
     tx: C::Sender<Entry<T>>,
@@ -252,7 +252,7 @@ pub trait ChannelSpec: Sealed /* see Correctness, above */ + Sized + 'static {
     // We also insist that everything is Debug.  That means `T: Debug`,
     // as well as the channels.  We could avoid that, but it would involve
     // skipping debug of important fields, or pervasive complex trait bounds
-    // (Eg `#[educe(Debug(bound = "C::Receiver<Entry<T>>: Debug"))]` or worse.)
+    // (Eg `#[educe(Debug(bound(C::Receiver<Entry<T>>: Debug)))]` or worse.)
     //
     // This is a GAT because we need to instantiate it with T=Entry<_>.
     type Sender<T: Debug + Send + 'static>: Sink<T, Error = Self::SendError>
