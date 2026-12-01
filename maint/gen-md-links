@@ -117,7 +117,10 @@ class Link:
         elif self._type == LinkType.Issue:
             return f"https://gitlab.torproject.org/tpo/core/arti/-/issues/{self._id}"
         elif self._type == LinkType.TROVE:
-            return f"https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/{self._id}"
+            return (
+                f"https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam"
+                f"/TROVE/{self._id}"
+            )
         elif self._type == LinkType.Commit:
             full_id = lookup_git_commit(self._id)
             return f"https://gitlab.torproject.org/tpo/core/arti/-/commit/{full_id}"
