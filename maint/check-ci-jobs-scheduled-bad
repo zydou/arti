@@ -1,0 +1,58 @@
+#! /usr/bin/perl -w
+use strict;
+
+our $f = ".gitlab-ci.yml";
+open CI, '<', $f or die $!;
+
+our $suppression = 'SCHEDULED OK BECAUSE';
+
+our $problems = 0;
+our $suppressed;
+
+while (<CI>) {
+    chomp;
+    if (m/CI_PIPELINE_SOURCE.*schedule/) {
+	next if m/^\s+\#/;
+	next if $suppressed;
+	$problems++;
+	print STDERR "$f:$.: might be a scheduled-only CI job: $_\n";
+    }
+    $suppressed = m/$suppression/;
+}
+
+exit 0 unless $problems;
+
+my $msg =  <<END.<<'END';
+Found $problems thing(s) that might be scheduled-only CI jobs.
+
+END
+"Only runs in nightly" CI jobs are deprecated, because when they
+start to fail we have no mechanism to ensure that anyone ever
+fixes them.  So CI jobs should not run only in "scheduled
+pipelines".
+
+If this check is tripping on something that is not a
+scheduled-only CI job, you can add a suppression: on the
+preceding line, add a comment containing the words SCHEDULED OK
+BECAUSE.
+
+If you were changing a CI job to run only in scheduled pipelines
+because it is too slow: you should to disable the job instead.
+You could make it run only on request, by testing
+CI_PIPELINE_SOURCE against `chat` and `web`.  See
+  https://docs.gitlab.com/ci/jobs/job_rules/#ci_pipeline_source-predefined-variable
+
+If you are adding a new job to run only in scheduled pipelines:
+please don't.
+
+If you find this situation is unsatisfactory, please lead the
+development of a process to arrange that failure of the scheduled
+pipeline is detected, automatically triaged to the developer who
+broke it, and that that person fixes it.
+
+END
+
+$msg =~ s/^$/\t/mg; # gitlab CI doesn't print empty lines in the log
+
+print STDERR $msg or die $!;
+exit 4;
