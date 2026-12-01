@@ -402,7 +402,10 @@ before you continue!
     You can use the previous one as a template.
     Invite review, as appropriate.
 
-    When it's merged, go to the pipeline
+    When it's merged, you can see the rendered form here:
+    <https://tor-www@blog.staging.torproject.net/>
+
+    If it looks OK, go to the pipeline
     <https://gitlab.torproject.org/tpo/web/blog/-/pipelines>
     and using the "play" icon, manually run the `deploy-prod` job.
 
