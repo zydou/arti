@@ -324,8 +324,8 @@ for funding the development of Arti!
 [RUSTSEC-2026-0620]: https://rustsec.org/advisories/RUSTSEC-2026-0620.html
 [SHOWCASE.md]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/doc/SHOWCASE.md
 [Shadow]: https://shadow.github.io
-[TROVE-2026-073]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2026-077]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2026-073]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
+[TROVE-2026-077]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [`chutney`]: https://gitlab.torproject.org/tpo/core/chutney
 [ab0c3f211d1f7652]: https://gitlab.torproject.org/tpo/core/arti/-/commit/ab0c3f211d1f7652ab93c2219837e8ae4487e795
 [authority plugin]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/crates/arti-dirauth/authority-plugin.md?ref_type=heads
@@ -667,8 +667,8 @@ for funding the development of Arti!
 [RUSTSEC-2026-0404]: https://rustsec.org/advisories/RUSTSEC-2026-0404.html
 [RUSTSEC-2026-0405]: https://rustsec.org/advisories/RUSTSEC-2026-0405.html
 [RUSTSEC-2026-0406]: https://rustsec.org/advisories/RUSTSEC-2026-0406.html
-[TROVE-2026-069]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2026-070]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2026-069]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
+[TROVE-2026-070]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [`derive-deftly`]: https://docs.rs/derive-deftly/latest/derive_deftly/
 [`rustls`]: https://crates.io/crates/rustls
 [other sponsors]: https://www.torproject.org/about/sponsors/
@@ -1855,8 +1855,8 @@ for funding the development of Arti!
 [#2590]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2590
 [#2601]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2601
 [Bureau of Democracy, Human Rights, and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
-[TROVE-2026-24]: https://gitlab.torproject.org/tpo/core/arti/-/work_items/2566
-[TROVE-2026-27]: https://gitlab.torproject.org/tpo/core/arti/-/work_items/2601
+[TROVE-2026-24]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
+[TROVE-2026-27]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [other sponsors]: https://www.torproject.org/about/sponsors/
 
 
@@ -2708,7 +2708,7 @@ for funding the development of Arti!
 [9018c73d34ca60c5]: https://gitlab.torproject.org/tpo/core/arti/-/commit/9018c73d34ca60c5f671eeafc540446864998941
 [Bureau of Democracy, Human Rights, and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
 [CGO]: https://blog.torproject.org/introducing-cgo/
-[TROVE-2026-005]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2418
+[TROVE-2026-005]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [`imara-diff`]: https://crates.io/crates/imara-diff
 [`mypy` issue 20962]: https://github.com/python/mypy/issues/20962
 [`polyval`]: https://crates.io/crates/polyval
@@ -3038,7 +3038,7 @@ for funding the development of Arti!
 [MSRV policy]: https://gitlab.torproject.org/tpo/core/arti/#minimum-supported-rust-version
 [RUSTSEC-2026-0007]: https://rustsec.org/advisories/RUSTSEC-2026-0007
 [RUSTSEC-2026-0009]: https://rustsec.org/advisories/RUSTSEC-2026-0009
-[TROVE-2026-001]: https://gitlab.torproject.org/tpo/core/arti/-/issues/2337
+[TROVE-2026-001]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2026
 [`bytes`]: https://crates.io/crates/bytes
 [`criterion`]: https://crates.io/crates/criterion
 [`keccak`]: https://crates.io/crates/keccak
@@ -7523,7 +7523,7 @@ for funding the development of Arti!
 [#737]: https://gitlab.torproject.org/tpo/core/arti/-/issues/737
 [Bureau of Democracy, Human Rights and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
 [RUSTSEC-2024-0357]: https://rustsec.org/advisories/RUSTSEC-2024-0357.html
-[TROVE-2024-009]: https://gitlab.torproject.org/tpo/core/arti/-/issues/1495
+[TROVE-2024-009]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
 [Zcash Community Grants]: https://zcashcommunitygrants.org/
 [arti-rpc-client-core-header]: https://gitlab.torproject.org/tpo/core/arti/-/tree/main/crates/arti-rpc-client-core
 [arti-rpc-client-core]: https://gitlab.torproject.org/tpo/core/arti/-/blob/main/crates/arti-rpc-client-core/arti-rpc-client-core.h?ref_type=heads
@@ -7700,11 +7700,11 @@ for funding the development of Arti!
 [Bureau of Democracy, Human Rights and Labor]: https://www.state.gov/bureaus-offices/under-secretary-for-civilian-security-democracy-and-human-rights/bureau-of-democracy-human-rights-and-labor/
 [IETF RFC 5705]: https://datatracker.ietf.org/doc/html/rfc5705
 [Shadow]: https://shadow.github.io
-[TROVE-2024-003]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-004]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-006]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-007]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-008]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2024-003]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-004]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-006]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-007]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-008]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
 [Zcash Community Grants]: https://zcashcommunitygrants.org/
 [`derive-deftly`]: https://docs.rs/derive-deftly/latest/derive_deftly/
 [other sponsors]: https://www.torproject.org/about/sponsors/
@@ -7954,10 +7954,10 @@ for funding the development of Arti!
 [489aa72d1eee8a56]: https://gitlab.torproject.org/tpo/core/arti/-/commit/489aa72d1eee8a5638493dfb23d06823a201c132
 [97868349ed695ec8]: https://gitlab.torproject.org/tpo/core/arti/-/commit/97868349ed695ec87f1a7bee8fd74598156fd60d
 [Shadow]: https://shadow.github.io
-[TROVE-2024-003]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-004]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-005]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-006]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2024-003]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-004]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-005]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-006]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
 [Zcash Community Grants]: https://zcashcommunitygrants.org/
 [other sponsors]: https://www.torproject.org/about/sponsors/
 [priority-queue]: https://crates.io/crates/priority-queue
@@ -8001,8 +8001,8 @@ downgrading does not fix the security problem.
 
 [#1400]: https://gitlab.torproject.org/tpo/core/arti/-/issues/1400
 [#1409]: https://gitlab.torproject.org/tpo/core/arti/-/issues/1409
-[TROVE-2024-003]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
-[TROVE-2024-004]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2024-003]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
+[TROVE-2024-004]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
 
 
 
@@ -8657,7 +8657,7 @@ for funding the development of Arti!
 [72c021555e1095f1]: https://gitlab.torproject.org/tpo/core/arti/-/commit/72c021555e1095f1be3f658acac5655b54842347
 [83c29b0d805f908e]: https://gitlab.torproject.org/tpo/core/arti/-/commit/83c29b0d805f908e98ed1742491f3145f547fb2e
 [Shadow]: https://shadow.github.io
-[TROVE-2024-001]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2024-001]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2024
 [Zcash Community Grants]: https://zcashcommunitygrants.org/
 [`arti-client`]: https://tpo.pages.torproject.net/core/doc/rust/arti_client/index.html
 [`arti`]: https://tpo.pages.torproject.net/core/doc/rust/arti/index.html
@@ -9874,7 +9874,7 @@ for funding the development of Arti!
 [#998]: https://gitlab.torproject.org/tpo/core/arti/-/issues/998
 [9a08f04a7698ae23]: https://gitlab.torproject.org/tpo/core/arti/-/commit/9a08f04a7698ae237e352c57ebb58456e727fc93
 [HashX]: https://lists.torproject.org/pipermail/tor-dev/2020-June/014381.html
-[TROVE-2023-002]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE
+[TROVE-2023-002]: https://gitlab.torproject.org/tpo/core/team/-/wikis/NetworkTeam/TROVE/2023
 [Zcash Community Grants]: https://zcashcommunitygrants.org/
 [`ClientCirc::send_raw_msg`]: https://tpo.pages.torproject.net/core/doc/rust/tor_proto/circuit/struct.ClientCirc.html#method.send_raw_msg
 [`DropNotifyEofSignallable::is_eof`]: https://tpo.pages.torproject.net/core/doc/rust/tor_async_utils/trait.DropNotifyEofSignallable.html#method.is_eof
