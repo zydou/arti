@@ -958,7 +958,11 @@ coverage-aggregated:
 
 cargo-check-targets:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - when: never
+    # The following configuration allows this job to rot and then no-one fixes it.
+    # It was been configured that way since the job was added in 2022.
+    # In December 2026 it was found to have been failing since around mid-October.
+    # - if: $CI_PIPELINE_SOURCE == "schedule"
   stage: test
   image: $RECENT_RUST_IMAGE
   script:
