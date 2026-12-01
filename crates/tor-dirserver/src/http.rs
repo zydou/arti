@@ -36,7 +36,7 @@ use tokio::{
     task::JoinSet,
     time,
 };
-use tracing::warn;
+use tracing::{debug, warn};
 
 #[cfg(feature = "dir-plugin-backend")]
 use http_body_util::Full;
@@ -202,6 +202,10 @@ impl HttpServer {
                                 }
                                 // Convert Request::<Incoming> to Request::<()>.
                                 let requ = requ.map(|_| ());
+                                debug!(
+                                    uri = %requ.uri(),
+                                    "Incoming directory GET request"
+                                );
 
                                 // Convert the Box<[u8]> to something hyper accepts.
                                 backend
