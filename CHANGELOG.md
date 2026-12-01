@@ -28,6 +28,8 @@ testing networks can now relay traffic!
   [TROVE-2026-077], [!4650])
 - Upgrade dependency to latest `curve25519-dalek` to
   fix an issue on AVX512. ([#2912], [!4683], [RUSTSEC-2026-0620])
+- Avoid panic in dirmgr code related to consensus document validity times.
+  ([#2690], [TROVE-2026-073])
 
 ### Network updates
 
