@@ -912,6 +912,7 @@ cargo-semver-checks-runs:
     - cargo semver-checks -p saturating-time --baseline-rev=HEAD
   cache:
     paths:
+      # cache the cargo-semver-checks executable built by via-cargo-install-in-ci
       - cache
 
 # TODO: in the future we may want to build and run the fuzz tests, but checking is good enough for now
