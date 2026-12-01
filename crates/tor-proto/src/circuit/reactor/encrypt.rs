@@ -266,7 +266,8 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         const PER_LOOP_EVENT_COUNT: usize = 3;
 
         // A collection of futures we plan to drive concurrently.
-        let mut poll_all = PollAll::<PER_LOOP_EVENT_COUNT, Option<CircuitEvent>>::new();
+        let mut poll_all =
+            PollAll::<PER_LOOP_EVENT_COUNT, StdResult<Option<CircuitEvent>, ReactorError>>::new();
 
         // Flush the backward Tor channel sink, and check it for readiness
         //
@@ -304,7 +305,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             // The reason we don't check that here is because stream_rx multiplexes stream data
             // from all hops, and we have no way of knowing which hop will want to send us stream
             // data next, and therefore we can't know which hop's CC object to use
-            self.stream_rx.next().await.map(CircuitEvent::Send)
+            Ok(self.stream_rx.next().await.map(CircuitEvent::Send))
         });
 
         //  2. the stream of commands coming from the DecryptingReactor
@@ -318,7 +319,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 }
             };
 
-            Some(event)
+            Ok(Some(event))
         });
 
         // 3. Messages moving from the outbound channel towards the inbound Tor channel,
@@ -327,12 +328,10 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         // NOTE: in practice, clients and exits won't have an outbound Tor channel,
         // so for them this will be a no-op.
         poll_all.push(async {
-            Some(CircuitEvent::Cell(
-                self.inner
-                    .await_inner_events()
-                    .await
-                    .expect("XXX error handling"),
-            ))
+            self.inner
+                .await_inner_events()
+                .await
+                .map(|msg| Some(CircuitEvent::Cell(msg)))
         });
 
         let poll_all = async move {
@@ -382,7 +381,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 let msg = res.ok_or_else(|| ReactorError::Shutdown)?;
                 if let Some(new_msg) = self.handle_msg(msg)? {
                     let mut events = <PollAll::<_, _> as Future>::Output::new();
-                    events.push(Some(CircuitEvent::Send(new_msg)));
+                    events.push(Ok(Some(CircuitEvent::Send(new_msg))));
                     events
                 } else {
                     return Ok(());
@@ -428,6 +427,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         //
         // We need to rethink the strategy here (e.g. by flushing in parallel
         // with handle_event())
+        let events = events.into_iter().collect::<StdResult<Vec<_>, _>>()?;
         for event in events.into_iter().flatten() {
             self.handle_event(event).await?;
         }
