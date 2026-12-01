@@ -166,7 +166,7 @@ __is_experimental = []
 anyhow = { version = "1.0.104", optional = true }
 async-trait = "0.1.92"
 cfg-if = "1.0.5"
-derive-deftly = { version = "~1.14.0", features = ["full", "beta"] }
+derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_builder = { version = "0.11.2", package = "derive_builder_fork_arti" }
 derive_more = { version = "2.1.1", features = ["full"] }
 dyn-clone = { version = "1.0.20", optional = true }

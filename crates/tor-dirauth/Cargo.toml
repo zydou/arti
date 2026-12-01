@@ -32,7 +32,7 @@ __is_experimental = []
 
 [dependencies]
 amplify = { version = "4", default-features = false, features = ["derive"] }
-derive-deftly = { version = "~1.14.0", features = ["full", "beta"] }
+derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_more = { version = "2.1.1", features = ["full"] }
 educe = "0.4.23"
 extend = "1.2.0"

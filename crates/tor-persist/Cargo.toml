@@ -32,7 +32,7 @@ __is_experimental = []
 
 [dependencies]
 amplify = { version = "4", default-features = false, features = ["derive"], optional = true }
-derive-deftly = { version = "~1.14.0", features = ["full", "beta"] }
+derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 derive_more = { version = "2.1.1", features = ["full"] }
 extend = "1.2.0"
 # TODO MSRV 1.99 drop `filetime` and use std instead
@@ -58,7 +58,7 @@ web-time-compat = { path = "../web-time-compat", version = "0.3.0" }
 
 [dev-dependencies]
 anyhow = { version = "1.0.104" }
-derive-deftly = { version = "~1.14.0", features = ["full", "beta"] }
+derive-deftly = { version = "~1.15.0", features = ["full", "beta"] }
 humantime = "2"
 itertools = "0.15.0"
 tempfile = "3"
