@@ -380,3 +380,178 @@ impl BwHistory {
         elapsed.as_secs()
     }
 }
+
+#[cfg(test)]
+mod test {
+    // @@ begin test lint list maintained by maint/add_warning @@
+    #![allow(clippy::bool_assert_comparison)]
+    #![allow(clippy::clone_on_copy)]
+    #![allow(clippy::dbg_macro)]
+    #![allow(clippy::mixed_attributes_style)]
+    #![allow(clippy::print_stderr)]
+    #![allow(clippy::print_stdout)]
+    #![allow(clippy::single_char_pattern)]
+    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unchecked_time_subtraction)]
+    #![allow(clippy::useless_vec)]
+    #![allow(clippy::needless_pass_by_value)]
+    #![allow(clippy::string_slice)] // See arti#2571
+    //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
+
+    use super::*;
+
+    use tor_rtmock::simple_time::SimpleMockTimeProvider;
+
+    /// Return a new history along with the mock time that drives it.
+    fn new_history() -> (SimpleMockTimeProvider, BwHistory) {
+        let time = SimpleMockTimeProvider::from_real();
+        let history = BwHistory::new(DynTimeProvider::new(time.clone()));
+        (time, history)
+    }
+
+    /// Note `n` bytes in both directions.
+    fn note(history: &BwHistory, n: u64) {
+        history.note_read(n);
+        history.note_written(n);
+    }
+
+    /// Advance the mock time by `secs` seconds.
+    fn advance(time: &SimpleMockTimeProvider, secs: u64) {
+        time.advance(Duration::from_secs(secs));
+    }
+
+    #[test]
+    fn empty() {
+        let (time, history) = new_history();
+        assert_eq!(history.observed(Duration::ZERO), 0);
+        advance(&time, SECS_PER_DAY);
+        assert_eq!(history.observed(Duration::ZERO), 0);
+    }
+
+    #[test]
+    fn min_read_write() {
+        let (time, history) = new_history();
+        history.note_read(1000);
+        history.note_written(500);
+        advance(&time, 1);
+        assert_eq!(history.observed(Duration::ZERO), 50);
+
+        // Only one direction means nothing is observed.
+        let (time, history) = new_history();
+        history.note_read(1000);
+        advance(&time, 1);
+        assert_eq!(history.observed(Duration::ZERO), 0);
+    }
+
+    #[test]
+    fn slot_boundary() {
+        let (time, history) = new_history();
+        advance(&time, 5);
+        note(&history, 1000);
+        // We haven't advance the time so current slot is still 0.
+        assert_eq!(history.observed(Duration::ZERO), 0);
+        advance(&time, 1);
+        // We have advanced to next slot, 1000 / 10 (window of 10 secs) is 100B/sec.
+        assert_eq!(history.observed(Duration::ZERO), 100);
+    }
+
+    #[test]
+    fn rolling_window() {
+        // 10 seconds of traffic that are not aligned on a multiple of the window.
+        let (time, history) = new_history();
+        advance(&time, 5);
+        for _ in 0..SLOTS_PER_ROLLING_WINDOW {
+            note(&history, 100);
+            advance(&time, 1);
+        }
+        assert_eq!(history.observed(Duration::ZERO), 100);
+        // The peak is remembered once the window has moved on.
+        advance(&time, 30);
+        assert_eq!(history.observed(Duration::ZERO), 100);
+
+        // Two bursts within the same window.
+        let (time, history) = new_history();
+        note(&history, 1000);
+        advance(&time, 9);
+        note(&history, 1000);
+        advance(&time, 1);
+        assert_eq!(history.observed(Duration::ZERO), 200);
+
+        // Two bursts that are a window apart don't add up.
+        let (time, history) = new_history();
+        note(&history, 1000);
+        advance(&time, 10);
+        note(&history, 1000);
+        advance(&time, 1);
+        assert_eq!(history.observed(Duration::ZERO), 100);
+
+        // Same with a gap much longer than the window.
+        let (time, history) = new_history();
+        note(&history, 1000);
+        advance(&time, 60 * 60);
+        note(&history, 1000);
+        advance(&time, 1);
+        assert_eq!(history.observed(Duration::ZERO), 100);
+    }
+
+    #[test]
+    fn fill_skipped() {
+        // A gap longer than the window. It is not a multiple of the window so the slot
+        // after the gap doesn't reuse the ring entry of the slot before it.
+        let (time, history) = new_history();
+        note(&history, 1000);
+        advance(&time, 15);
+        note(&history, 1000);
+        advance(&time, 1);
+        // Without emptying the skipped slots, both bursts would add up to 200B/sec.
+        assert_eq!(history.observed(Duration::ZERO), 100);
+
+        // A gap shorter than the window. Fill the slots 0 to 9 with 100 bytes each.
+        let (time, history) = new_history();
+        for _ in 0..SLOTS_PER_ROLLING_WINDOW {
+            note(&history, 100);
+            advance(&time, 1);
+        }
+        // We are at slot 10, skip to slot 14 and note there.
+        advance(&time, 4);
+        note(&history, 1000);
+        advance(&time, 1);
+        // The window is the slots 5 to 14 that is (5 * 100) + 1000 bytes. Without emptying
+        // the skipped slots, the slots 0 to 3 would still count giving 190B/sec.
+        assert_eq!(history.observed(Duration::ZERO), 150);
+    }
+
+    #[test]
+    fn min_observation() {
+        let (time, history) = new_history();
+        note(&history, 1000);
+        advance(&time, 60);
+        // The current day is not old enough.
+        assert_eq!(history.observed(Duration::from_secs(60 * 60)), 0);
+        assert_eq!(history.observed(Duration::from_secs(60)), 0);
+        assert_eq!(history.observed(Duration::from_secs(59)), 100);
+
+        // Next day, the previous day counts whatever the age of the current one.
+        advance(&time, SECS_PER_DAY);
+        assert_eq!(history.observed(Duration::from_secs(60 * 60)), 100);
+    }
+
+    #[test]
+    fn daily_rolling_window() {
+        let (time, history) = new_history();
+        note(&history, 1000);
+
+        // Still there on the last day of the window.
+        advance(&time, (DAYS_PER_DAILY_WINDOW - 1) * SECS_PER_DAY + 1);
+        assert_eq!(history.observed(Duration::ZERO), 100);
+
+        // Bye bye the day after.
+        advance(&time, SECS_PER_DAY);
+        assert_eq!(history.observed(Duration::ZERO), 0);
+
+        // This reuses the entry of the first day.
+        note(&history, 500);
+        advance(&time, 1);
+        assert_eq!(history.observed(Duration::ZERO), 50);
+    }
+}
