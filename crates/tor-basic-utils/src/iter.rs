@@ -65,21 +65,24 @@ pub impl<I: Iterator> I {
 }
 
 /// Extension trait on iterators of `(Option<_>, Option<_>)`
-#[ext(name = IteratorExtUnzip)]
+#[ext(name = IteratorExtFlattenUnzip)]
 pub impl<AI, BI, I> I
 where
-    I: Iterator<Item = (Option<AI>, Option<BI>)>,
+    I: Iterator<Item = (AI, BI)>,
+    AI: IntoIterator,
+    BI: IntoIterator,
 {
-    /// Collect and filter an iterator yielding tuples of options into two collections.
+    /// Flatten iterator yielding tuples of iterators (eg `Option`s) into two collections.
     ///
-    /// Takes an iterator yielding `(Option<AI>, Option<AB>)` and collects the
-    /// `Some`s into a tuple of the two collections, of `AI` and `BI` respectively.
+    /// Takes an iterator yielding
+    /// `(<impl IntoIterator<Item = A>>, impl Iterator<Item = B>)` and collects the
+    /// yielded values into a tuple of the two collections, of `A` and `B` respectively.
     //
     // TODO promote this to itertools or std?  It would want generalisation over tuple sizes.
-    fn filter_collect_unzip<AC, BC>(self) -> (AC, BC)
+    fn flatten_unzip<AC, BC>(self) -> (AC, BC)
     where
-        AC: Default + Extend<AI>,
-        BC: Default + Extend<BI>,
+        AC: Default + Extend<AI::Item>,
+        BC: Default + Extend<BI::Item>,
     {
         let mut ac = AC::default();
         let mut bc = BC::default();
@@ -235,7 +238,7 @@ mod test {
     }
 
     #[test]
-    fn filter_collect_unzip() {
+    fn flatten_unzip() {
         let (evens, fives): (String, Vec<_>) = (0..10)
             .into_iter()
             .map(|n| {
@@ -244,7 +247,7 @@ mod test {
                     (n % 5 == 0).then_some(n),
                 )
             })
-            .filter_collect_unzip();
+            .flatten_unzip();
 
         assert_eq!(evens, "acegi");
         assert_eq!(fives, [0, 5]);

@@ -123,7 +123,7 @@ impl ConsensusesFromVotes<PlainPreamble> for Vec<RouterStatusVote> {
                         both.map(|(plain, md)| (Some(plain), md))
                             .unwrap_or_default()
                     })
-                    .filter_collect_unzip()
+                    .flatten_unzip()
             })
     }
 }
