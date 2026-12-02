@@ -1644,7 +1644,7 @@ define_derive_deftly! {
     // All the other `as expr` want functions or something, so `strip` is right.
     //
     // `cfg_desc` is `as str`, which doesn't try to strip quotes and reparse.
-    export TorConfig beta_deftly, for struct, meta_quoted strip:
+    export TorConfig beta_deftly, for struct, meta_quoted strip, emit_use_stmt pub:
 
     #[allow(unused_imports)]
     use $crate::derive::exports as $<__tor_config_exports__ $tname>;
@@ -2456,7 +2456,6 @@ define_derive_deftly! {
         }
     }}
 }
-pub use derive_deftly_template_TorConfig;
 
 #[cfg(test)]
 mod test {

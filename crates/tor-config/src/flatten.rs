@@ -105,7 +105,7 @@ define_derive_deftly! {
     //  https://docs.rs/derive-deftly/latest/derive_deftly/macro.define_derive_deftly.html#exporting-a-template-for-use-by-other-crates
     //
     // The semantic behaviour of the template *does* have semver implications.
-    export Flattenable for struct, expect items, beta_deftly:
+    export Flattenable for struct, expect items, emit_use_stmt pub, beta_deftly:
 
     ${impl $crate::Flattenable} {
         fn has_field(s: &str) -> bool {
@@ -126,7 +126,6 @@ define_derive_deftly! {
         let _: bool = <$ttype as $crate::Flattenable>::has_field("");
     }
 }
-pub use derive_deftly_template_Flattenable;
 
 /// Helper for flattening deserialisation, compatible with [`serde_ignored`]
 ///
