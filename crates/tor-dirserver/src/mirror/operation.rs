@@ -184,6 +184,22 @@ impl ExecError {
     }
 }
 
+/// Supplementary information returned by [`StaticEngine::execute()`].
+///
+/// Purpose of this is to periodically inform the caller about the current
+/// status.  Right now, we are only using it for error reporting, but in the
+/// longer run, we could expose an abstracted version of this to retrieve a
+/// stream of bootstrapping events.
+///
+/// It can safely be discarded.
+#[derive(Debug)]
+struct ExecReportInfo {
+    /// The state we have operated in.
+    state: Option<State>,
+    // TODO: Add the request we performed.
+    // TODO: Add additional errors with RetryError.
+}
+
 /// The various states for the [`StaticEngine`].
 // TODO 2881: Document the state transitions once the refactoring is done.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
@@ -470,14 +486,18 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         endpoint: &DownloadAuthority,
         now: Timestamp,
         rng: &mut R,
-    ) -> Result<ExecSuccess, ExecError> {
+    ) -> (Result<ExecSuccess, ExecError>, ExecReportInfo) {
+        let mut report = ExecReportInfo { state: None };
         // If the TTL has been surpassed, we signal a finish immediately and
         // instruct the caller to start again asap while re-initializing the
         // ConsensusBoundData.
         if now >= data.ttl() {
-            return Ok(ExecSuccess::Finished {
-                restart_time: data.ttl(),
-            });
+            return (
+                Ok(ExecSuccess::Finished {
+                    restart_time: data.ttl(),
+                }),
+                report,
+            );
         }
 
         // TODO DIRMIRROR: Right now, we pass around the pool object which is
@@ -488,7 +508,12 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // TODO: Should we return DatabaseError or something like
         // StateDeterminationError?  Either way, both cases should be seriously
         // fatal.
-        let state = db::read_tx(pool, |tx| self.determine_state(tx, data, now))??;
+        let state = report.state.insert(
+            match db::read_tx(pool, |tx| self.determine_state(tx, data, now)).flatten() {
+                Ok(state) => state,
+                Err(e) => return (Err(e.into()), report),
+            },
+        );
         debug!("state is {state}");
 
         let res = match state {
@@ -498,13 +523,16 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             State::StoreConsensus => self.store_consensus(pool, data, now, rng),
             State::Descriptors => self.descriptors(pool, data, endpoint, now).await,
             State::End => {
-                return Ok(ExecSuccess::Finished {
-                    restart_time: data.ttl(),
-                });
+                return (
+                    Ok(ExecSuccess::Finished {
+                        restart_time: data.ttl(),
+                    }),
+                    report,
+                );
             }
         };
 
-        res.map(|()| ExecSuccess::Continue)
+        (res.map(|()| ExecSuccess::Continue), report)
     }
 
     /// Executes [`State::LoadConsensus`].
