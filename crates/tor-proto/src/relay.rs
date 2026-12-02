@@ -31,9 +31,9 @@ use tor_memquota::derive_deftly_template_HasMemoryCost;
 use crate::Error;
 use crate::circuit::CircuitRxReceiver;
 use crate::circuit::celltypes::derive_deftly_template_RestrictedChanMsgSet;
-use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, decrypt, encrypt};
-use crate::relay::reactor::backward::Backward;
-use crate::relay::reactor::forward::Forward;
+use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, CtrlMsg, decrypt, encrypt};
+use crate::relay::reactor::backward::{Backward, CtrlMsg as BackwardCtrlMsg};
+use crate::relay::reactor::forward::{CtrlMsg as ForwardCtrlMsg, Forward, Outbound};
 use crate::stream::incoming::IncomingStreamRequestFilter;
 
 #[cfg(doc)]
@@ -172,6 +172,73 @@ impl RelayCirc {
             .map_err(|_| Error::CircuitClosed)?;
 
         Ok(rx)
+    }
+
+    /// Notify the reactors that this relay circuit
+    /// got extended to the next hop.
+    ///
+    /// This function sends control messages to the
+    /// underlying [`Forward`] and [`Backward`]
+    /// implementations, passing them the writing and reading ends
+    /// of the next-hop Tor channel. In addition, this will
+    /// cause the [`Backward`] implementation to send
+    /// the specified `extended2` cell to the client,
+    /// finalizing the EXTEND2 handshake.
+    pub(crate) async fn handle_extended(
+        &self,
+        outbound: Outbound,
+        extended2: Extended2,
+        outbound_chan_rx: CircuitRxReceiver,
+    ) -> crate::Result<()> {
+        let (bwd_tx, bwd_rx) = oneshot::channel();
+        let (fwd_tx, fwd_rx) = oneshot::channel();
+
+        let fwd_msg = decrypt::CtrlMsg::Custom(ForwardCtrlMsg::ExtendCircuit {
+            outbound,
+            done_tx: fwd_tx,
+        });
+
+        let bwd_msg = encrypt::CtrlMsg::Custom(BackwardCtrlMsg::ExtendCircuit {
+            extended2,
+            outbound_chan_rx,
+            done_tx: bwd_tx,
+        });
+
+        // Notify both relay-specific reactors of the EXTENDED2 outcome:
+        //
+        //   * the BWD needs to send the EXTENDED2 response
+        //     towards the client
+        //   * the BWD needs the reading end of the outbound chan
+        //   * the FWD needs the writing end of the outbound chan
+        self.0
+            .control
+            .unbounded_send(CtrlMsg::Decrypting(fwd_msg))
+            .map_err(|_| Error::CircuitClosed)?;
+        self.0
+            .control
+            .unbounded_send(CtrlMsg::Encrypting(bwd_msg))
+            .map_err(|_| Error::CircuitClosed)?;
+
+        // Note: because BWD and FWD run in different tasks, there is a race here:
+        // we can be in a "split brain" situation for a bit of time,
+        // where FWD "knows" about the next hop
+        // (because it has finished processing the CtrlMsg we sent),
+        // but BWD does not (because it has not yet processed the CtrlMsg),
+        // or vice versa.
+        //
+        // However, that is okay, and shouldn't cause us any issues:
+        // if this happens, in the worst case, one of the reactors
+        // will start forwarding cells in one direction,
+        // before the other reactor gets a chance to.
+        // And because CtrlMsgs are processed with the highest priority
+        // (because of the select_biased! ordering in the reactor main loop),
+        // the slower of the two reactors will only be delayed by ~1
+        // reactor run_once() loop.
+
+        bwd_rx.await.map_err(|_| Error::CircuitClosed)?;
+        fwd_rx.await.map_err(|_| Error::CircuitClosed)?;
+
+        Ok(())
     }
 }
 
