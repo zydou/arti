@@ -41,11 +41,12 @@ pub trait ChannelProvider {
 pub(crate) struct NoOpChannelProvider;
 
 #[cfg(test)]
+#[async_trait]
 impl ChannelProvider for NoOpChannelProvider {
     // We choose this because it's needed by the relay circuit reactor constructor.
     type BuildSpec = tor_linkspec::OwnedChanTarget;
 
-    fn get_or_launch(self: Arc<Self>, _reactor_id: UniqId, _target: Self::BuildSpec) -> Result<()> {
+    async fn get_or_launch(self: Arc<Self>, _reactor_id: UniqId, _target: Self::BuildSpec) -> Result<Arc<Channel>> {
         Err(tor_error::internal!("NoOpChannelProvider cannot launch channels").into())
     }
 }

@@ -466,12 +466,12 @@ pub(crate) mod test {
     use tor_rtcompat::{CertifiedConn, Runtime, StreamOps};
     use web_time_compat::SystemTimeExt;
 
-    use crate::channel::ChannelMode;
+    use crate::channel::{Channel, ChannelMode};
     use crate::channel::handler::test::MsgBuf;
     use crate::channel::test_utils::DummyChan;
     use crate::circuit::UniqId;
     use crate::relay::channel::RelayChannelAuthMaterial;
-    use crate::relay::channel_provider::{ChannelProvider, OutboundChanSender};
+    use crate::relay::channel_provider::ChannelProvider;
 
     /// Wrapper around [`MsgBuf`] that implements [`CertifiedConn`] which is needed by the relay
     /// handshake.
@@ -553,15 +553,15 @@ pub(crate) mod test {
         }
     }
 
+    #[async_trait::async_trait]
     impl<R: Runtime> ChannelProvider for DummyChanProvider<R> {
         type BuildSpec = OwnedChanTarget;
 
-        fn get_or_launch(
+        async fn get_or_launch(
             self: Arc<Self>,
             _reactor_id: UniqId,
             _target: Self::BuildSpec,
-            tx: OutboundChanSender,
-        ) -> crate::Result<()> {
+        ) -> crate::Result<Arc<Channel>> {
             // Note: this will create channels in Client mode, which isn't strictly right,
             // but our relay circuit reactor tests don't currently require Relay-mode
             // for the channels they initiate. If this becomes a problem, we should
@@ -576,9 +576,7 @@ pub(crate) mod test {
                 *lock = Some(dummy_chan);
             }
 
-            tx.send(Ok(chan));
-
-            Ok(())
+            Ok(chan)
         }
     }
 
