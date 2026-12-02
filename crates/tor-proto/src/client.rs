@@ -111,10 +111,7 @@ impl Conversation<'_> {
 /// is done preventing for instance multi path calls to be used on a single path. Top level types
 /// should prevent this and thus this object should never be used directly.
 #[derive(Debug, Deftly)]
-#[cfg_attr(
-    feature = "rpc",
-    derive_deftly(tor_rpcbase::templates::Object)
-)]
+#[cfg_attr(feature = "rpc", derive_deftly(tor_rpcbase::templates::Object))]
 #[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
 #[allow(dead_code)] // TODO(conflux)
 pub struct ClientTunnel {
