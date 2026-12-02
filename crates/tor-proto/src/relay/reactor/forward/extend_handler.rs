@@ -73,7 +73,7 @@ impl ExtendRequestHandler {
     /// [`DecryptingReactorInner::handle_event`](crate::circuit::reactor::decrypt::DecryptingReactorInner::handle_event)
     /// implementation for handling.
     pub(super) fn handle_extend2<R: Runtime>(
-        &mut self,
+        self,
         runtime: &R,
         early: bool,
         msg: UnparsedRelayMsg,

@@ -200,7 +200,7 @@ impl Forward {
         let previous = std::mem::replace(&mut self.extend_status, ExtendStatus::Pending);
 
         match previous {
-            ExtendStatus::CanExtend(mut handler) => handler.handle_extend2(runtime, early, msg),
+            ExtendStatus::CanExtend(handler) => handler.handle_extend2(runtime, early, msg),
             ExtendStatus::Extended(_) => {
                 Err(Error::CircProto("got EXTEND2 on an already extended circuit?!".into()).into())
             }
