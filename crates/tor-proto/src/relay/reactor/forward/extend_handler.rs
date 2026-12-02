@@ -111,7 +111,6 @@ impl ExtendRequestHandler {
 
         let chan_provider = Arc::clone(&self.chan_provider);
         let mut result_tx = self.event_tx.clone();
-        let rt = runtime.clone();
         let unique_id = self.unique_id;
         let circ_id = self.circ_id;
         let memquota = self.memquota.clone();
@@ -119,7 +118,6 @@ impl ExtendRequestHandler {
         runtime
             .spawn(async move {
                 let res = Self::extend_circuit(
-                    rt,
                     unique_id,
                     circ_id,
                     extend2,
@@ -142,8 +140,7 @@ impl ExtendRequestHandler {
     ///
     /// Note: this gets spawned in a background task from
     /// [`Self::handle_extend2`] so as not to block the reactor main loop.
-    async fn extend_circuit<R: Runtime>(
-        _runtime: R,
+    async fn extend_circuit(
         unique_id: UniqId,
         inbound_circ_id: CircId,
         extend2: Extend2,
