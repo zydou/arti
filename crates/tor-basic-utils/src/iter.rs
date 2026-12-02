@@ -72,11 +72,28 @@ where
     AI: IntoIterator,
     BI: IntoIterator,
 {
-    /// Flatten iterator yielding tuples of iterators (eg `Option`s) into two collections.
+    /// Flatten iterator yielding tuples, each of two iterators into two collections.
     ///
     /// Takes an iterator yielding
-    /// `(<impl IntoIterator<Item = A>>, impl Iterator<Item = B>)` and collects the
+    /// `(<impl IntoIterator<Item = A>>, impl Iterator<Item = B>)`
+    /// and collects the
     /// yielded values into a tuple of the two collections, of `A` and `B` respectively.
+    ///
+    /// ### Example
+    ///
+    /// Can be used for a map/filter/collect into two collections,
+    /// by first mapping to `(Option<A>, Option<B>)`:
+    ///
+    /// ```
+    /// use tor_basic_utils::iter::IteratorExtFlattenUnzip;
+    ///
+    /// let (all, evens) = (0..5)
+    ///     .into_iter()
+    ///     .map(|n| (Some(n), ((n % 2) == 0).then_some(n)))
+    ///     .flatten_unzip::<Vec<_>, Vec<_>>();
+    ///
+    /// assert_eq!(all, [0, 1, 2, 3, 4]);
+    /// assert_eq!(evens, [0, 2, 4]);
     //
     // TODO promote this to itertools or std?  It would want generalisation over tuple sizes.
     fn flatten_unzip<AC, BC>(self) -> (AC, BC)
