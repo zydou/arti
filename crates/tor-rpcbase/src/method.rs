@@ -169,7 +169,7 @@ define_derive_deftly! {
 ///     type Update = rpc::NoUpdates;
 /// }
 /// ```
-    export DynMethod:
+    export DynMethod emit_use_stmt pub, beta_deftly:
     const _: () = {
         ${if not(tmeta(rpc(bypass_method_dispatch))) {
             impl $crate::DynMethod for $ttype {
@@ -207,7 +207,6 @@ define_derive_deftly! {
         }}
     };
 }
-pub use derive_deftly_template_DynMethod;
 
 use crate::{InvalidRpcIdentifier, ObjectId, is_valid_rpc_identifier};
 

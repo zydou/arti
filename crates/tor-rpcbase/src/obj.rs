@@ -275,7 +275,7 @@ define_derive_deftly! {
 /// }
 /// ```
 ///
-    export Object expect items:
+    export Object expect items, emit_use_stmt pub, beta_deftly:
 
 
     impl<$tgens> $ttype where
@@ -387,7 +387,6 @@ define_derive_deftly! {
         }
     }
 }
-pub use derive_deftly_template_Object;
 
 #[cfg(test)]
 mod test {
