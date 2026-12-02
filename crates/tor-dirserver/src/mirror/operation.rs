@@ -41,7 +41,7 @@ use tor_dirclient::{
     },
 };
 use tor_dircommon::{authority::AuthorityContacts, config::DirTolerance};
-use tor_error::internal;
+use tor_error::{Bug, internal};
 use tor_netdoc::{
     doc::{
         authcert::{AuthCert, AuthCertKeyIds, AuthCertUnverified},
@@ -181,6 +181,46 @@ impl ExecError {
             | Self::InvalidNetdocReceived { .. }
             | Self::NoRequestedDocumentsReturned => Ok(()),
             Self::Database(..) | Self::Bug(..) => Err(ErrorIsFatal),
+        }
+    }
+}
+
+/// Public facing type indicating that the directory mirror cannot continue.
+#[derive(Debug)]
+pub(crate) struct FatalError {
+    /// The underlying error.
+    error: ExecError,
+
+    /// ZST serving as a promise that the error is actually fatal.
+    ///
+    /// Obtained via. [`ExecError::disposition()`].
+    is_fatal: ErrorIsFatal,
+
+    /// Additional logging information regarding the error.
+    report: Option<ExecReportInfo>,
+}
+
+impl FatalError {
+    /// Returns a [`FatalError`] from an [`ExecError`] if the error is actually
+    /// fatal.
+    fn new(error: ExecError, report: Option<ExecReportInfo>) -> Option<Self> {
+        let is_fatal = error.disposition().err()?;
+        Some(Self {
+            error,
+            report,
+            is_fatal,
+        })
+    }
+}
+
+impl From<Bug> for FatalError {
+    fn from(value: Bug) -> Self {
+        let error = ExecError::from(value);
+        let is_fatal = error.disposition().expect_err("bug should be fatal");
+        Self {
+            error,
+            is_fatal,
+            report: None,
         }
     }
 }
