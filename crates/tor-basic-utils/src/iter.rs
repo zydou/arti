@@ -239,17 +239,18 @@ mod test {
 
     #[test]
     fn flatten_unzip() {
-        let (evens, fives): (String, Vec<_>) = (0..10)
+        let (threes, fives): (String, Vec<_>) = (0..10)
             .into_iter()
             .map(|n| {
                 (
-                    (n % 2 == 0).then_some(('a' as u32 + n) as u8 as char),
+                    //
+                    "ab"[0..n % 3].chars(),
                     (n % 5 == 0).then_some(n),
                 )
             })
             .flatten_unzip();
 
-        assert_eq!(evens, "acegi");
+        assert_eq!(threes, "aabaabaab");
         assert_eq!(fives, [0, 5]);
     }
 
