@@ -56,13 +56,12 @@ pub trait ChannelProvider {
     /// Get a channel corresponding to the identities of `target`, for the circuit reactor with the
     /// specified `reactor_id` which should only be used for logging purposes.
     ///
-    /// Returns the requested channel via the specified [`OutboundChanSender`].
-    fn get_or_launch(
+    /// Returns the requested channel.
+    async fn get_or_launch(
         self: Arc<Self>,
         reactor_id: UniqId,
         target: Self::BuildSpec,
-        tx: OutboundChanSender,
-    ) -> Result<()>;
+    ) -> Result<Arc<Channel>>;
 }
 
 /// A no-op channel provider to be used in testing.
@@ -77,12 +76,7 @@ impl ChannelProvider for NoOpChannelProvider {
     // We choose this because it's needed by the relay circuit reactor constructor.
     type BuildSpec = tor_linkspec::OwnedChanTarget;
 
-    fn get_or_launch(
-        self: Arc<Self>,
-        _reactor_id: UniqId,
-        _target: Self::BuildSpec,
-        _tx: OutboundChanSender,
-    ) -> Result<()> {
+    fn get_or_launch(self: Arc<Self>, _reactor_id: UniqId, _target: Self::BuildSpec) -> Result<()> {
         Err(tor_error::internal!("NoOpChannelProvider cannot launch channels").into())
     }
 }
