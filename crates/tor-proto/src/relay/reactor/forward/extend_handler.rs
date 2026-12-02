@@ -8,6 +8,7 @@ use crate::circuit::create::{Create2Wrap, CreateHandshakeWrap};
 use crate::peer::PeerInfo;
 use crate::relay::channel_provider::ChannelProvider;
 use crate::relay::reactor::CircuitAccount;
+use crate::relay::RelayCirc;
 use crate::util::err::ReactorError;
 use tor_cell::chancell::{AnyChanCell, CircId};
 use tor_cell::relaycell::UnparsedRelayMsg;
@@ -30,6 +31,8 @@ pub(super) struct ExtendRequestHandler {
     unique_id: UniqId,
     /// The circuit identifier on the inbound Tor channel.
     circ_id: CircId,
+    /// The relay circuit we're extending.
+    relay_circ: Arc<RelayCirc>,
     /// A handle to a [`ChannelProvider`], used for initiating outgoing Tor channels.
     ///
     /// Note: all circuit reactors of a relay need to be initialized
@@ -49,6 +52,7 @@ impl ExtendRequestHandler {
     pub(super) fn new(
         unique_id: UniqId,
         circ_id: CircId,
+        relay_circ: Arc<RelayCirc>,
         chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
         inbound_peer: Arc<PeerInfo>,
         event_tx: mpsc::Sender<CircEvent>,
@@ -57,6 +61,7 @@ impl ExtendRequestHandler {
         Self {
             unique_id,
             circ_id,
+            relay_circ,
             chan_provider,
             inbound_peer,
             event_tx,

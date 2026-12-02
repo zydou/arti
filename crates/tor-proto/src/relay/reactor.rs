@@ -244,6 +244,7 @@ impl<R: Runtime> Reactor<R> {
             channel,
             circ_id,
             unique_id,
+            Arc::clone(&handle),
             crypto_out,
             chan_provider,
             dec_ev_tx.clone(),

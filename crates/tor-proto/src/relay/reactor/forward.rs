@@ -15,7 +15,7 @@ use crate::circuit::reactor::decrypt::{DecodedRelayCell, DecryptingReactorInner}
 use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
-use crate::relay::RelayCircChanMsg;
+use crate::relay::{RelayCirc, RelayCircChanMsg};
 use crate::util::err::ReactorError;
 use crate::{Error, HopNum, Result};
 
@@ -131,6 +131,7 @@ impl Forward {
         inbound_chan: &Arc<Channel>,
         circ_id: CircId,
         unique_id: UniqId,
+        relay_circ: Arc<RelayCirc>,
         crypto_out: Box<dyn OutboundRelayLayer + Send>,
         chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
         event_tx: mpsc::Sender<CircEvent>,
@@ -141,6 +142,7 @@ impl Forward {
         let extend_handler = ExtendRequestHandler::new(
             unique_id,
             circ_id,
+            relay_circ,
             chan_provider,
             inbound_peer,
             event_tx,
