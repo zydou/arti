@@ -669,7 +669,7 @@ pub(in crate::http) mod test {
     #![allow(clippy::needless_pass_by_value)]
     #![allow(clippy::string_slice)] // See arti#2571
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
-    use crate::database;
+    use crate::{database, testdata2};
 
     use super::*;
 
@@ -972,18 +972,24 @@ pub(in crate::http) mod test {
     }
 
     #[tokio::test]
-    #[ignore] // // TODO DIRMIRROR test is broken, fails after cargo update
     async fn basic_http_server() {
+        /// Returns testdata consensus.
+        fn consensus() -> String {
+            testdata2::current_consensus_ns().2.to_string()
+        }
+
         // This is a stupid clippy false positive.
         #[allow(clippy::unnecessary_wraps)]
         fn identity(
             _tx: &Transaction<'_>,
             _requ: &Request<Incoming>,
         ) -> Result<Response<Vec<DocumentId>>, Box<dyn std::error::Error + Send>> {
-            Ok(Response::new(vec![*IDENTITY_DOCID]))
+            Ok(Response::new(vec![DocumentId::digest(
+                consensus().as_bytes(),
+            )]))
         }
 
-        let pool = create_test_db_pool();
+        let pool = testdata2::test_db();
         let server = HttpServer::new(
             vec![(Method::GET, "/tor/status-vote/current/consensus", identity)],
             pool,
@@ -1020,7 +1026,7 @@ pub(in crate::http) mod test {
         while let Some(next) = resp.frame().await {
             resp_body.append(&mut next.unwrap().data_ref().unwrap().as_ref().to_vec());
         }
-        assert_eq!(IDENTITY, String::from_utf8_lossy(&resp_body));
+        assert_eq!(consensus(), String::from_utf8_lossy(&resp_body));
 
         // Perform a ".z" request.
         let requ = Request::builder()
@@ -1036,6 +1042,6 @@ pub(in crate::http) mod test {
         let mut decoder = DeflateDecoder::new(Vec::new());
         decoder.write_all(&resp_body).unwrap();
         let decoded_resp = decoder.finish().unwrap();
-        assert_eq!(IDENTITY, String::from_utf8_lossy(&decoded_resp));
+        assert_eq!(consensus(), String::from_utf8_lossy(&decoded_resp));
     }
 }
