@@ -111,15 +111,13 @@ impl ExtendRequestHandler {
 
         let chan_provider = Arc::clone(&self.chan_provider);
         let mut result_tx = self.event_tx.clone();
-        let unique_id = self.unique_id;
-        let circ_id = self.circ_id;
         let memquota = self.memquota.clone();
 
         runtime
             .spawn(async move {
                 let res = Self::extend_circuit(
-                    unique_id,
-                    circ_id,
+                    self.unique_id,
+                    self.circ_id,
                     extend2,
                     chan_provider,
                     chan_target,
