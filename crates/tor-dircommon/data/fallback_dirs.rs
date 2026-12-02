@@ -3,1244 +3,1246 @@
 /* timestamp=20210412000000 */
 /* source=offer-list */
 //
-// Generated on: Wed, 28 Oct 2026 13:13:11 +0000
+// Generated on: Wed, 2 Dec 2026 14:20:11 +0000
 
 vec![
-    // Nickname: djtmuggs
+    // Nickname: kanishkbakshi
     fallback(
-        "D049A6601302014C5C3362BD856A847D52CE2148",
-        "6Cot1xu87hjOMyN8kc0b8fxmQqOUeVFouZD5BXw00XY",
+        "5E31D455EB9E6ED5429EC682156DC38A3EBD0E1E",
+        "WLGJYSHDybIxSbNgEAopGdfymYfjm+4U/dGkDU3Bgbc",
         &[
-            "96.9.98.172:443"
+            "3.109.114.194:9001",
+            "[2406:da1a:195e:ac00:d7a:457c:9786:f14a]:9001"
         ],
     ),
-    // Nickname: asprinCannon
+    // Nickname: Bspears
     fallback(
-        "B3004A9A9F083C269212D6D2FE42F063DFD9D4D8",
-        "E6ppwdCx/WLEXalnRUOolRu4fisMw5/cZaAuevV17MI",
+        "2EC83D2BE136912E749B5FB7C6A5527E1AC85C57",
+        "u8bZItp1K/AZFAYvLB5tC+i21cOZry0kpmM1O0N1ipg",
         &[
-            "108.181.22.201:443"
+            "193.105.134.18:9001"
         ],
     ),
-    // Nickname: fire
+    // Nickname: NOTaGlowieRelay
     fallback(
-        "DAF25DF4AD0452B958923AA9D77C54F1A5473ACD",
-        "txyaUtrmNIIiLfVYPU1UVk72bXV7pj24rnZhwjyaZ4g",
+        "CB44E8ED1FAB648275C39756EB1758060C43BCA4",
+        "yR680DhVHDaq54WoMgIHbesrNuj3u4ha+xoyjE0KOUg",
         &[
-            "94.23.68.187:9001"
+            "86.122.20.121:3490"
         ],
     ),
-    // Nickname: uelideschwert
+    // Nickname: nenapini
     fallback(
-        "2AB692D3A045C59804FCCE7EB9EFC606DAA7F2B7",
-        "H7Pgc0u00jT9i1Xi81HuPMpaMZFC5Obeuugr++sWZqI",
+        "761F9AED15C9C8C781E177433CD91439E842ABD4",
+        "yqCzwoKbajxLhUliN2Kd3YoC32Xf4tiHyG61WPiTXrg",
         &[
-            "81.6.44.226:9001"
+            "23.129.64.169:443",
+            "[2620:18c:0:192::e0:169]:443"
         ],
     ),
-    // Nickname: dababy
+    // Nickname: NFOrce
     fallback(
-        "9A916B342E293F87BB83928BF5B9772075C7AB70",
-        "WWjH/Gi5ADgPLT7Z8IdT1pjtLGsZFDxC9YIz5hmuNog",
+        "82A1AEE0B56C974C686EA545200ECD45B12E0B75",
+        "PZ4QlOd2d1P/EiCF57zFW9/8PD9pq1KvLXQwD25sW4E",
         &[
-            "64.65.62.81:443"
+            "185.107.94.8:4415"
         ],
     ),
-    // Nickname: prsv
+    // Nickname: WinstonSmith
     fallback(
-        "4134CDC6B5AEFDE875FA1212DA380201D9BFA286",
-        "aeqQz0/F+ARZNH60gFvKUuc2JR9MaAgYGyEAq9XuYVU",
+        "484F666C491BCDE22B45E0E19D1CEA5ACC5A9611",
+        "BPfShuGw0uKVuapx144bR4N0H2Dwtgfzaa0VnVOnHEY",
         &[
-            "51.77.214.113:9100",
-            "[2001:41d0:404:200::7d64]:9100"
+            "51.15.61.33:9001",
+            "[2001:bc8:1640:5dd4:dc00:ff:fe61:de3d]:9001"
         ],
     ),
-    // Nickname: TorHet3
+    // Nickname: arelay4u
     fallback(
-        "0947B12441F69611D7DF7FA94D9188F7AA2B79FF",
-        "63dJUlbW8MsDdhGPNkoN+zyBuUCvI/xolERQDCnfbdc",
+        "C5EDEAD6BE64CDC722C24D7D76783E5FF7117F79",
+        "gXPun30LTI+6IUrWLYtszbqxa2NCKg4p0YKg6x4TgOc",
         &[
-            "5.9.14.30:143",
-            "[2a01:4f8:160:8410::3]:143"
+            "72.45.168.60:9001"
         ],
     ),
-    // Nickname: forest30
+    // Nickname: BSDrelay06
     fallback(
-        "228E44687D0623BC611322397A8AC5FF22153501",
-        "7/IMyiALbQtNdt7lByUSjcHL2nErjLVwV7g6y9/E5ig",
+        "CE0D31663C7CE954B1944B6D65449963F12BDF78",
+        "PwX5294pGJrMAcWuUbV5QjARDhg+B2/pnw2Yo+Vjf5w",
         &[
-            "115.187.16.42:443"
+            "87.106.143.97:443",
+            "[2a00:da00:f425:dc00::1]:443"
         ],
     ),
-    // Nickname: cyberbits
+    // Nickname: wavechapelle
     fallback(
-        "F836446663F1EB816F13708955F105D0B2F5C8E0",
-        "IplrodgMBSqVBlMVKuHYUP0mhfgCybx1xnY8hdS3zVs",
+        "755E8A82852DEE269211DC91A4E333B07625A30B",
+        "ksedsQeLmehAm46sMz9g5ixYJaRcDJN9l4A66yC71kM",
         &[
-            "51.159.104.35:9001",
-            "[2001:bc8:1201:54:ca1f:66ff:fec9:239]:9001"
+            "64.65.1.110:443"
         ],
     ),
-    // Nickname: ichundes
+    // Nickname: ShinobiShishi
     fallback(
-        "C5B4E474157C7E50AD246C53FB2A2B00C9D0AE6C",
-        "cnOpg2kw90sXZu5yxCLRq29BQyuWz8uN4h6n9+g08Kg",
+        "A24D263E817AA29F4E1F210AC519EF590DB443CD",
+        "V+lCdUnxhg703eSgn5o5XpZJFCtBtwhAUbep1hVfwPk",
         &[
-            "183.89.202.207:9001"
+            "139.84.241.19:443",
+            "[2a05:f480:3000:2fa6::1337:c0de]:443"
         ],
     ),
-    // Nickname: CyberDog
+    // Nickname: masstorchi
     fallback(
-        "931728467928329C4F0C68DE91B9286B3CF71662",
-        "KXbCRMAq08uxK47yIndSV9Pglkyxroxz1FCb5ktVugg",
+        "E3471DF5A1B112437318FDD50CD1467C2456EC69",
+        "iw5jVqKL7+g9c01XfL+TXbC/vcDgpG20qquBj0svW7U",
         &[
-            "37.221.208.133:8080"
+            "172.245.134.171:443"
         ],
     ),
-    // Nickname: tachikoma
+    // Nickname: ForDemocracy12
     fallback(
-        "FFE7AD016F3928F33892A0C961873C94C6B228F0",
-        "kOq2hq4Fd52clQzq7XEmvLFAWTJl0WqhLYpiGb09Das",
+        "90F668FDAC945A6A903916F3AD4683B30750EFAC",
+        "wHJ778TSXjDxaIG1E8IAoi0UCG0VFOm+h83q+XmWHpc",
         &[
-            "213.107.163.208:60024"
-        ],
-    ),
-    // Nickname: hotsummer
-    fallback(
-        "EF1615AF836941E0126C2C9D70139BC55955F4BF",
-        "QMJSRSS6N60owByBTKKlVDk1jRojWHshwrteDhmFVsg",
-        &[
-            "64.177.116.21:9001",
-            "[2001:19f0:5c00:4044:5400:6ff:fe79:5c10]:9001"
-        ],
-    ),
-    // Nickname: theTorDoor
-    fallback(
-        "423545ABB7ECAADBF904E6CAE5814B695A7489E1",
-        "hfc66MZYVlP4MTOdupjEM0vAq0LBE9WhQjvhstJg7O4",
-        &[
-            "173.249.193.189:9001"
-        ],
-    ),
-    // Nickname: killerclown
-    fallback(
-        "5A00BEA0AA89B7FFB58F22058513F500DC2D7A1D",
-        "/MP2udiqVAPJet0O81OWV1m84gxwx1KKBQIU2CzbefE",
-        &[
-            "188.213.95.146:9001"
-        ],
-    ),
-    // Nickname: NCExit01
-    fallback(
-        "ED3C3B5CF8C524F23A476EC4FB363F55F01B070D",
-        "yfEbjDt4O/yLFW1ELFSIJE7I6g0LXepVTEb29k/W/gs",
-        &[
-            "147.90.234.167:9001",
-            "[2602:f6f6:2:597e::1]:9001"
-        ],
-    ),
-    // Nickname: skyzoobrooklyn
-    fallback(
-        "43C4B296233A29D80479A6839D93B59474336B12",
-        "X+v0nhc27heFJPSNedXxT74/FhU1HAsMurMtGCaMkYg",
-        &[
-            "64.65.0.3:443"
-        ],
-    ),
-    // Nickname: montserrat
-    fallback(
-        "64B05F9A2122B5DB4ADCB0E6F083193F3170A902",
-        "nYr2IZEyRvIswY+xWdZMazDEUBaFoFIwCGq8j9nA4sM",
-        &[
-            "45.90.135.141:9001",
-            "[2a0e:3c0:23::3]:9001"
-        ],
-    ),
-    // Nickname: bkjk
-    fallback(
-        "A5424DEEDD5A913146E7177A79EE48FAF7CB861A",
-        "wt1grprhDMMnb1ovSAEMERaZV1l6jK21KOFGC9y+z3c",
-        &[
-            "23.82.136.232:443"
-        ],
-    ),
-    // Nickname: chooThaineha
-    fallback(
-        "91892720F9262CB37B91A7176D3D2280F7AF14BE",
-        "K8V12xahZ1pl0Sj2HN38VjL/TTq3DU+dcfn+qnm3KYs",
-        &[
-            "46.4.66.178:9001",
-            "[2a01:4f8:140:2459::2]:9001"
-        ],
-    ),
-    // Nickname: AlliumAdPortum
-    fallback(
-        "8D7159CAB26F26A81A8A06A3BF5897576965E35E",
-        "Fi606T2NTSX16mc8Ija+itq5H+LdwV4/sKUpVlbCXzI",
-        &[
-            "174.160.2.27:9001",
-            "[2601:647:6701:5101:649f:a707:76d2:dcea]:9001"
-        ],
-    ),
-    // Nickname: trixie
-    fallback(
-        "39A551CD188151147DC4D19523D06A09B5287C29",
-        "SSyfCc0W9pP9FrOMo2i2MLPyN3mUEh1by4+YqoEIHP8",
-        &[
-            "206.248.146.19:9003"
-        ],
-    ),
-    // Nickname: sarkodie
-    fallback(
-        "59D747AE9F64D1A5A13EE4D9D16F2F644DFAE65A",
-        "5TmM5i3u6vijNwUPOJ7wlouH05RAdp/celWr+kd3yUU",
-        &[
-            "64.65.62.125:443"
-        ],
-    ),
-    // Nickname: GEdubai
-    fallback(
-        "88A22E469C1EB27AE4ACEEE394575D453ABA741D",
-        "MEYgsV3qWJENINTl86njzvnM5yhf4wULBVshoTuTJS4",
-        &[
-            "141.145.150.99:443",
-            "[2603:c026:8000:c600::253]:443"
-        ],
-    ),
-    // Nickname: hosea
-    fallback(
-        "5D4088C5ADE3335332B148FCA0BC9082FA0F6DDE",
-        "YGPyZi7rL9WV0lMH/F2jX6ZLgu5NNS/CywepfUcms/I",
-        &[
-            "123.253.32.12:9001"
-        ],
-    ),
-    // Nickname: seabreeze
-    fallback(
-        "35E93A587C3B65B0686569EE373E8BC0507F7E0D",
-        "NwqNy9exs2J3r73U9pRccf7M42GZQ4vKnp7PptJVRAU",
-        &[
-            "195.34.169.13:9001",
-            "[2a01:130:1000:110d::ff13]:9001"
-        ],
-    ),
-    // Nickname: jaykae
-    fallback(
-        "CE77E80343CCF0D68FAE60EC6637EF1829F64805",
-        "0huR2u3IUhQK3oVjZqkuB7vWTF8bPjy4sXgOgm0zYgk",
-        &[
-            "64.65.62.115:443"
-        ],
-    ),
-    // Nickname: Unnamed
-    fallback(
-        "270A22B37FD94BFE381B982206CFDF3C4C2C670C",
-        "XI/gb9bg8JD+yldKaxmO09deRPDzgpmVesCWZccBBO0",
-        &[
-            "81.83.44.219:9001"
-        ],
-    ),
-    // Nickname: NeelTorExit1B
-    fallback(
-        "5AE8D6148CB3B153AC6303988A4348949A1266F5",
-        "mL37TCf93s0Lr75zu4BTIyCknzb/XG1OQqdp7LdYkpE",
-        &[
-            "147.90.234.30:9003",
-            "[2602:f6f6:2:ad5c::1]:9003"
-        ],
-    ),
-    // Nickname: 4634mDufourspitze
-    fallback(
-        "2E3F15298298A8E262472CD3D55D5D5453AAD289",
-        "/ezr6gTVd6HHBdPWG8UiYcMtTSO4RJIRFNt0tRhRA2g",
-        &[
-            "179.237.66.51:443",
-            "[2001:1600:18:103::3f6]:443"
-        ],
-    ),
-    // Nickname: refan3
-    fallback(
-        "6A406E987DC75C44F6EE8E8B8A3132338774D2F3",
-        "qL53dplyoa660MdHUPX/mNXVjE49xKw5QAFOBpmQqM0",
-        &[
-            "167.17.40.90:443"
-        ],
-    ),
-    // Nickname: Neuchatel
-    fallback(
-        "8B23688C0ED86684CCABB58AAFEC505014548194",
-        "7kPeWzIG0ucVW1DRHwcBs1a1gsXMw/7THwS0KwNtXaw",
-        &[
-            "91.214.191.5:443",
-            "[2001:1600:13:101::ea6]:443"
-        ],
-    ),
-    // Nickname: DFRI85
-    fallback(
-        "CF5120484CA5B8DD2B44C17D20454B8737BB4372",
-        "oiFdAqMhwCk3azNoCTFb6W9RsM7uxfyRp/BPzg4/dQQ",
-        &[
-            "171.25.193.40:444",
-            "[2001:67c:289c:2::39]:444"
-        ],
-    ),
-    // Nickname: NoSpyZone
-    fallback(
-        "A192A25545ED951597975F5611C1DA062D5C2703",
-        "gNngDJeMzsnsxF0LGukk83AXhQ+vTnHOs0cxF0RWdNQ",
-        &[
-            "66.33.9.236:9001"
-        ],
-    ),
-    // Nickname: prsv
-    fallback(
-        "C2B5ABE8FFC44AF2BC2F474CD557410AE139CE41",
-        "3bD65ntJdQlTGEN4xaYkbXwKhbk1mhP7N3oeG8YhaAU",
-        &[
-            "37.221.208.216:9000",
-            "[2a01:270:98d8::1]:9000"
-        ],
-    ),
-    // Nickname: pKD9jZ19N1LiTvsjOF3
-    fallback(
-        "37DDF1906EE3DB96130A717EA54667C64DAC78DF",
-        "HqYNKFI1miiR5tr2rfzYz+zu85Mgye7iE1/n01DZ7T0",
-        &[
-            "202.61.224.179:9030",
-            "[2a03:4000:56:c1b::1]:9032"
-        ],
-    ),
-    // Nickname: gfguihgrudifhguih
-    fallback(
-        "8DEA894A93865C1DACC874B0B2340096417EDDB2",
-        "nwValttSnmFw/rgNclEJDEEbQ08Y1U1oYbbbpUAh4zk",
-        &[
-            "185.11.139.198:9001"
-        ],
-    ),
-    // Nickname: LysatorRelay3
-    fallback(
-        "6393CEE122264B1B1628D5EF1D62EC09923EC6F4",
-        "lVC6DCi4OKfOOcidQR+dSa8D+IX9NLOF6PjIhHSF6Xo",
-        &[
-            "130.236.254.228:443"
-        ],
-    ),
-    // Nickname: gnampf4i32
-    fallback(
-        "4356DDFC83F8335E2AF395D5EA4CA28CC9E57C58",
-        "u3uogAZasN2qsNhLPtkJ0B8fLgUMyi76Ju8jtHxvvH8",
-        &[
-            "74.208.60.253:40242",
-            "[2607:b500:425:c000:0:d9f:fd98:556d]:40242"
-        ],
-    ),
-    // Nickname: Digitalcourage4ip5b
-    fallback(
-        "902A13399F14FFC7E2912463300C78A25C1F76B6",
-        "+rCKUkUR/QgOco8r/24M1ECUqJtHMYBGXSKaCpjAnsY",
-        &[
-            "185.220.101.108:993",
-            "[2a0b:f4c2:4::108]:993"
-        ],
-    ),
-    // Nickname: metroboomin
-    fallback(
-        "860F4B99450C6757C12E4FF7E68072D390FDE552",
-        "koFvNwGQhr9Vk/NTpyi+JYujiNEB6D2hifnjN+awvFE",
-        &[
-            "64.65.63.70:443"
-        ],
-    ),
-    // Nickname: giovanna
-    fallback(
-        "1137AB1F84EC2D52DFB1915717F14FF1A10EB392",
-        "Zo1fPk7PZQ0ykVG27y+bMEWQQ9SJWkCbinTPrIxFzFk",
-        &[
-            "185.227.68.78:443"
-        ],
-    ),
-    // Nickname: Freebird31
-    fallback(
-        "F9246DEF2B653807236DA134F2AEAB103D58ABFE",
-        "Nk1MWkriq/5vhqfDNBtiJWPTUOGxPi1Xj1ZJBCzSe4c",
-        &[
-            "91.143.88.62:443",
-            "[2a02:180:6:1::3d8]:443"
-        ],
-    ),
-    // Nickname: forest17
-    fallback(
-        "E5EAA232F5DBE71006A2C72F928055325D9731AA",
-        "TgnePC0eeRuZcWEUUPTpk1hbgvgU12aJbBQutcBf0IQ",
-        &[
-            "92.113.124.30:443",
-            "[2a0f:9400:7393:1f::74]:443"
-        ],
-    ),
-    // Nickname: prsv
-    fallback(
-        "D74EA68923AC3449DEA549F10A89E6B33A770A39",
-        "+/G6+pG8C7bMkVWfSfOVe2aFObYmb0UsM3awuLlro3k",
-        &[
-            "147.135.129.138:9400"
-        ],
-    ),
-    // Nickname: DFRI59
-    fallback(
-        "730474AF35FC417A51B475BC1E4C1AC35915C0AC",
-        "79Acj/9kJSGUInqtcsVrMr7+tiiLc1WVyqg2feczKH8",
-        &[
-            "171.25.193.36:9050",
-            "[2001:67c:289c:2::35]:9050"
-        ],
-    ),
-    // Nickname: lunar5
-    fallback(
-        "84F062F1BBF663D4BA71861AB6AEC74933FE1C2B",
-        "eZKIwpNzAfER4uMQ3IqbQsz1lV9YXvv8eytGFBc5LAs",
-        &[
-            "203.55.81.1:19005"
-        ],
-    ),
-    // Nickname: simp13s3c
-    fallback(
-        "A8F7230F6F5B640F3A01B5FAAFC8AF9481873DEE",
-        "+Cbpr9F2pNWHnPJh9VYDctH4w2CF6e+DksZ7IN2ciDM",
-        &[
-            "212.95.50.243:9001"
-        ],
-    ),
-    // Nickname: tonyd1
-    fallback(
-        "496E3F17EB9465B4F511FB362D2152616FEC8BC8",
-        "+5Pf/diPtMeJAmQLEEEc2fNkCBa7AyVoqVKhXlIEoJA",
-        &[
-            "64.65.62.111:443"
-        ],
-    ),
-    // Nickname: muffintop
-    fallback(
-        "336694735E61C8B0B6D63CC48F78BB7A312BC829",
-        "9XpFN4OB98nOtFHYV6lXAQzD8df+rH7R0VpFL0QhbZU",
-        &[
-            "67.217.242.117:443"
-        ],
-    ),
-    // Nickname: FlowerSequence
-    fallback(
-        "70811E907A58DB6C5E0EAB3ACB189C1F820ACA6F",
-        "jnVMus6Xdj16eVuJ4bSUtlBqARM+18HlOTT2yOzeoWI",
-        &[
-            "45.61.151.166:443",
-            "[2602:fa59:3:4b2::1]:443"
-        ],
-    ),
-    // Nickname: StormyCloud
-    fallback(
-        "C9AC72CFB57563C608B3C978C3D9BBB0D8069564",
-        "QaRtVEBwGxxhU8fB63V7hws2elYfwr7RJ8HBvOahtyM",
-        &[
-            "23.128.248.166:9001",
-            "[2602:fc05::166]:9001"
-        ],
-    ),
-    // Nickname: pingu
-    fallback(
-        "EFCF5193179FBCBEB4DC920C84F8F308DD67F516",
-        "dmKw163iz14IJ44uSOVtVB7Up7kNDx0D9/CMM6Xuuxg",
-        &[
-            "65.109.237.123:9001",
-            "[2a01:4f9:c012:dba1::1]:9001"
-        ],
-    ),
-    // Nickname: Weltbank
-    fallback(
-        "226037A7F36D0C9F45B6A468129821A4B9B76A22",
-        "Fxa8yFZKLpGt1jsONSLcV8HW7HqAQegjW0FFc3BeKws",
-        &[
-            "147.135.214.61:8443",
-            "[2001:41d0:303:703d::1]:8443"
-        ],
-    ),
-    // Nickname: MyHomeRelay
-    fallback(
-        "CCD5A95C74580EFE7305408656A8B68D033C76BD",
-        "yVzh94qVcUHWHVEkywKwpqD7ubJhXp/g+O1DP8eSpVA",
-        &[
-            "88.153.69.167:9001"
-        ],
-    ),
-    // Nickname: Patr
-    fallback(
-        "061273FD35AD52B31E087E60BBE9F9DA1E05C1A2",
-        "rjHp5C7mkMYGhRyLt+bMNGQtsPOHsR5vIYQGlM8qNCI",
-        &[
-            "188.165.136.211:8082"
-        ],
-    ),
-    // Nickname: Digitalcourage4ipeb
-    fallback(
-        "027E75C92F1231AE5F7BD4E1536696FE3040C460",
-        "HembYsYF0veEC6e5HA+Gw4ltIRTQK0i251gODdPJfOo",
-        &[
-            "185.220.101.100:993",
-            "[2a0b:f4c2:4::100]:993"
-        ],
-    ),
-    // Nickname: edoras
-    fallback(
-        "8D98CD79E7C8CA7928AA6BDD0F087E3FD5903B01",
-        "VQhmQZA5xeQJoRggbTAb7ZiQU9eo9MRYFxVrSE6nQto",
-        &[
-            "45.9.60.88:4711",
-            "[2a03:4000:45:598:483a:a8ff:fe85:1728]:4711"
-        ],
-    ),
-    // Nickname: sputnik
-    fallback(
-        "AD19490C7DBB26D3A68EFC824F67E69B0A96E601",
-        "y8Vd9SygeMOyBkS4oLQVbC0F+9wS4NF5q1P61W80jL0",
-        &[
-            "188.40.128.246:9001",
-            "[2a01:4f8:221:1ac1:dead:beef:7005:9001]:9001"
-        ],
-    ),
-    // Nickname: prsv
-    fallback(
-        "68C90FD05B027C9DB04FFC71B6D0EB4AC63F4D24",
-        "OpOK7zxDl4fNLsSEz0xs9+jJElsmr02MpNIDYQJBnFY",
-        &[
-            "51.222.158.116:9300",
-            "[2607:5300:205:200::6998]:9300"
-        ],
-    ),
-    // Nickname: skankhunt42nl1
-    fallback(
-        "57E7AD67EB72B189EE9F5272909DFF7EC5373E92",
-        "pDDT3TJellHmx0Jc5xt4qevCQBUFviC4KTCzPp6+XRI",
-        &[
-            "5.253.84.137:9000",
-            "[2a0f:ca80:0:e57f::785:2099]:9000"
-        ],
-    ),
-    // Nickname: stephenjackson
-    fallback(
-        "C2F8A89DA5B389A59F1DA21AC91AE9D95CAD6DD5",
-        "znDi27sk4pGSAiDbYJTy+YMrZtNMU0bK8zK/qSZXZuY",
-        &[
-            "64.65.62.156:443"
-        ],
-    ),
-    // Nickname: mystikal
-    fallback(
-        "A1A5C415581004E06D9E93C570FF7766ACEB1BD0",
-        "EBEO4Lw0HPEctpKdHYPnXKZVZ+W2jZgJcQiwzTEFGqU",
-        &[
-            "64.65.1.148:443"
-        ],
-    ),
-    // Nickname: DuckDuckDev
-    fallback(
-        "11F67DE01F7BCB036D9E8D32BF9F014F191A023D",
-        "cOahzuR97OhLmWH0JgAN/BGEBnXMh3nzgAvj2JgRiBo",
-        &[
-            "62.194.235.139:9001"
-        ],
-    ),
-    // Nickname: 0x3d02
-    fallback(
-        "912A7C57E05606AF602EC63D1D06BBD5C7AAE516",
-        "ZQVqJJlUgh3HMjBC+sNjY/U7smDsrSdvGeyPEV8e68A",
-        &[
-            "135.125.223.108:8001",
-            "[2001:41d0:700:2e6c::1]:8001"
-        ],
-    ),
-    // Nickname: farthinder
-    fallback(
-        "5312D9D6076D15962AFC0E4A834E8F6B9EAA531D",
-        "6GQTpYsPR3mErdLSTLRCLTuWoMKIjKBdIYK/g+SLwNw",
-        &[
-            "94.237.8.19:9001",
-            "[2a04:3545:1000:720:4cfe:77ff:fe91:452d]:9001"
-        ],
-    ),
-    // Nickname: bubblegum
-    fallback(
-        "CEF4A10B52BCCFF8914E62CB11894CACA244B5F9",
-        "NXfZGno3cG4H0b7ofB6zUz+ZpGasVPm7F1E1KOkcYbM",
-        &[
-            "38.180.164.218:443"
-        ],
-    ),
-    // Nickname: theTorDoor
-    fallback(
-        "0481EF56CC799D429E618781F6AF416B6792E1A4",
-        "Is1AZ+g6NJuiy4qxA00cAP4Ydyz3GIZHtFyhh/3BO/Y",
-        &[
-            "173.249.215.243:9001"
-        ],
-    ),
-    // Nickname: icespice
-    fallback(
-        "F54A0FA05F13B883CD40C7E6B033D03FB3505E62",
-        "OkZTZu3RcEAyr1+I200Sm1Pv0N0Dlgy8dlLL3PJSHXc",
-        &[
-            "96.9.98.35:443"
-        ],
-    ),
-    // Nickname: GermanCraft3
-    fallback(
-        "18CA9EA099BB9861E354D2A6FF49337A7E81C2F3",
-        "8gffdU6uaE4cGk9O5nS8ga6AjosK4qDCR1eypU6oiXQ",
-        &[
-            "45.86.125.102:443",
-            "[2a0c:8900:2:b2f::1]:443"
-        ],
-    ),
-    // Nickname: acehoodbroward
-    fallback(
-        "A553E8735D0D784589EBA80752536FA9A23100BA",
-        "87AgHNPvfRi/1x6LJoFOSlxpITGhK2aAgVI1sNdXVbY",
-        &[
-            "64.65.63.40:443"
-        ],
-    ),
-    // Nickname: RelayGeek09
-    fallback(
-        "96174A2DDBEBAC256547AE54D4C792E8F9BBFE6C",
-        "83/dZO80CA3dmRy6GjUpQk44g4pdxlQUKygKVt97N8s",
-        &[
-            "23.134.88.58:443",
-            "[2602:fba1:100::58:1]:443"
-        ],
-    ),
-    // Nickname: theTorDoor
-    fallback(
-        "47B01B6ABED603E5B59204A31C2C2028B4EA60BA",
-        "9ibVAB9dQRSqwUBbV38z1tdGe19+kh4I91Lu88GMMtQ",
-        &[
-            "173.249.194.247:9001"
-        ],
-    ),
-    // Nickname: dim
-    fallback(
-        "242B7DD7F589BD3644F60D3C8D688006F8613A27",
-        "0yT7MchnBRHaFcn2v0nerFRhHpysOhpZW/CzaOCzsG0",
-        &[
-            "45.9.156.110:9001",
-            "[2a0e:bfc7::216:3cff:fe6d:b40]:9001"
-        ],
-    ),
-    // Nickname: burnaboy
-    fallback(
-        "4F067C5C488173987B568CD7245F1CA71DEE996B",
-        "FHUcFKNjymucq0DnjGUpYaI0ecPBOa8TGZFD76Hgcog",
-        &[
-            "64.65.62.122:443"
-        ],
-    ),
-    // Nickname: Killix
-    fallback(
-        "3D62FC61399E0DB497303BED14B66E0CE22EFA15",
-        "spXYwnB/jRZwrFErN7ihkqQOHgQ7E7S4/yPIXpWJJ5k",
-        &[
-            "185.16.38.185:9091",
-            "[2a03:cfc0:8000:13::b910:26b9]:9091"
-        ],
-    ),
-    // Nickname: archivalrelay1
-    fallback(
-        "FF39B0037CAF4E9A014DB1CC0E4FDEC19B1E6B3A",
-        "f2zaXhPMZmVYwigYCcMPOlLcp1kAvLr6W2HVsAIvNEQ",
-        &[
-            "185.181.60.39:9001",
-            "[2a03:94e0:ffff:185:181:60:0:39]:9001"
-        ],
-    ),
-    // Nickname: server70
-    fallback(
-        "89B7B5942CF68F752D456578406656FC01AFCFB3",
-        "UZ+QpYJ4/5XrHBWTc55sPaYiRRmuBcFUEzisc6ehGQU",
-        &[
-            "85.17.55.33:9001",
-            "[2001:1af8:4060:a01f::2ddb]:9001"
-        ],
-    ),
-    // Nickname: afterbeam
-    fallback(
-        "D5B957EF873A72B57FC0F8F389D4403326C8F0E2",
-        "mQEcfp8O1nj5ycNZTC+OM5zHFk8gCdXNtoG0QJwSscE",
-        &[
-            "89.117.1.123:9001",
-            "[2402:d0c0:21::2df5:510a]:9001"
-        ],
-    ),
-    // Nickname: sensor
-    fallback(
-        "6EE192F5B8ABF12778F411670D6B98000EBB713D",
-        "Cilkbgf0xh0GzlKDD5K1jHuYOlZB4YAN0DvASIfBKyc",
-        &[
-            "212.90.39.112:9001"
-        ],
-    ),
-    // Nickname: StartOSRelay
-    fallback(
-        "0C997EA49ABDC172F7A783F318F0B900496C719F",
-        "H1Y8JaLoT92BdI3XGMlCAZ/KCqRcMZfxhYjQlud70l4",
-        &[
-            "24.230.53.44:9001"
-        ],
-    ),
-    // Nickname: destroylonely
-    fallback(
-        "61F488FEC8949B21731F994A10AF299DA1B89523",
-        "qnCni8PacsWk1dPg+UKvkHWZmWaySoJYG1UwtPrF0y4",
-        &[
-            "96.9.98.23:443"
-        ],
-    ),
-    // Nickname: serv01
-    fallback(
-        "DC0B2CF7EFBE640DF3D1615EB8FE50E82FB53B45",
-        "ZVQtk+ZX94ywEbgGLC5HgQ2srNcBx82lnMOexivDUco",
-        &[
-            "185.182.193.16:8443"
-        ],
-    ),
-    // Nickname: kuenguang
-    fallback(
-        "DE915B27AF0453595540924D28B8BA74D1276D31",
-        "iiR5tmQL69DU2o95s+GH9M/QxqJFmzJBE7UO3BMbLck",
-        &[
-            "89.39.105.55:9001"
-        ],
-    ),
-    // Nickname: htowndonkee
-    fallback(
-        "8ECCBA855814F6369D3EFDBD02FC6BF5AB258B03",
-        "8PpmMErO9Mbw/XeYcTcT+oJLeZCGFGBM2gqLn41lVLU",
-        &[
-            "64.65.1.82:443"
-        ],
-    ),
-    // Nickname: masstorNYT
-    fallback(
-        "6DC66A94443235265D98FDC52E5E2AEB6D21B64F",
-        "w3acZRU/dJugpS++fPNKWg6pr7kILym6hCpt4/oNqm8",
-        &[
-            "198.46.175.208:443"
-        ],
-    ),
-    // Nickname: lilromeo
-    fallback(
-        "C2488A1039BE3C3AE8217BCA6C34D04B3B063BC2",
-        "JfMEU+I5YqjITBCVoURVXaQN51zERh1tvDQf25WYiWw",
-        &[
-            "64.65.62.103:443"
-        ],
-    ),
-    // Nickname: TheEarlyBasilisk
-    fallback(
-        "42C56C1BE2E5EE9EF1E10522A6AFC113F1D0E458",
-        "7E13BXCuo0XjfUi46Zv268zXkOBoBAnklCyBu89kygA",
-        &[
-            "95.153.31.38:9001"
-        ],
-    ),
-    // Nickname: YayEdSnowden
-    fallback(
-        "5842FB312F60E6C4C912FF76E5F8486967501BA4",
-        "0p0mcuNTD0DpS1Qbp94YXpIB4HXQKTkCbhpYGP2ZxR4",
-        &[
-            "51.81.209.86:9001"
-        ],
-    ),
-    // Nickname: ForPrivacyNET
-    fallback(
-        "2390B303058F5EC1E1BEAAEECE3AAF2CF97B71F4",
-        "gOrpw70QSJUGgFICaWL8b0esaoSfynYOfHXEDnGRzdo",
-        &[
-            "185.220.101.47:10047",
-            "[2a0b:f4c2:2::47]:10047"
-        ],
-    ),
-    // Nickname: NTH72R1
-    fallback(
-        "B48ED936B2FF3A776A333AE8A81D464BEA8FF560",
-        "i4vkMEluBnWbSOm/VAEEc7soFliBcNglvRilp0hx0Oo",
-        &[
-            "192.42.116.72:443",
-            "[2001:67c:e60:c0c:192:42:116:72]:443"
-        ],
-    ),
-    // Nickname: digitalsquid2
-    fallback(
-        "DC7481601C20E7B97226144AEDE15CFF4329CBBC",
-        "w1ITvmmzU6GN+oI1LPx8Od7FTHMFoy7WU9MMtjWFXNs",
-        &[
-            "45.82.66.94:9001"
-        ],
-    ),
-    // Nickname: jonasBebe
-    fallback(
-        "CDAEBA458F6129776643751934076A51D851C348",
-        "qIoFLaNfft950XQdWSF40UoAziLBCjgYeo7OE3HQgKQ",
-        &[
-            "5.9.24.169:9001",
-            "[2a01:4f8:161:391:6::2]:9001"
-        ],
-    ),
-    // Nickname: ForPrivacyNET
-    fallback(
-        "547B98B764B0CC7EE454DF1BEE517D2C50B6223B",
-        "ixPVl+9D7zeSH4aJIXMzWn2BhxJjZnELkeMpsqHWyu8",
-        &[
-            "185.220.101.37:10137",
-            "[2a0b:f4c2:2::37]:10137"
-        ],
-    ),
-    // Nickname: TORKeFFORG5
-    fallback(
-        "FDD9CD7406582E0B56C4A27D44126AE843EAF6DD",
-        "3WQGedrTQmY35JXBGlzb90z2fmJLs1eXNhWQ1Ir5XPc",
-        &[
-            "193.189.100.198:443",
-            "[2a0f:df00:0:255::198]:443"
-        ],
-    ),
-    // Nickname: schaunicht
-    fallback(
-        "850C54812314468879CAAA5F87A2670FB64C19CB",
-        "g+Y3MLPKdgwHRiB7PRn29It3OGdV9WxQeo3W9FiSDEs",
-        &[
-            "159.195.7.151:9001",
-            "[2a00:11c0:5f:4522:b86e:7fff:fee4:92b6]:9001"
-        ],
-    ),
-    // Nickname: PostGuard
-    fallback(
-        "615D541946672D02F31995A48A89A526C7EC3524",
-        "WE8Hcd0ROoo3Lc4n8iWMLvnOqZ5FfHtnVCyWNVoBtc8",
-        &[
-            "37.221.196.71:443",
-            "[2a03:4000:9:635:c48e:47ff:fea8:490]:443"
-        ],
-    ),
-    // Nickname: Guy1Relay
-    fallback(
-        "630C50D3449206B7F2A536098BB2A9C7B4326AD9",
-        "uRxNR4wWIzU8VNwi1d0NPSIDrelZvvmkk4bGKTwa/Wc",
-        &[
-            "23.126.9.217:9001"
-        ],
-    ),
-    // Nickname: madeintyo
-    fallback(
-        "FC4C22BF5685256C48EE7C3CD9F242FEEAA896D6",
-        "V5DZ09nq66wsYS4luH8tHh9I9aMO0mdVJNPI82KxFus",
-        &[
-            "64.65.62.28:443"
-        ],
-    ),
-    // Nickname: Raubritter
-    fallback(
-        "EDEB27C659CA0891773F9498560B9C97975842FB",
-        "7QQLHLSibggNvHXHMJKtwf0x6J72XIQKFCEcUWdjMLs",
-        &[
-            "51.83.197.245:9001",
-            "[2001:41d0:601:1100::8437]:9001"
-        ],
-    ),
-    // Nickname: Skverebu
-    fallback(
-        "A2196F78DCF95107CEED2338760D1E24D77E8A86",
-        "L7y4OdmlDeI0Qhy1y1sdCEVKFfY+eYQQM6QNYso/a+o",
-        &[
-            "172.245.234.197:9001",
-            "[2a11:840:69:1b::2540:44b0]:9001"
-        ],
-    ),
-    // Nickname: koixazk
-    fallback(
-        "79C42B034E4D95A3B026F0F55B75F64557E027B3",
-        "xZBxVe4lKpNFtM/xmn+VgyN1lC8h9ToAUKJ56ig9EIQ",
-        &[
-            "87.106.155.25:9001"
-        ],
-    ),
-    // Nickname: HyperlaserRelay
-    fallback(
-        "FD4260BA395AA7F42DADD5ADBA8E9BD3DD1FE647",
-        "vijmCvd7OU8vnFcCXUjQXmJgOvt+FLSdMeUyhz5Msck",
-        &[
-            "45.140.146.42:443"
-        ],
-    ),
-    // Nickname: NoPrivacy
-    fallback(
-        "098F6B044624C693E1973893637E54ED4777D893",
-        "hNwilqmIrbY5MOqgsX4G+yodtPUE8Nm09aqJ2yLyoN0",
-        &[
-            "104.168.35.199:443"
-        ],
-    ),
-    // Nickname: Ground
-    fallback(
-        "EE28999F9146C3E8045B8B5BF9623CC8F0AEEEA1",
-        "/L9+BmyRko8JbKzcDYIBPMlEpWMmCvVztDTgnveOi5E",
-        &[
-            "132.243.165.83:443",
-            "[2a0c:b641:3a1:1009::1f4]:443"
-        ],
-    ),
-    // Nickname: WOPR8
-    fallback(
-        "578939D3B55C1A378E9B26EAE489A757232A75E8",
-        "0ap5mh6B5UnbX/u1B9eHgqhkR/T7TXtG9FDUYi4+kl4",
-        &[
-            "67.163.153.240:8089",
-            "[2601:540:383:a30:10:100:1:6502]:8089"
-        ],
-    ),
-    // Nickname: Sn0wAliceMIDS1
-    fallback(
-        "09CD16A10AE02BA78E62FE0A9017436D6B0DDD7C",
-        "2OeGDwGhobfOhgOXJ3JLNrTDiTnkQjvwUJxPaXqa9Tw",
-        &[
-            "85.215.184.4:9001"
-        ],
-    ),
-    // Nickname: estgee
-    fallback(
-        "192EE5837A40386D0C6A6832E0496E9E17C2AD05",
-        "uBegGfSYBWEYcIUbV/qx4VzdS4v59DkGb41e8BNGFcw",
-        &[
-            "96.9.98.57:443"
-        ],
-    ),
-    // Nickname: outatime
-    fallback(
-        "730C207C0B7A9B48B4991213E1F5BA26A2E721CF",
-        "epCYATCJ/krtFniSXVNq3EB0kI1auzdtqvkq1a4voMo",
-        &[
-            "217.154.63.133:9001",
-            "[2a00:da00:f447:600::1]:9001"
-        ],
-    ),
-    // Nickname: BGPNetwork214329
-    fallback(
-        "0EA33F46444671E56D6C031A6A416EB7948AF8E5",
-        "8/uglDJzI8Bz6PZJa4NP9oBabZJz/tgK196cXbIrGrY",
-        &[
-            "209.131.126.32:9001",
-            "[2a03:5840:120::12]:9001"
-        ],
-    ),
-    // Nickname: desolate
-    fallback(
-        "F8F2B6BF6B2C2205CE0C110E23716F6A31D993D7",
-        "MSS0fRvVi1TFAQogN/iq6iQBmE4X5XJ6XsLcrBKON2I",
-        &[
-            "217.60.78.223:9001"
-        ],
-    ),
-    // Nickname: BSDrelay10
-    fallback(
-        "C003825610F646FD4CCC82BFCC5F1FD98D9800C7",
-        "4R8BnOH9z8DgqqftJgKCbIFT2WQY2wfOFGwYHbJOvmw",
-        &[
-            "205.185.114.228:443",
-            "[2605:6400:20:147::1]:443"
-        ],
-    ),
-    // Nickname: forest25
-    fallback(
-        "029C0DD3A8DE99F77B07EFE4391418C410102430",
-        "gtx8GapjFMHdYC3Jhsxhtcr3757jCgyuXKrmkDcPv3k",
-        &[
-            "103.6.234.172:443"
-        ],
-    ),
-    // Nickname: lilofatrat
-    fallback(
-        "B02D84C7AFA472D45DBB21758B51C66334A1A0E2",
-        "9Hgt2qczuOId7y75PxDslN1NgylsjQJF6ddx42vgsXQ",
-        &[
-            "64.65.1.96:443"
-        ],
-    ),
-    // Nickname: blockaide
-    fallback(
-        "EA9E042A05E851076A657639CD0C84D8DA86A76F",
-        "1/a3BlT6rnDExKIvMquD2c+9CPTgV7UNKXRYYaK00yQ",
-        &[
-            "188.214.132.18:9001"
-        ],
-    ),
-    // Nickname: ltgk
-    fallback(
-        "C007E78B267C164305D0BD92002073521FF02F7E",
-        "bfVAyycgT29EXArQXUQW9Hg7LomSCUkIQxJTCk298DU",
-        &[
-            "97.116.165.22:9001"
-        ],
-    ),
-    // Nickname: sydfortormd
-    fallback(
-        "DC2484E9D25390B77C3B64CB03D8BB6524B0F189",
-        "oRRE03OIDErwU9bwbfTG0i9seW+g2/q/Qj6qwzjSYFI",
-        &[
-            "170.64.189.121:443"
-        ],
-    ),
-    // Nickname: privacyMatters
-    fallback(
-        "28239BAC771829F821E2A8DD5B5539D7A11B9DB7",
-        "gKijvXauHPUbYvPbAhyJFtkgRWKI0XGF5Cv+KwQdIAE",
-        &[
-            "176.125.242.71:443",
-            "[2001:678:6d4:9202::101]:443"
-        ],
-    ),
-    // Nickname: laukur3000
-    fallback(
-        "ACF7FD5B73681BC01BBE8176C63E4675B274111D",
-        "sVrtIRyrZ3S503UYhh81F+t1chJSekEHQLQMslazgR8",
-        &[
-            "139.162.63.125:443"
-        ],
-    ),
-    // Nickname: NTH151R1
-    fallback(
-        "D7C0A50F9CDCB3A2D9F5F4DE8D1AC2FDC7DBBBA7",
-        "lzxzCtHbzF2felfZzzsdMk5VGeCLYNdMyZBrdYFgEOc",
-        &[
-            "192.42.116.151:443",
-            "[2001:67c:e60:c0c:192:42:116:151]:443"
-        ],
-    ),
-    // Nickname: as215248tor7b
-    fallback(
-        "F16EB458D382DE762D005745486390C43F95E64F",
-        "shnNCb0Y2NSnGd0lpyhysr4THiVhAPTg39iHVIUQT6w",
-        &[
-            "103.149.168.242:9002",
-            "[2a14:38c0:1::242]:9002"
-        ],
-    ),
-    // Nickname: sacco
-    fallback(
-        "6E02FDEA15122A492A799A58C4C11D02637B145A",
-        "7ipRjHzX3K0ZhQDr88KGDEFVFRtEBXSIf3BJU9Rne04",
-        &[
-            "31.129.22.65:9001",
-            "[2a05:541:112:31::1]:9001"
-        ],
-    ),
-    // Nickname: BASEL
-    fallback(
-        "8470EAB36524CA781989E15F04CA6B8F52326554",
-        "UJCrkah9TOMldnRFFgv0OVtmeA7MVCYHS4zx6u13Mko",
-        &[
-            "179.43.134.242:443"
-        ],
-    ),
-    // Nickname: prsv
-    fallback(
-        "FC0A83C73D9DA146D3608AE71F54E322890D59C5",
-        "/msZxiT8dMTA7wf2MqNsisrAU+vWTMsaol4jxyu+nCU",
-        &[
-            "147.135.129.138:9200"
-        ],
-    ),
-    // Nickname: kiriakou
-    fallback(
-        "C98CD99E2BF5F1D7EFA5ED90646AF809CE8F75DF",
-        "KLRfh6n4H4rFssR1EK2T3chZGgsFzxaCXb7OQcGgL6M",
-        &[
-            "23.129.64.140:443",
-            "[2620:18c:0:192::e0:140]:443"
+            "135.181.19.99:9001",
+            "[2a01:4f9:4b:4393::2]:9001"
         ],
     ),
     // Nickname: bauruine
     fallback(
-        "48EBED655F080DEA249944DDAD22F02C70DCD403",
-        "EdbWsOtcQcpfPevMhuui+WzquDtD0dIJve0tMsXTuzc",
+        "17DCD11828C952B2A185E102A2C8163C08AF6C47",
+        "RpBuiF13NczUFE4WB3+N2js8TqjwhyT+MeiUmG1MsWc",
         &[
-            "95.215.191.21:8443",
-            "[2a00:51c0:13:1308::15]:8443"
+            "193.200.229.243:13443",
+            "[2a03:94e0:ffff:193:200:229:0:243]:13443"
         ],
     ),
-    // Nickname: snowden
+    // Nickname: Quintex373
     fallback(
-        "86C7A9A256A1ECB034FCFEAC820C638958455DCB",
-        "3RxKpoXbYPb1aJQU18qHd7ljeL9bq5vOly5I+xu3U8E",
+        "69BF15F2CFB5B5A09EBC4D134C3A910953D797BF",
+        "KItrKnJ3yM5W753F9iDS3oO7j6hUhe2RkINE1hWhho0",
         &[
-            "23.129.64.147:443",
-            "[2620:18c:0:192::e0:147]:443"
+            "204.8.96.162:446",
+            "[2620:7:6003::162]:83"
         ],
     ),
-    // Nickname: vielschichtig
+    // Nickname: algrothendieck1
     fallback(
-        "AAA417CF6E2477466B6D7CE7668A638441693CA8",
-        "GLBDBwSVQcJ59O2MRTPCBJpjsF5mYm+e4JDfsBCJMzQ",
+        "47EC4211A4A66768224BC18912AF8FB6E880003C",
+        "c8q+yh/o9qDfm67vHTHpRYC//u5aex9FCvaJHskDPng",
         &[
-            "49.13.133.38:443",
-            "[2a01:4f8:c010:8fe5::1]:443"
+            "80.67.172.162:443"
         ],
     ),
-    // Nickname: hopetohelpdoods
+    // Nickname: ForPrivacyNET
     fallback(
-        "70740F1F1620557BC54C7E0FC994B4346EEDCE26",
-        "LFUAdMJh6W9y41yHrrz6GR2bGtNBam/4K6LI9Wwu0AM",
+        "FA54BDBF6054B3F52281E993B1C01EBBF9C59873",
+        "F7NUUyGOvpIoRSzu/7qgFuxkC3kjbWM8QXr2IxQC1eE",
         &[
-            "73.43.168.84:9074"
+            "185.220.101.195:8443",
+            "[2a0b:f4c2:2:1::195]:8443"
         ],
     ),
-    // Nickname: BlooseClues
+    // Nickname: junglebrothers
     fallback(
-        "06F12BD681012A6C4C7A085C659BEB8A81F02CB8",
-        "NN45vamc+5g9iw9y8qON7fHTxe4m+YZMaeCc8ECbVnM",
+        "E778417FF9EFF191380E41C7F0934A8A9E0B5E68",
+        "aQn2CO6nQv8dSDt9GOAXlJ6rCDpOErYjMhMbrk25Otg",
         &[
-            "190.120.231.69:8443",
-            "[2800:ba0:8:e2::8999:0]:8443"
+            "64.65.3.89:443"
         ],
     ),
-    // Nickname: 2mpdhack
+    // Nickname: theTorDoor
     fallback(
-        "CDB2605D2BD28DA31CC91956E8BAD147B7DF8AF9",
-        "9RE+GpScYWm1Lq67KyhkT+PrQ5Y7hGwtfq7TxW4oJrA",
+        "FA5332B984D4C6D4A8FD27A73E56B8EDEB3BA594",
+        "xullq2TF9eadILAX80ZRtaL++AKHq3Dgjfdf7gUTQgc",
         &[
-            "73.68.62.87:8443"
+            "173.249.215.109:9001"
         ],
     ),
-    // Nickname: shordieshordie
+    // Nickname: mgk
     fallback(
-        "525ACA12806F27303A34D79F0DDD9AF5615F4AF6",
-        "tt0k2DvaKH0sE9S49NpKUFvXuYO9vE+kUvqqGZs33EA",
+        "E8519CA9D931950448788F2B28097277B87A032B",
+        "q0KBLXTjmw6WqYO7AGKUQLttp+DMWvCxXMJcxu0kHlU",
         &[
-            "96.9.98.46:443"
+            "96.9.98.152:443"
         ],
     ),
-    // Nickname: FreePalestine
+    // Nickname: Moonhooc
     fallback(
-        "85F62CC2F7D661140CDC2D3826099F8C5B1571CE",
-        "qjVXE/9zvR/xQ8tpinA95JB+R4f84tEAwY3o1TsvDfk",
+        "605348F693F5A0A4C64F9B6A0ABA66B3F2767F98",
+        "G7STsvkh8YPmK/SQH5oNih/xAN5DICcS7WUhRJLXDII",
         &[
-            "142.44.214.179:9001",
-            "[2607:5300:203:23b3::1]:9001"
+            "45.141.58.203:443"
         ],
     ),
-    // Nickname: NetSPTor
+    // Nickname: Quintex371
     fallback(
-        "F2FAB7031B66F7CF09AF7BE6D104A3B72D352AE1",
-        "b1HpggnldAGAclVeKPkVOT10H2mi/QMdIuy0XJOoiPA",
+        "DD6C67B01EDDF6324B81632285E6A1026E78C2D7",
+        "AYeJR6Rkp3WSfstLMAXgGaMUMUVlWHsxu6aSq4W4kBQ",
         &[
-            "143.248.248.180:9001"
+            "204.8.96.160:446",
+            "[2620:7:6003::160]:83"
         ],
     ),
-    // Nickname: djunkwalkit
+    // Nickname: bernd
     fallback(
-        "35CCA524C0D4CF8863D34FEE9D3BB72D06209423",
-        "rclvYjOCJdrWRv2rNeNhf3VGSlIb0L7bB7+4U6i3Xrg",
+        "C8CECB8BC21D8D9112B9223045299945CAB350C7",
+        "RJRhwFz8nP2ZKVXcQ4eEEWSneqlr0Yn2vRNnJMicReg",
         &[
-            "64.65.1.47:443"
+            "188.239.191.25:443",
+            "[2a07:e042:1:181::1]:443"
         ],
     ),
-    // Nickname: 4194mAletschhorn
+    // Nickname: viper
     fallback(
-        "FA01576E6B5CB77DF2330DEC999A7259BA3A48A3",
-        "TkKRenQ9J6TnnA8EbiXq2U7+pUX1ejPy6yfoMxnd0is",
+        "5A95D1F0807DA7AA2CF3A8C3885243848CA7F207",
+        "GMe2nm34GnZ75wJV+7dgr3JywAGXVDrwpuHck0tE32k",
         &[
-            "83.228.247.230:443",
-            "[2001:1600:18:208::225]:443"
+            "88.99.102.59:9001",
+            "[2a01:4f8:221:1224::2]:9001"
+        ],
+    ),
+    // Nickname: mevolz2
+    fallback(
+        "1CDD8F8AE77E91E6ECD91AF8C26EEC4A83B61E45",
+        "o9QKr7e+vMaP9csmhPIJHND8weXAO1KKZRY7AbfUfxE",
+        &[
+            "136.243.113.198:9001"
+        ],
+    ),
+    // Nickname: AbracadabraRelay
+    fallback(
+        "805C7E95F7459D4BB5BA6BFD914458E9F8395E36",
+        "WV2Okb3GzFxgCQsra9wrNaJATwt29r0Y3ZGvAvaiyvA",
+        &[
+            "51.68.123.207:9001",
+            "[2001:41d0:305:2100::c6c0]:9001"
+        ],
+    ),
+    // Nickname: aurora12
+    fallback(
+        "3AB55BADC61A2B3D16A49B4A99E4EF8000EC7B29",
+        "/aNPXhGl1/hGftFx0QG32IxJ1HOxNtSAhGRYqGEodjI",
+        &[
+            "108.181.120.133:9001"
+        ],
+    ),
+    // Nickname: Planetclaire63
+    fallback(
+        "ED7F2BE5D2AC7FCF821A909E2486FFFB95D65272",
+        "fWjtEnUfUyiZTtbgvIOU/kUKfXfOM9tnpdnuPVb55Jc",
+        &[
+            "136.176.66.84:9002",
+            "[2604:86c0:f001:d::3]:9002"
+        ],
+    ),
+    // Nickname: Quintex33
+    fallback(
+        "3687FEC7E73F61AC66F7AE251E7DEE6BBD8C0252",
+        "FctoyUJ3Jn86NHn2/O0eSnRbWuWXQzj0XGAA12DTyf8",
+        &[
+            "204.8.96.113:443",
+            "[2620:7:6003::113]:80"
         ],
     ),
     // Nickname: Quetzalcoatl
     fallback(
-        "18283F41623F59578113DA0F11AD5A3874602354",
-        "5WKGDEwnTKigiih5Oe+dO3nKUPfLIq8gmFxRB2OQWH4",
+        "1E1695AF5B57CC3F0BB084BBFE05E5FD8CA76C2D",
+        "4JQStX78EUNYcgKGS8M6I6nGL8CVgbAxqJh8p3ztLg4",
         &[
-            "89.58.26.216:110",
-            "[2a03:4000:62:8:c855:23ff:fef6:50ee]:110"
+            "192.236.165.70:9000",
+            "[2605:6f08:2000:de::fd94:c6eb]:9000"
         ],
     ),
-    // Nickname: 3hn92a
+    // Nickname: ForPrivacyNET
     fallback(
-        "9511BD8E0BB00B56E82E7A57BD03FDDF872FC0F1",
-        "1iOPGlNxAzLViuriN16dYAWxQNqXTXwoxNabzJDBOJM",
+        "C7106F0C6A7CF0F592CBAFF7C79BD81153B1B5F5",
+        "eyV0k0xmXNJ2J6OmaEBdoA535bvWLtDrmqZQpAdir6c",
         &[
-            "185.193.112.222:443"
+            "185.220.101.219:443",
+            "[2a0b:f4c2:2:1::219]:443"
         ],
     ),
-    // Nickname: gottahavemyp0ps
+    // Nickname: torro
     fallback(
-        "92A33DCE61A607CED076548CC476441CA4723238",
-        "Ji+5iGfjh1A3tqHxiHg/ybmwGV7rtQZJkejeQsEOrtc",
+        "A0E3D30A660DB70CA0B6D081BA54D094DED6F28D",
+        "LfC0DgwkGRWg/tg6lP2ZA1r2SH0K2/Bc/n4x++4/BJQ",
         &[
-            "138.201.206.249:9001",
-            "[2a01:4f8:173:16d9::2]:9001"
+            "93.115.96.15:9001",
+            "[2a03:75c0:35:5488::1]:9001"
         ],
     ),
-    // Nickname: Kumquat
+    // Nickname: DemonsysSEA
     fallback(
-        "04102613D8F998E956A7868D2DE5A532EE2473EA",
-        "G1/Gyp/EE7ms7FaCbIuJHjLCQxN+FxlJBiGbDEVMjjI",
+        "D0FC34626FB4D452C8A8E934B301140F7D9937CB",
+        "xYVbimpM9RkI2lNrpS9zZRdq1ZvRonGGToHakaHlY2g",
         &[
-            "207.244.78.230:443"
+            "15.235.184.119:9001",
+            "[2402:1f00:8000:800::375b]:9001"
         ],
     ),
-    // Nickname: fivioforeign
+    // Nickname: derailleur
     fallback(
-        "C481DE5781E831DE83920A41B386B375CA9B0BCE",
-        "HG/WRA30vXLqNiCmXFpRzSXny1F2GpeOpDsmQZ7qdEM",
+        "8330C8C52A4DC562135369D317D86887BBFE1685",
+        "cnZmfEj7A2rgdl3t6LWadSSRcmSaOTyj4/bPz3Ayd/A",
         &[
-            "96.9.98.175:443"
+            "131.153.152.122:443"
         ],
     ),
-    // Nickname: princetonrelay
+    // Nickname: Quintex332
     fallback(
-        "AF2334142F98A88716F6E9679BD94279FFF803A5",
-        "oaxT++UXajtehApWc/8aOAl5T4xMu4p/rym0PkCwccU",
+        "2AEBB43D9664BDB806CACDB0E8F49B0D93ECB1C8",
+        "Nu9oDL0tA0YIpYocEorKcCDaY9k3OdwgRg1stH5CVRo",
         &[
-            "128.112.102.39:443"
+            "204.8.96.112:446",
+            "[2620:7:6003::112]:83"
         ],
     ),
-    // Nickname: TrodaireSaoirse
+    // Nickname: royceda59
     fallback(
-        "511432D725B79B1DB832865EFA87BE6C441CCF7E",
-        "GBCEub3fcB2bvhXPk1LhrCF0R7eJVpswzlgOU3FXhWY",
+        "909847E663798A7F7457BEF3FD3044CEF40E87C5",
+        "kH05UUFANuq05T1yTlKZ4JSlGYCN4sjwUpThL4wbwMY",
         &[
-            "71.191.145.2:9001"
+            "64.65.3.172:443"
         ],
     ),
-    // Nickname: NeelTorExit4B
+    // Nickname: simonrex
     fallback(
-        "D74315866B90F5EEC4DCAFF5C78BD65D62DF01AD",
-        "Zv8PO88Z/3r1wT/RSTe1yckzw/DL00uPRdTcVx6k2wE",
+        "976B6D43641425EEF38746977257C0B64FD70FED",
+        "N+LaJGJzX6pc/7R6c/KWQE92+vEkWfYFxem4yspoeYU",
         &[
-            "147.90.234.88:9003",
-            "[2602:f6f6:2:cf34::1]:9003"
+            "64.65.62.92:443"
         ],
     ),
-    // Nickname: Digitalcourage4ip2a
+    // Nickname: Quintex184
     fallback(
-        "68EC657DC8A587B38D5D7763D5C72E93C2CD456C",
-        "9tYPAipnih5ABWh5LH+UE1ki1oW5pmrIGChjUHwcpOE",
+        "410F2ADD516E9B919CD9F39039E7F094E1457F4B",
+        "VuM80feiu9NbU27DVlaYsUDXcAI7yEzjpGZf9TqEvh4",
         &[
-            "185.220.101.105:443",
-            "[2a0b:f4c2:4::105]:443"
+            "204.8.96.173:444",
+            "[2620:7:6003::173]:81"
         ],
     ),
-    // Nickname: Uri
+    // Nickname: Astropolis
     fallback(
-        "7EA759ABE1D95C60D96B8A4F141A5BD4AF1815CB",
-        "U+f2eQtwzM73fK6S4hbqxf6f/M1GaWCv2ElBlqL5sek",
+        "188BE8B0FB80A6AF94D36A4E914FD899762A82D4",
+        "2ckPQzq+AGYQuD+Oc5TbYs9al21OWyaxt99+cgVvWbA",
         &[
-            "89.47.51.114:443",
-            "[2001:1600:13:101::3bb]:443"
+            "108.181.120.131:443"
+        ],
+    ),
+    // Nickname: as215248tor5a
+    fallback(
+        "FD1C534C569B8A6F263C1461021F6F6103C4CBC6",
+        "HgqkjFzydkIcZLjPlayIYLczz1+uOybDfY7LlT+baYw",
+        &[
+            "103.149.168.189:443",
+            "[2a14:38c0:2::189]:443"
+        ],
+    ),
+    // Nickname: Unnamed
+    fallback(
+        "A0296DDC9EC50AA42ED9D477D51DD4607D7876D3",
+        "7dG8Qu3IusCyxn2zbmw+CCRZU+a1XlnZX9kKEHVPNhs",
+        &[
+            "213.32.104.213:9000"
+        ],
+    ),
+    // Nickname: Bronco
+    fallback(
+        "DF2C4F17BFE9ECD456766F8DFA72CC055B211867",
+        "u5j/Hd35Flrk1fNV3sImLwGRbG0i++snbq6gU5rZN+s",
+        &[
+            "157.173.75.40:8444",
+            "[2001:678:d64:564d::70f]:8444"
+        ],
+    ),
+    // Nickname: juicybae
+    fallback(
+        "7C8D400F9EAE503098521BE4DE48C593D2088644",
+        "RQVNU6tqLQbDUutJ7acYZqW1fetbD8jUwvCviT4NKbc",
+        &[
+            "64.65.62.18:443"
+        ],
+    ),
+    // Nickname: ericksermon
+    fallback(
+        "7F71C8E448372615A6B20D3760C32087127C0027",
+        "tnODmJURH7dq+4GEIhEkFi6XkGIkrVwgEc0Ba7TF7X8",
+        &[
+            "64.65.2.42:443"
+        ],
+    ),
+    // Nickname: carlos1001
+    fallback(
+        "299CC5D7A58E5B92B69DC333B28D926CD7B157D8",
+        "blphem5wVs9Z+J191+McTvOuxPVF1rPEMMfTMZE+eu4",
+        &[
+            "68.253.253.66:443",
+            "[2600:1702:6aa3:b210::2]:443"
+        ],
+    ),
+    // Nickname: LittleFamily10
+    fallback(
+        "80599D4CB8E4D7B45793148E5B753C8E9BA89F68",
+        "ZXKX0vtJPZAPMtBEWrKKaZNu8uR+i4qXDzt4irW9r4Y",
+        &[
+            "82.25.35.239:9001"
+        ],
+    ),
+    // Nickname: TiemanniteHGL05
+    fallback(
+        "1D345516D2FD37F2185AF5EC5BBABC36EF9CF854",
+        "OM69+8csxXtRKON3sBZbWs5Wz6algieAb+ppwl7NDVU",
+        &[
+            "84.241.174.34:9005",
+            "[2001:67c:2888:2000::9005]:9005"
+        ],
+    ),
+    // Nickname: as215248tor2d
+    fallback(
+        "7BF134A23604D07D3B8E38583AF078E9D33BCE7C",
+        "BJaW2OJnXyHJ/fdXeaT6Xoveqg7HJ7cM4GpXcauts7M",
+        &[
+            "103.149.168.186:9004",
+            "[2a14:38c0:2::186]:9004"
+        ],
+    ),
+    // Nickname: prsv
+    fallback(
+        "10460CAD713B3882652E5397ED98299FD09844DA",
+        "Ttyi8mSGAAy47RBf7AFs8N/ycPFbfVoaJ8H1xGzhezU",
+        &[
+            "147.90.234.213:9000",
+            "[2602:f6f6:2:e74f::1]:9000"
+        ],
+    ),
+    // Nickname: homik
+    fallback(
+        "02284B5C2174C4E170E62C30A25BFC77CCB4B851",
+        "4JTxmPqJVoLR0KsdSuPtyUWNOhaZfYxy0U3fC2qVPRc",
+        &[
+            "135.125.202.176:9001",
+            "[2001:41d0:701:1100::a7aa]:9001"
+        ],
+    ),
+    // Nickname: nlelamar
+    fallback(
+        "56912E60E4E3003A277B9E46C7EFBC5E01C14C18",
+        "cVngGFmlMo+US4Fn3CaUgXd3HxK0skymHiIlXtM2Cnw",
+        &[
+            "64.65.1.112:443"
+        ],
+    ),
+    // Nickname: NTH111R1
+    fallback(
+        "D45526D0E026123F92A7F0DDDD95042CBD0D4873",
+        "7snuwyDvmsycMwhs+OosSRYP7OluDJzw49Au+5n4q0I",
+        &[
+            "192.42.116.111:443",
+            "[2001:67c:e60:c0c:192:42:116:111]:443"
+        ],
+    ),
+    // Nickname: tabbyRocks
+    fallback(
+        "5EA561F8504E2ABFD7FE3B070096EBF89FDE787D",
+        "lYGt7+XhUyPgN/GR/tHgZmvtixd0uIXdWHLtJaRgM9o",
+        &[
+            "66.23.25.221:443"
+        ],
+    ),
+    // Nickname: toriesfuckedtheuk
+    fallback(
+        "C18757E0193FE45E25E85B62CBC4E22A72FBF879",
+        "4F5vhD/1fw3VHBRxcblN8T6wFU9PnpWGc7k1GLHveRg",
+        &[
+            "88.208.255.42:9001",
+            "[2a00:da00:f47a:8900::1]:9001"
+        ],
+    ),
+    // Nickname: tor76065clone
+    fallback(
+        "805542AB76C893C621CF2DDC1D4964AEA3F4A3D1",
+        "jde6Tc6+f2sS8e1ciPW644rSfWXtkybUGBZbp3dCmSs",
+        &[
+            "99.9.12.152:9002"
+        ],
+    ),
+    // Nickname: lunoxia
+    fallback(
+        "FE1AB3C4F9F90E13F85D9E4C7F915DD7DBC28CDE",
+        "X3YMuVEFEv9i4HNpnQBc6FfzmNTBYfm7wPNJPu1PgtM",
+        &[
+            "193.142.41.149:9001"
+        ],
+    ),
+    // Nickname: KingShadow1
+    fallback(
+        "D1CAB33388BBE5CAB63240AA7CDEA8BBC0688A22",
+        "yWljgLPwNCy9JQvIzP8oGTPUuJWeUK7YCIIMSQcOnx8",
+        &[
+            "104.167.242.116:443",
+            "[2602:fccf:310:1::a]:443"
+        ],
+    ),
+    // Nickname: bowwow
+    fallback(
+        "F8218D8D3001EF32D07175A616FAE757E3E1CA95",
+        "BY82rkx15JkvD8QqZrqtGTg4qvb7fjHLPyWIkwybFHw",
+        &[
+            "96.9.98.126:443"
+        ],
+    ),
+    // Nickname: keithsweat
+    fallback(
+        "3CF0891070C704BF2CCE14DE9CF14665E9FD3BE9",
+        "HgagYhmguhc0M8zkvKcyIr3VHT7A10z7EeV6VcAwqmk",
+        &[
+            "64.65.2.58:443"
+        ],
+    ),
+    // Nickname: tor106
+    fallback(
+        "3F774E1D3BB76A1AB653E8BED079B6CDED328060",
+        "U8gh4JOFviaSQLiS82fjM1nzgfsP6+QeLQnfzzUizmQ",
+        &[
+            "194.147.140.106:443",
+            "[2001:67c:440:f887:194:147:140:106]:443"
+        ],
+    ),
+    // Nickname: RelayGeek05
+    fallback(
+        "C048A2E67775FC03CF942FB4F7F9D86CDE518DE7",
+        "j47uwqIXasvtAqNlHvhNvbWm9Tsw0jDwmIeTXgWULu8",
+        &[
+            "23.134.88.54:443",
+            "[2602:fba1:100::54:1]:443"
+        ],
+    ),
+    // Nickname: sciurus1
+    fallback(
+        "8EED46FF99D4A237356D8B365F94B43F2444C0AD",
+        "G09DO5FQgJzl/r70XHOtbjmoEbwTxKLPwyM8TBVb65s",
+        &[
+            "66.206.1.202:9000"
+        ],
+    ),
+    // Nickname: wos
+    fallback(
+        "8207734A4337DFB5A8C8A5CDE6D6F5B6EC2A30DC",
+        "rb9kWvMheTOaiYXU1/XIjjRhHIeVwr7yWJhr/os8P5M",
+        &[
+            "64.65.1.209:443"
+        ],
+    ),
+    // Nickname: sandstorm
+    fallback(
+        "A1A2924158198592C3E88CB0DF23C14D9FE64328",
+        "tQ0nvP4t8L+4CuxmJK43Gd/ku7L6hIeo2lTkmYd1JMg",
+        &[
+            "51.81.56.74:443"
+        ],
+    ),
+    // Nickname: Ispewond
+    fallback(
+        "9DDCB631B96494DAF56C658874B51DEEBA7924E8",
+        "x2ikyr4ldheFORJkdBPXVCtyLlXDuHZjgZ2n5W1tURo",
+        &[
+            "206.189.193.116:443"
+        ],
+    ),
+    // Nickname: mitsuha
+    fallback(
+        "C0DAAAE5EE461BBE13945FE4B52F32ABDC6BC376",
+        "MuaxcQ7uCMXw7A1Tf4YYQSRLK34+jj71dVNkFX272n8",
+        &[
+            "51.15.246.170:443",
+            "[2001:bc8:710:f5c:dc00:ff:fefe:1e71]:443"
+        ],
+    ),
+    // Nickname: eo219
+    fallback(
+        "CDA9FEF141A4ACFDFA8237529C06DC2C107FA045",
+        "LeydO5kcUVG9LbvSLYUQHhseXS33rFil4yTqyLYDPKo",
+        &[
+            "23.129.64.219:443",
+            "[2620:18c:0:192::e0:219]:443"
+        ],
+    ),
+    // Nickname: sabotage
+    fallback(
+        "74C0C2705DB1192C03F19F7CD1BB234843B1A81F",
+        "5y+WyplTk3Z0v8oMCCAub4IBHMG6N920P8xDbMpDst8",
+        &[
+            "45.66.35.13:443",
+            "[2a09:61c0::beef]:443"
+        ],
+    ),
+    // Nickname: Kamacuras
+    fallback(
+        "9289033F9CC6667E4A8B457C462E754F01C044F0",
+        "fC3tVrAxHO76c/rdhp0HZ0oOG02wfJD+O8hckrErojM",
+        &[
+            "84.19.176.161:9001",
+            "[2001:1b60:2:23:1013:201::]:9001"
+        ],
+    ),
+    // Nickname: Vigilance
+    fallback(
+        "C5F03E7A798CA237E7BDD44091BEFE35F2F59AE1",
+        "5AntMZdTuNRABddu4XbZqPRAET2pFYdF1VgmUKU2J3Y",
+        &[
+            "87.236.197.123:80"
+        ],
+    ),
+    // Nickname: mackdre
+    fallback(
+        "5E867BCEE2D453E0321C036CEAA27AB3B1FF1F51",
+        "kkTcUZ74nku7BiS0AG+E8xHYcE/M3Z3upKEVXJsqsLs",
+        &[
+            "96.9.98.94:443"
+        ],
+    ),
+    // Nickname: ArabHotels
+    fallback(
+        "A8FE721A772C3C0554E92728186208F4FD54C84E",
+        "ZO5llfrkSOasUuMn3zQx32DVKlqF6FAhaRIhgRuGTTk",
+        &[
+            "107.150.20.181:4930"
+        ],
+    ),
+    // Nickname: eo199
+    fallback(
+        "9951BD269D186DF36B1274CF74A4AA45D66F3C42",
+        "ep2a57mECaPR8P8ZgUyJCpeQ+WZ0XsRSrYOPb1jkuvE",
+        &[
+            "23.129.64.199:443",
+            "[2620:18c:0:192::e0:199]:443"
+        ],
+    ),
+    // Nickname: prsv
+    fallback(
+        "DB8FDDE94334E56BE00EB9C46C23DF4E9A1D17AB",
+        "i8QSnVYjTdeNbHFqrMM/gEOgj+bA4GFWiPLL9/laf1g",
+        &[
+            "51.77.132.82:9300",
+            "[2001:41d0:303:8f52::1]:9300"
+        ],
+    ),
+    // Nickname: Aardwolf7
+    fallback(
+        "688EC12BC52148BCF11DABA0DB1E89B9661D7100",
+        "H+NDWHkxNIULZhkq9mCPMNtk8J5gdS52CKRNbJnRTQg",
+        &[
+            "81.172.149.212:9007"
+        ],
+    ),
+    // Nickname: as215248tor6a
+    fallback(
+        "C945C4F2B12B7154AAD28ABFFDF93BF14B301D2D",
+        "cJxN1d3uGg56z6UE1yD7eU9LH+XcdKyRt+JF7r609L8",
+        &[
+            "103.149.168.190:443",
+            "[2a14:38c0:2::190]:443"
+        ],
+    ),
+    // Nickname: Zoom
+    fallback(
+        "B62508C66D4A7EA7A4EC5B87FABB9DE658E4DC37",
+        "/TOYiXdo5w+YSHs8FYiezScagUjgYnLZj6LspvI8mdY",
+        &[
+            "93.127.143.163:443"
+        ],
+    ),
+    // Nickname: fugees
+    fallback(
+        "545A6D7225125D7637F5BAD2897460E514D232A6",
+        "oQ9a9Z5KMvJ0GjDijFLceDgu3PF/85vCjR3LZO8jNYo",
+        &[
+            "64.65.3.128:443"
+        ],
+    ),
+    // Nickname: code9n
+    fallback(
+        "6AD7A3E682FE74BDFE34AC0F0D17714480BA773B",
+        "0bB3uCd1TnOtV8LvNbRKxDCCOoq9DD4KYsLFeoEe+Wg",
+        &[
+            "194.164.91.168:443",
+            "[2a00:da00:f431:100::1]:443"
+        ],
+    ),
+    // Nickname: eo201
+    fallback(
+        "B09F3B7229878F997FA93922FE2CFC5E9B73917F",
+        "NRloSkApfkaNxIIT2Vnclk7MUzD4j+GqhIhyXAc9+Qk",
+        &[
+            "23.129.64.201:443",
+            "[2620:18c:0:192::e0:201]:443"
+        ],
+    ),
+    // Nickname: idk
+    fallback(
+        "7F418330F41500B2C42E6ECBAA715985159C3CB1",
+        "KWvVfaxLdV+zr9AEfmG7WzMb66g2bmCZveb71ntIaZU",
+        &[
+            "64.65.62.126:443"
+        ],
+    ),
+    // Nickname: theTorDoor
+    fallback(
+        "C4A300EDB93C7A0DCFDBF0DE8D6F0E2B41B2D9B4",
+        "Rjy0IBYTqtsMCjpkL+EvikHhE/Rt8+FLmYVj2QiGIrc",
+        &[
+            "173.249.215.249:9001"
+        ],
+    ),
+    // Nickname: ogche
+    fallback(
+        "2928BB02586374FC36C723CC10152617E946E47B",
+        "YOCgngXvV6gw4+U39BgOrk8ph2tjtBRZXfqgf+azVCI",
+        &[
+            "96.9.98.105:443"
+        ],
+    ),
+    // Nickname: ember
+    fallback(
+        "5D7697BC1F8EBC9CF69CA7E7D0B310D041FEBC73",
+        "BB2GLXmDV+L6wVxpdw/t0cXthJKMoRYvmdEabZacNGM",
+        &[
+            "147.15.64.112:443"
+        ],
+    ),
+    // Nickname: melytorok
+    fallback(
+        "62805BCB1171E7609808D6D67BCFF6F7000B3757",
+        "eixf/aSEIAv4b5LMcUedhZwLY2YY8MylvUuZMnGbW28",
+        &[
+            "45.9.61.134:6969"
+        ],
+    ),
+    // Nickname: prsv
+    fallback(
+        "2FABC6B95C30398ECAD68CBA88AD2AC3CE29917A",
+        "6p1HHo+kHlV3HGMMWzpJMyB4QlWJtz5gbZhJ6V5ECjA",
+        &[
+            "57.131.51.131:9300",
+            "[2001:41d0:2005:100::1e89]:9300"
+        ],
+    ),
+    // Nickname: Quintex244
+    fallback(
+        "5472E6B04C9AB25297C7982646E2B3D1AF0C8F82",
+        "mlxQGQHJsn5d2REhw1PHDu2TLt/QZJtP1zZvNlKF5zU",
+        &[
+            "204.8.96.67:445",
+            "[2620:7:6003::ffff:c759:e643]:82"
+        ],
+    ),
+    // Nickname: BakerMakerBoots
+    fallback(
+        "8BBDC79C17F19014E20368BB9B43F2E290080253",
+        "kiPCa/7U2+o9Cg3mD4Kwi3LsdZOYoapcqGM1kmXC1EI",
+        &[
+            "66.253.180.61:9001"
+        ],
+    ),
+    // Nickname: shiva
+    fallback(
+        "8921CB0ECEA669EEF8A2FD20537D58A676F47228",
+        "nlIet+0DMKdfKofKn21vla9oY/uCsPngZ3PkIchyECQ",
+        &[
+            "94.23.148.66:8000"
+        ],
+    ),
+    // Nickname: NTH31R1
+    fallback(
+        "BDE72266422566985588A240C27A94D5DF82AA2D",
+        "CKPOxi2skVnONA+uaEJqROjHQMi9X0BTxaVc1EvMW8w",
+        &[
+            "192.42.116.31:443",
+            "[2001:67c:e60:c0c:192:42:116:31]:443"
+        ],
+    ),
+    // Nickname: feinler
+    fallback(
+        "53508DECD9A503C50CA5A41D500367C98C1391F7",
+        "zZILMphdhfbl5jrqDSlUuv6V1pRk513BiaCwEwvJ3ug",
+        &[
+            "109.70.100.247:80",
+            "[2a03:e600:100:c3::9]:80"
+        ],
+    ),
+    // Nickname: Eaglemtts297
+    fallback(
+        "0C0932F7F046F7AEF69ACCF6696A8DB2CB71D965",
+        "vi6ZrAcdeUp7W0LpbDa3EJh06IRlDadL+xZx5IbTi8E",
+        &[
+            "198.58.117.187:9001",
+            "[2600:3c00::2000:c9ff:fe35:9ab1]:9001"
+        ],
+    ),
+    // Nickname: peterock
+    fallback(
+        "91409792364E350872311C17D0D90D6D9984DF06",
+        "0u24fyptyx7FZW/xxNq/1u9YmbMjnMOy9x+P3Xjk9i8",
+        &[
+            "64.65.2.29:443"
+        ],
+    ),
+    // Nickname: pilamurcha
+    fallback(
+        "F0B1678D12D61BE9DBA7928A806A6D3D3AF02BD7",
+        "uiLqB0pvISjPWvo/1YrshZIojka2td+GNJbbQdj7zbs",
+        &[
+            "2.80.174.174:9001"
+        ],
+    ),
+    // Nickname: lodrich2
+    fallback(
+        "0CA3F4D95BCF24964FC4623588A3F17E2EE216DE",
+        "VESesIf6FXJLXaSr8FckPU7ME6ampXX2s9X16BzX2Pg",
+        &[
+            "85.195.253.142:9005",
+            "[2a02:168:83d4:7777:44bd:c9ff:fe2e:3165]:443"
+        ],
+    ),
+    // Nickname: NTH303R4
+    fallback(
+        "66A06F6BED7CD6E9683A4EF04B034FB93301BE01",
+        "5Opq4YzXZGrLQ2/FhH/PSbv6JfYj5tGTe6sk06KxKpo",
+        &[
+            "94.142.244.24:443"
+        ],
+    ),
+    // Nickname: yaeji
+    fallback(
+        "DCA7DCC498C1AC3D6B245F64D16981B8F3132D75",
+        "X25XDjJN/Cal/N1O65KSoBXW3GMZKxeju/o6JiXaz38",
+        &[
+            "64.65.2.177:443"
+        ],
+    ),
+    // Nickname: mcalistair
+    fallback(
+        "C0D7DA93B3B1BB96904FD0BC9C32AC30A2830E89",
+        "J1TgmbEe3OEf7ndsj1w8R3YTyFd1qQAyioScFsod+hw",
+        &[
+            "185.217.2.241:9001"
+        ],
+    ),
+    // Nickname: 3935mPizRoseg
+    fallback(
+        "43967C8930CDFDA53901D7A3653266FF907403D8",
+        "O8rhYW0/Ci+fzdk+qxpowO71sqOnHG100FbmllGO4n8",
+        &[
+            "83.228.240.200:443",
+            "[2001:1600:18:208::135]:443"
+        ],
+    ),
+    // Nickname: Sodium
+    fallback(
+        "323BB02A620241842C5A283AD2617D9EFA397FBD",
+        "lsCgKnotk2Xi+UQFNYn5L26Jetc8ZzAVOzjbxMe7vOA",
+        &[
+            "65.21.246.132:9001",
+            "[2a01:4f9:c010:33ef::1]:9002"
+        ],
+    ),
+    // Nickname: Caramelo
+    fallback(
+        "F439D39E25D3B5B042F7FEA554E384A83D21456D",
+        "V/nxzAzZsuKCtqvQl162fhUudHMOS7Ndk9Swz/mPSic",
+        &[
+            "109.104.155.20:9004"
+        ],
+    ),
+    // Nickname: berenstainbears
+    fallback(
+        "A5AEBB58BD8E17F74DEC3F6F8B8ACF410A8B1A9A",
+        "+0c9j4hIcxy68ktIUx3mm8MrAMHHfdRzfR+VJeKq+IM",
+        &[
+            "179.43.182.58:9001"
+        ],
+    ),
+    // Nickname: letsdoitSE
+    fallback(
+        "E1AE5DDD579C39BC62B694F3FDCC969330E3EAD2",
+        "gofsbcjLgfuKZ+9ArXfG1noyYcENuxAJq0T4uJiOMXc",
+        &[
+            "143.246.195.39:443",
+            "[2a0f:5f40:1:355::104]:443"
+        ],
+    ),
+    // Nickname: comethazine
+    fallback(
+        "ADF035802B413F387BFE73CD6CE19180D3494E98",
+        "nc10a/rg65X24DWVK1yFLliEjJ+3pKj7AkRTji5wmLU",
+        &[
+            "96.9.98.131:443"
+        ],
+    ),
+    // Nickname: GnawedTongue
+    fallback(
+        "097BBBCB14A446DA4EE9D47881D3EC7B6FF46002",
+        "fP1+5B6gnMJbGfht7cz1uvKBbbQeS/+Q1h68yIUzKNo",
+        &[
+            "220.235.141.198:9001"
+        ],
+    ),
+    // Nickname: mITexit01
+    fallback(
+        "21384AEA849AE5FE5CF724DB7317473333736D39",
+        "0i+pgc6ZVh4PanNDQgRrMI7Nw+jmDNSd57CfM3j6sZo",
+        &[
+            "57.129.91.235:9001",
+            "[2001:41d0:701:1000::5196]:9001"
+        ],
+    ),
+    // Nickname: torexitams07
+    fallback(
+        "FDB212A47A58CCC58F1EADC1CE1DB4DACC2336E9",
+        "BfUiorg4NYrulOs2L9p8TTQbmsV4vMz2kiUQl6OGDUA",
+        &[
+            "45.66.35.27:1984",
+            "[2a09:61c0::27]:1984"
+        ],
+    ),
+    // Nickname: fflush
+    fallback(
+        "236378E9806E32408F9C77690DF47376B45B1BA7",
+        "iNnlnQaP9HmVY5Ubd7ytROHqJZUzNHXSbe9p5PdjSiY",
+        &[
+            "37.252.191.4:443",
+            "[2a00:63c1:10:4::c001:c0de]:443"
+        ],
+    ),
+    // Nickname: ShinobiWashi
+    fallback(
+        "9F085BE2414BEAD86BF590800528A55A857F21C8",
+        "2aTZsdOT3jM6DW3iUtnENSerz6lQShw4wsxPtQnmy94",
+        &[
+            "173.224.219.133:443",
+            "[2001:470:d:b32::1337:c0de]:443"
+        ],
+    ),
+    // Nickname: DFRI129
+    fallback(
+        "4CCEB5DE5F34F0030E35CD9D954BAD08804981E6",
+        "rcY+y3yoY2jHcgJC4qQjbGcTNteTD2+b5uBi9XaSSlw",
+        &[
+            "171.25.193.131:9001",
+            "[2001:67c:289c:4::132]:9001"
+        ],
+    ),
+    // Nickname: 0x12345
+    fallback(
+        "6833BEA53B825446F8A079E2A5B4949EC2C81333",
+        "roOgmLiS1nakZtxRL9FgRTgmm8B9J9dp+eRqyS8KkWk",
+        &[
+            "88.99.193.108:9001",
+            "[2a01:4f8:221:20df::2]:9001"
+        ],
+    ),
+    // Nickname: coilspring
+    fallback(
+        "ACE2F588055F21ED315D33425EF62CC70B517BC8",
+        "7SXFN9NOH69XJ7db2IBjAvrMWmSkSSv8w9XRg2yjY3M",
+        &[
+            "45.132.235.196:5001",
+            "[2a0e:73c2:601:ffe6::1]:5001"
+        ],
+    ),
+    // Nickname: jolt
+    fallback(
+        "AD3F7BAD12BE185C837B6CEBB325B3B1BE75A555",
+        "HLanwcJGtulGKpw2g1gAqlivQ8IBxXE7W93H1oK1ux4",
+        &[
+            "108.181.57.253:9001"
+        ],
+    ),
+    // Nickname: prsv
+    fallback(
+        "2812B53643E518BFFB4ECC4F966DF06E8A3C9D7B",
+        "Q1IOUgX8vwMZzYgG2Mlm1CUb7N9a5UA9D/D+nSBYpdc",
+        &[
+            "37.221.208.216:9200",
+            "[2a01:270:98d8::1]:9200"
+        ],
+    ),
+    // Nickname: loopnetnode01
+    fallback(
+        "320005BF3766441EDEBC63AE59505E1C704F0DD3",
+        "40/PSLQ2IKh06M/pJhXXn4KIfLPWPNGJuDcqkU+PbJw",
+        &[
+            "23.141.188.91:443"
+        ],
+    ),
+    // Nickname: eminem
+    fallback(
+        "8BACEC02777D9F776E0C176CE0C18A5B20E34D7E",
+        "1mDhjAaQSBT0DjO58nr7KJM1etOvf1DEmqr2e7EmxZo",
+        &[
+            "96.9.98.197:443"
+        ],
+    ),
+    // Nickname: Quintex598
+    fallback(
+        "71E7D216F2EEDC3414809C03F8E26B061E5EBD0A",
+        "Jaw2/RpasaplbcYWUItmbDob8KsmfDVoT5asXN6kk8E",
+        &[
+            "204.8.96.187:448",
+            "[2620:7:6003::187]:85"
+        ],
+    ),
+    // Nickname: Quintex303
+    fallback(
+        "933D3E19A68A9CC6855A6F97C7653F758F0DFF1A",
+        "JU+AU9846Exbc9ssI8skUHVuW47FbpdzgNQ1Jkemkn0",
+        &[
+            "204.8.96.119:446",
+            "[2620:7:6003::119]:83"
+        ],
+    ),
+    // Nickname: Digitalcourage4ipbb
+    fallback(
+        "C8B715F96168D414E580A98563C1F86372D3FE26",
+        "atOT+ToR9wAr9nycJND5cbbFEw0s1yT8DkwWViVyBOc",
+        &[
+            "185.220.101.97:993",
+            "[2a0b:f4c2:4::97]:993"
+        ],
+    ),
+    // Nickname: ForPrivacyNET
+    fallback(
+        "C218A910CEF43EF5E4B9FC9F2026A7DA3958D9F4",
+        "TMNusBiSC6lvrWoJZ+djONLhz+taSS7MfdrNpM6MfQ4",
+        &[
+            "185.220.101.46:10046",
+            "[2a0b:f4c2:2::46]:10046"
+        ],
+    ),
+    // Nickname: as214958tor2
+    fallback(
+        "06CA78B2BFCF3F5EB336C56D2DE7B816F8F17662",
+        "cL6nsE426xB8r+gakyE8O/z0pcf3gKBv8ZWxMS99R6E",
+        &[
+            "94.142.241.153:587",
+            "[2a0e:8f02:f017::10]:587"
+        ],
+    ),
+    // Nickname: tp2
+    fallback(
+        "34E0A1943A62F9D8227C2AE85DCD47665AD2D774",
+        "GdSeA5AKQ1+EzuTpsG84LbW3hDwAmvllRCvo/mkZX8E",
+        &[
+            "45.132.126.24:9100"
+        ],
+    ),
+    // Nickname: jazzepha
+    fallback(
+        "91D85D680342F4EF7D7C6D0E47FCCD546E495157",
+        "yCx4Cmc65f+V6tydQESA6X5YZiVLJNKma+pRsgqbsWQ",
+        &[
+            "64.65.1.135:443"
+        ],
+    ),
+    // Nickname: ymy
+    fallback(
+        "92FB51C00F849470D7CF511AECD67E56D96F7227",
+        "hzc2neGzqION+3KmJWM6Ehdi1/PO2IJZMr6mhbEuukE",
+        &[
+            "37.120.77.70:9001",
+            "[2a02:2455:85d4:4400:be24:11ff:fe38:ddf]:9001"
+        ],
+    ),
+    // Nickname: NTH128R1
+    fallback(
+        "EB68E3BB171F59A41382180DAF03683DEB2AE253",
+        "hJc+agEucACVAzdCbnIGRZxCyE7LQvwDCVptoQbhAvc",
+        &[
+            "192.42.116.128:443",
+            "[2001:67c:e60:c0c:192:42:116:128]:443"
+        ],
+    ),
+    // Nickname: Quintex589
+    fallback(
+        "78B8FBEE87092831CFEB4328EFB2BA711DEDABE0",
+        "1Ksv7Kl+whsRO82l1SiwgtFU/Tm5JM8F+rxVJxlTeS8",
+        &[
+            "204.8.96.178:448",
+            "[2620:7:6003::178]:85"
+        ],
+    ),
+    // Nickname: SkibidiCrackhead
+    fallback(
+        "26E3C67C9BB4B9303B01452AF9E71455686D241B",
+        "lcJls6LFUAttoCbpxTVuftF4WtJYApDV4543rrmdelY",
+        &[
+            "37.114.53.9:9001",
+            "[2a12:3e80:400:8::]:9001"
+        ],
+    ),
+    // Nickname: Quintex78
+    fallback(
+        "8A63E4CC86E4AFF54E07AF9D2340DFDFB8674312",
+        "eF2pW+U8wSaTGyevY79xdsa63cKPZv3n8guoOj0RUAo",
+        &[
+            "204.8.96.167:443",
+            "[2620:7:6003::167]:80"
+        ],
+    ),
+    // Nickname: clsmooth
+    fallback(
+        "BB91CFF74168C41CF5210C49579A2D406D779FB4",
+        "UEGZwHRYws0mjSAIvcisLsNgE5tjBTEjgHXR2wjSxCo",
+        &[
+            "64.65.3.43:443"
+        ],
+    ),
+    // Nickname: Planet
+    fallback(
+        "18FF6A3E5B5F79D2AF003D3BFCFBFFC0CED4E8C9",
+        "5nHqkcSwFIfNDCQTfMA3E5gogyg/EsQthgLlaJS4oaY",
+        &[
+            "195.154.200.78:8080",
+            "[2001:bc8:32d7:209::]:8080"
+        ],
+    ),
+    // Nickname: deadedSouth
+    fallback(
+        "77D85A7CE40DA25AEDB73AA2D8762C547BE287F2",
+        "bRDVudDtabeACkY2iscBjj7i4izMfVR6jf/ii3tJwJc",
+        &[
+            "5.255.118.218:443",
+            "[2a04:52c0:123:c6c3::1]:443"
+        ],
+    ),
+    // Nickname: charlibaltimore
+    fallback(
+        "7BAD31D0B5B348361704BFF44175C7435EB9284A",
+        "VNbuEDeb0Run91B5zaiSKMA4gixOGVgIHGIEsGtHqs4",
+        &[
+            "64.65.62.223:443"
+        ],
+    ),
+    // Nickname: Quetzalcoatl
+    fallback(
+        "6F9D6592AB9C0C7118D5477164DCA50820F1A659",
+        "o5m0+ZlGSJqTNlL5Zmozuw6BlpkKHn4SauY86jgh6pk",
+        &[
+            "89.58.41.156:9100",
+            "[2a03:4000:66:15:18a0:6bff:fe90:3147]:9100"
+        ],
+    ),
+    // Nickname: Ukko
+    fallback(
+        "303509AB910EF207B7438C27435C4A2FD579F1B1",
+        "ZvqpuklQLcKavDEtXqanT2qZow3ShBA9bRjj3wODzrQ",
+        &[
+            "95.216.33.30:443",
+            "[2a01:4f9:2a:2145::1]:443"
+        ],
+    ),
+    // Nickname: PlayInTraffic
+    fallback(
+        "47B56BBC6573EA37A886736145EBB5D6F3EC7480",
+        "q4xPO9Atgk6oKAFFAN2qrBLq42fjLqEWg31yVFhcQDY",
+        &[
+            "124.198.131.138:80"
+        ],
+    ),
+    // Nickname: as215248tor2a
+    fallback(
+        "71AE831D9E80839B59CF2E27F4CAFAAB130C56CF",
+        "9DrsxBXbs0Zwu7FgVAMwVguy5u0j3OhPOn018dIJWbM",
+        &[
+            "103.149.168.186:443",
+            "[2a14:38c0:2::186]:443"
+        ],
+    ),
+    // Nickname: Preacherjones
+    fallback(
+        "9363291B42748FFDB3FEE77997C1AA0A65528EF7",
+        "QAf86rvfuk/6fcnPrrXuz2TyP3D+rUB9C0IGFPW5trk",
+        &[
+            "5.230.249.72:443"
+        ],
+    ),
+    // Nickname: shajikarma
+    fallback(
+        "2BF99ADB799C800D5F7C0D0576C2CC152B1ECC44",
+        "pSKyii57Q7wqmqPFbB5GuYBR4/BIEt7ELvx4qnqowoI",
+        &[
+            "108.61.170.94:9001",
+            "[2a05:f480:1800:2585:5400:6ff:fe79:5ec5]:9001"
+        ],
+    ),
+    // Nickname: Quintex329
+    fallback(
+        "0863EA74B8E827FEE92891968BB8F6BB9D565129",
+        "NPDLbM33+GFqgCYex1mYXa2dGE4NGk+Md+z78wlkK2c",
+        &[
+            "204.8.96.82:446",
+            "[2620:7:6003::ffff:c759:e652]:83"
+        ],
+    ),
+    // Nickname: BunkTorRelay
+    fallback(
+        "85DF4FA858699996786FFD5B523ACD81D73E36D8",
+        "Ry7z+UP8jNkUiITVKxwu63yH8hN4d+qxuih3WfLMpXo",
+        &[
+            "89.149.242.167:9001"
+        ],
+    ),
+    // Nickname: FARDZTORRL01
+    fallback(
+        "A95454AF5D63F2092A0EE8C04E1E947B00199715",
+        "MsuUTNMXtzn6Jc6OsotiTVYjqpVhlOfWBw4klWW+uYI",
+        &[
+            "96.2.62.136:3333"
+        ],
+    ),
+    // Nickname: Quintex170
+    fallback(
+        "23FA988A1CFAA6BFAEE8C3D2C6B8D2D845F51FC4",
+        "yPHR0kJGYvHQB9HL3H9aTuqZokdSuWHtfRDrIdV233o",
+        &[
+            "204.8.96.159:444",
+            "[2620:7:6003::159]:81"
+        ],
+    ),
+    // Nickname: Unnamed
+    fallback(
+        "371C00BF5F71AC45FBD5FE74504A6D2408BAD5E0",
+        "OAlJGc1GJlq6Ew3J1apf1w6iiMCFXZqOkAUPUJgmdvU",
+        &[
+            "37.59.29.77:9111"
+        ],
+    ),
+    // Nickname: Quintex452
+    fallback(
+        "9437B1E0516547364F89C361EDFA284039304B9D",
+        "YQZybms5KB1Pjf7WLniikHqWJuqqUYR9NSGEjteKS6I",
+        &[
+            "204.8.96.141:447",
+            "[2620:7:6003::141]:84"
+        ],
+    ),
+    // Nickname: gigawatto
+    fallback(
+        "916990CB5323883F21A82DEB20591C80F22DE61F",
+        "Uyb/HiGgf0l7FsedI1gBRcljadihae94gogqx0vns2c",
+        &[
+            "212.237.217.193:443"
+        ],
+    ),
+    // Nickname: KllxTest
+    fallback(
+        "83842736784DC52827E4B63EF011BDE5920B8670",
+        "er4FJomn7MyrBVTY+A6ZgXzFb0BOeuojD58dSmSkpE4",
+        &[
+            "146.0.32.214:9092",
+            "[2001:4ba0:ffa0:e4::]:9092"
         ],
     ),
     // Nickname: csUniHB
@@ -1252,453 +1254,461 @@ vec![
             "[2001:638:708:30c8::65]:9001"
         ],
     ),
-    // Nickname: NTH129R1
+    // Nickname: 0xdeadbeef
     fallback(
-        "978E0392F3EC675624151AAE5B53F59CEDFC4A23",
-        "m64lDO+tk8i5ET1fZYBTg8VXmRqZ3OuLL/u0th0qyyY",
+        "A9CD60843138895FD7231B949392E0E8B7285265",
+        "6UT8RVI3CGncw7FAD7gaEWYxT/yvLhTBjQ29PTl5Qkc",
         &[
-            "192.42.116.129:443",
-            "[2001:67c:e60:c0c:192:42:116:129]:443"
-        ],
-    ),
-    // Nickname: Digitalcourage4ip7b
-    fallback(
-        "D13692D97236C0B8E8E19EA2DD952B5C4F9010BB",
-        "7W3KnshdKM/sxyCfTww7ovrDHAjsmNhzpL+/n9TNSKw",
-        &[
-            "185.220.101.110:993",
-            "[2a0b:f4c2:4::110]:993"
-        ],
-    ),
-    // Nickname: CrimPacTorRelay03
-    fallback(
-        "4F277112E567A1DC5E1912FAE855FD7DF6BA6162",
-        "sqtdYVjCu+KLTKUJc+D8XHJzh1A7lIwer7JnUuLIId4",
-        &[
-            "198.178.138.236:443",
-            "[2602:81c:1000:179::236]:443"
+            "84.234.16.18:9001",
+            "[2001:1600:13:101::1239]:9001"
         ],
     ),
     // Nickname: theTorDoor
     fallback(
-        "C6204A658698376AD78E1D66386F9EF9192421AA",
-        "qfXOrbKqke+niL5/HHXD0E4P8XaAAt/C4zJTcB/NS98",
+        "9AC11D0D01767DE2A9450E63E40412786C03406E",
+        "XK5nawbpVcAjl6zHWog8FzVbQlBPXMLfWlvq1e9DXU8",
         &[
-            "173.249.214.194:9001"
+            "173.249.215.161:9001"
         ],
     ),
-    // Nickname: HungryShark
+    // Nickname: DontTreadOnMe2
     fallback(
-        "8ADCA1D516089918654820A659FF109F53A3E008",
-        "fX607vBPw/sQse/pG61a6lUfDMLp0DRyCv0SGVNFYYs",
+        "133494472D69F454C948F76F5C5B25E4601D3B3F",
+        "8W1XxQmol4AaLjRnza8dkvX2CdM8zmlGdkllA3zMtfc",
         &[
-            "162.19.208.109:9001",
-            "[2001:41d0:700:6532::6de8:5a9c]:9001"
+            "83.228.213.40:9002",
+            "[2001:1600:18:103::3bb]:9002"
         ],
     ),
-    // Nickname: 405tor3
+    // Nickname: blovee
     fallback(
-        "64FB9F5DFE9EEF76157917646BA394D2321C1AB5",
-        "R9t+dFOe873fJFbXQ/Atlo5ij71EjWJ7K+GNf4LguPs",
+        "B6795D6A0E59920950614CEFAF5069D7426DB8D2",
+        "Yc8tIaQGXZs/E4EzvST48mCZ/V4nkLUzsz0iLr1ji5o",
         &[
-            "107.208.159.58:9003"
+            "96.9.98.225:443"
         ],
     ),
-    // Nickname: MBRelayvps99fdee21
+    // Nickname: Ticino
     fallback(
-        "D1AA781B091F2ACF66E7067A6DEE08A16C18CB96",
-        "m3Wd8F1ta7XlL7iVYi8nlLOnmwV5xRRFB/FTvWdojRc",
+        "87AB127305A87C406A0CCA40DB769436BA051B22",
+        "llo6tsN3LfKujpfKngdX43mTHhw5FZDe+HwHvllghe0",
         &[
-            "51.255.203.142:9001",
-            "[2001:41d0:305:2100::1:1174]:9001"
+            "91.214.191.60:443",
+            "[2001:1600:13:101::2453]:443"
         ],
     ),
-    // Nickname: vol1
+    // Nickname: prsv
     fallback(
-        "99348748C22EE093F22D32F1996507DC2E363872",
-        "TqbqB7y1FzLE9gcBlnqPQK7yrm99d0CX5ajuG5sVFrU",
+        "D9510EACAFDE775EDBC29E30CDAE329271CDC5C1",
+        "uE91vKTemBns1OUrAMiqFFtex2UDmwkSbLALIlGu7KM",
         &[
-            "108.61.189.136:443"
+            "51.195.74.20:9300"
         ],
     ),
-    // Nickname: QuietLantern
+    // Nickname: StormyCloud
     fallback(
-        "7BF01B6A54DE11F848937ED5E33071066D395D35",
-        "W/mrgo/XicbJpkMZr1ovF/G8c+HBy+GrNk3FYWXjF64",
+        "2641A87C24F3DEAEB838B79DB0E2D73C425DA220",
+        "C1mSp37zzptbhDW7UlHScekBwzH2kpBKzqx6/5WXVRE",
         &[
-            "208.64.169.190:9001"
+            "23.128.248.170:443",
+            "[2602:fc05::170]:443"
         ],
     ),
-    // Nickname: TorRelay1b
+    // Nickname: ProjectRelay438
     fallback(
-        "1AA63474AB2277A944E452649EB19044F21314E4",
-        "VqusQHlOJElaagVUUcolAN+aCF37xsGGEHxyIE017uQ",
+        "DCD4073CE05868E06E5DA0AA9AB2431EE38D3BA3",
+        "v2rP+lVMv3QEAXQvuFszAP8IRjMDXglj5+1YV7kIw/A",
         &[
-            "89.58.54.129:587",
-            "[2a03:4000:69:e40::1]:587"
+            "68.174.180.58:9001"
         ],
     ),
-    // Nickname: Slavyanka
+    // Nickname: NYCBUG1
     fallback(
-        "EFE89ECF4EE11613A19248777EBBA28719BF5FF7",
-        "ktTHSBb3SSp8goOGI/mssWGRcfmfoN6i/bCnSr4WFCM",
+        "3F092986E9B87D3FDA09B71FA3A602378285C77A",
+        "BrXOotkjjFio4sVYXUsTE0hLOdLxBLVck8bNg5tAN8U",
         &[
-            "194.182.179.34:443",
-            "[2a04:c47:e00:7cdf:4b9:a0ff:fe00:2f0]:443"
+            "66.111.2.16:9001",
+            "[2610:1c0:0:5::16]:9001"
         ],
     ),
-    // Nickname: Unnamed
+    // Nickname: technosyndical2
     fallback(
-        "3D1AB7F0D27B23104D16D8D7FE4F602DFDC2F938",
-        "cdzNCZuujC9mSHe93mtram+CAVctoAE8H5ISGd/Y3YU",
+        "CDE6F0F6977872319BCFFA14085ED13C0A8DA37C",
+        "No4L4xhcaup8TF0P6O5ufLbRXOwJsJbRMOgBNo67tfo",
         &[
-            "179.237.109.36:9001",
-            "[2001:1600:18:20a::192]:9001"
+            "147.135.112.202:9001"
         ],
     ),
-    // Nickname: eruption
+    // Nickname: StatenEiwit
     fallback(
-        "C47FDE0CA7401922F756C65BC08DB1B6FA41A2C2",
-        "bMnJSBC9GqQpqhjR6EQlcru1ayaLC+ITXLCbhneudfw",
+        "869B087EA5B33FD1F30775756B8DE67B1E8BED5C",
+        "X8KEslmVu44hU4neECq/U9PF3hOCS/ZGnXGlSWwpu4A",
         &[
-            "38.89.70.34:9001",
-            "[2604:86c0:5001:e:f::]:9001"
+            "193.109.69.54:443"
         ],
     ),
-    // Nickname: Arnelle
+    // Nickname: Quintex400
     fallback(
-        "8DFF5BADC75FB3CCD3CF404A9A29040CED16BAA6",
-        "gj05EAdc+pm0LL1T31Mzzi977AzRoYf9OliePtsEllc",
+        "CFE8902C8C3EA7948B11BA23F8B5D63778DF2282",
+        "C5k+s/K98q9S/wsMYDL7B9h5k0swQGBfGDmzdh5lWVU",
         &[
-            "193.91.164.188:9001"
+            "204.8.96.189:446",
+            "[2620:7:6003::189]:83"
         ],
     ),
-    // Nickname: dockstader
+    // Nickname: TiemanniteHGL02
     fallback(
-        "790EB3E544E70809FA760DC793469FC5ABAF1E28",
-        "3JJsKTEsc7Sr0ZMExU7PdViKAF/L502IUvFIoskqWIc",
+        "AFED4E03A5E7D66DDA2EFE4C8B2EFBF2F493C97F",
+        "IH0l+XGITIKca2bGCYT7A1yJjx5mzxi5T9OpjEdbyPI",
         &[
-            "209.58.180.90:443"
+            "84.241.174.34:9002",
+            "[2001:67c:2888:2000::9002]:9002"
         ],
     ),
-    // Nickname: astarseran
+    // Nickname: FreedomeNode1
     fallback(
-        "B125B20FCCA2A54422C50DC2156E872D5B45A368",
-        "QBQRUskHxiOiPIGdZan0P5QjBebY+aKpx77g1tktEqQ",
+        "639E2E70702DE2D27F941232A1962DEF0B7B93B9",
+        "zmWNmXD4pV402Z9l3TKukW+6TfWc43eCMPkTV5wgTCE",
         &[
-            "173.249.55.230:9443"
+            "130.12.182.73:9001"
         ],
     ),
-    // Nickname: bauruine
+    // Nickname: gurgle
     fallback(
-        "045BBCA9602A22C112984F25003CD4897CFFB9E5",
-        "uSR1Zgf+eHuNjwHUqsKBQDxvq6QXB+GwWjVw34IeDf0",
+        "BCEDF6C193AA687AE471B8A22EBF6BC57C2D285E",
+        "zeqbk9w8A3npye2MknX1bn9MvkIRZANMaNi/JOsHmtc",
         &[
-            "185.229.90.81:443",
-            "[2001:1680:101:43f::1]:443"
+            "198.96.155.3:5001"
         ],
     ),
-    // Nickname: fattrelsouthside
+    // Nickname: hopetohelpdoods
     fallback(
-        "8C33D0386F2C155EE77172B6EC972DE80805F771",
-        "X/zxJ+ulW+xRW43dJ0JOf9PCTB4xRemZKrvQ7FlMuiU",
+        "70740F1F1620557BC54C7E0FC994B4346EEDCE26",
+        "LFUAdMJh6W9y41yHrrz6GR2bGtNBam/4K6LI9Wwu0AM",
         &[
-            "64.65.1.141:443"
+            "73.43.168.84:9074"
         ],
     ),
-    // Nickname: DemonHunter
+    // Nickname: eo211
     fallback(
-        "133BBDA007B04F3EF3BAFEF9DE204425984CA841",
-        "OwinJLZf44esetdGVVp7vkNACkEF0chDLkxmUnFgN6U",
+        "30B03353C18236E8463653E38BEB0DB1F94DA7EA",
+        "K8yDnotJ/Z23XuEJzlYR3Wv5mcUZQDA+GVALBfKwtm4",
         &[
-            "45.142.177.89:443",
-            "[2a03:4000:4a:fb8:86c:21ff:fe56:f680]:443"
+            "23.129.64.211:443",
+            "[2620:18c:0:192::e0:211]:443"
         ],
     ),
-    // Nickname: artikel5ev9b
+    // Nickname: eagerrose
     fallback(
-        "E22694E83DA7BCF30DDAF5780EEF394CD0370CC4",
-        "6yLMsywMh2T92wQb9sr+gTaaUnLaygceq4ukfikElJQ",
+        "DA439882CED0AEE8AF5ED2C5B6D9603681C28E23",
+        "/aWaRLzuW7mcpflpXjaTtykb/jnvM0cCSM7z3bYlgVU",
         &[
-            "94.16.121.91:444",
-            "[2a03:4000:21:8a8:dead:beef:ca1f:1337]:444"
+            "185.225.69.232:443"
         ],
     ),
-    // Nickname: CanardRelay
+    // Nickname: 3995mPizZupo
     fallback(
-        "64EE186D7E2E1BB68A913E5115BFACAB5A1E237E",
-        "GfvvBimI+ubbLWprqfr8Ly6fk5aHl8pDHMBx6lBxQHM",
+        "21CE56BE0FEBB7D26CA6085C48CF37F2D778D195",
+        "vAi8v6s2Nsp2JE1Z5LL36wa+NDO/iiz0lzRVL5ePnyE",
         &[
-            "54.37.253.23:9001",
-            "[2001:41d0:303:5917::1]:9001"
+            "179.237.64.127:443",
+            "[2001:1600:18:208::7a]:443"
         ],
     ),
-    // Nickname: ParadiseTorRelay2
+    // Nickname: letsdoitUS
     fallback(
-        "AA1A48643697DAF18AF63294989FE48CC5CC49C4",
-        "60sDea2VkAt6Z/YewfJoXjJTfULLlLm5Kwz0Uu1XTJk",
+        "D9F9DEFE873F9C8ED832652B8490594095562E41",
+        "LEbaDS5gkpdB2byIp/cMZRJef36BeI6ruL0GUAybp4w",
         &[
-            "193.182.111.42:443",
-            "[2a03:8600::a2]:443"
+            "74.208.189.124:443",
+            "[2607:b500:402:8b00::1]:443"
         ],
     ),
-    // Nickname: NTH66R1
+    // Nickname: Quintex231
     fallback(
-        "34B8957033F66FEBD3E0613E7A86C724B5F662A0",
-        "IsPAwcSqI6xX03uQLzSs1WctKZMdyNpCVlZfoIBLktM",
+        "9464041D9D7873EF98F44738F71AE6303671E2F1",
+        "lqGNPH9k40XoxefpehRv8tnfiGY+pXiZXUlj3tFz3ac",
         &[
-            "192.42.116.66:443",
-            "[2001:67c:e60:c0c:192:42:116:66]:443"
+            "204.8.96.111:445",
+            "[2620:7:6003::111]:82"
         ],
     ),
-    // Nickname: lildread
+    // Nickname: halbaked
     fallback(
-        "4BC0121A91FDC9938509110CD6E09FFAF9303F26",
-        "lgJcXQNzJgI+rFn4KxCv247MxW2KVVfzB6PGhNNT70c",
+        "4877916104A92723B9145CB51B4DF0D77D68382A",
+        "5A4BtKlGHVqCMmaawkdnyXtZ6Y+PmFAEKlKkbdTM6Mc",
         &[
-            "64.65.1.69:443"
+            "152.89.254.37:8443",
+            "[2a0e:b107:dd0::3:414:fd85]:8443"
         ],
     ),
-    // Nickname: ArriveInside
+    // Nickname: prsv
     fallback(
-        "EF329E49CACF6889E2B593D3ABAA7749DC81886C",
-        "/ju4xfd/Hv3zB9njNSeqo6zI9q0zYGDbTx/JSpD9UXg",
+        "E09A42BD3E282E481CBF8836714690993E1A9ABE",
+        "AS3xpsfSM+2Y4z383ovZlNkaqJ5KvhpREb93x0QS2jM",
         &[
-            "217.8.198.10:9100"
+            "141.227.158.81:9100",
+            "[2001:41d0:ab05:0:f816:3eff:fed2:5f62]:9100"
         ],
     ),
-    // Nickname: Nymeria
+    // Nickname: NTH303R1
     fallback(
-        "C2FBCAE5D74140DC18A348E077CAA02B191B5793",
-        "MvJ6IGDpHRVp0gDDbK/BVLTY8y1tOOH5KeB+1glzk1c",
+        "9307966D513D58D9E9A6957BDC6DAD2E6833D95F",
+        "HMB0A03TADYBcm6kuB9WqlJZvzLrEdGGGQMQOfTh7xI",
         &[
-            "37.59.175.224:444"
+            "94.142.244.24:22"
         ],
     ),
-    // Nickname: plan9leia
+    // Nickname: NewnesJunction
     fallback(
-        "FFBC69467B37D6AC66598BBD295F9B0D74119ADC",
-        "SHEalLb+JC788DfrGLdyOGsGkm1CyOlYgE09gZ5nO2w",
+        "F99574C148C620BCDC9959E930CC02EEF23C1161",
+        "HohRPze/yZzcYw963uTW5oaTr/ksVZymAQDLoPxNbXE",
         &[
-            "88.99.105.161:4433"
+            "15.204.143.192:8443"
         ],
     ),
-    // Nickname: zgato
+    // Nickname: CuriousGeorge
     fallback(
-        "1B64D198CCD5142F75DD389EF00FDC1A3150E2D8",
-        "w5i9SZRwjb8zDlr11Xf8t64t4ZbDSuHU6/cF66brUZk",
+        "8B25DF0386ECD2569068B37EFDCFC9C2F220643D",
+        "RciKrHJyqJnP43btY263G12gb58FX67egpxENrMFhHY",
         &[
-            "185.141.216.220:9001"
+            "126.52.35.132:9001"
         ],
     ),
-    // Nickname: VZFFNRMO
+    // Nickname: FrakerTor
     fallback(
-        "3A757089CF1C0D254F1B18E66340E755B1D36577",
-        "jAWu57K9QqI2rad0POYeo5sXrySf+pED/x4JHxt6f9A",
+        "6581C4F9DB3898B37F7F4590CE2D45F2A5D51C49",
+        "B2N9dYRTgAhjuRJSKoH5jkC2V6Zr50Pw3/8o/DFtGLE",
         &[
-            "45.140.183.80:9001",
-            "[2001:678:6e1:1001:888a:51ff:fe8d:3326]:9001"
+            "70.77.240.160:443"
         ],
     ),
-    // Nickname: ThirdHarey
+    // Nickname: daveb
     fallback(
-        "8AD12BDB0CD1A1DF7FE38B97D649A46B73275D2B",
-        "5CyaQ0P9twTnWDTmrxvUagh/7ygalfaN5SQcL6kY2/4",
+        "AD9CC0A1898C91F2CBB71044B0288BADBFAD218A",
+        "r3vYEcO2MnNqoOZiZADHEF/dVyM1dr9CTq+410thYQU",
         &[
-            "92.249.143.119:9001"
+            "64.65.3.5:443"
         ],
     ),
-    // Nickname: hellman
+    // Nickname: theTorDoor
     fallback(
-        "273135C4EC736A1E88DB82103A179C3C36467019",
-        "yImWgQCPhcg7Z7XADJGAE8LaDsEDjWlREDCC0w9tIco",
+        "1451DF5FA12BF794EE011707874D92B7FCE263A0",
+        "bZxT9is9btBwjnXJHaZzauoL162Yw6S0XyvookNf8MQ",
         &[
-            "23.129.64.155:443",
-            "[2620:18c:0:192::e0:155]:443"
+            "173.249.215.246:9001"
         ],
     ),
-    // Nickname: scootywesson
+    // Nickname: riffraff
     fallback(
-        "C9561E5C0709389715491346D8A22666247F90F8",
-        "bOWqeCiX8v+Co7ujcAiCGuA3QHmr2+S99cPIWWncz84",
+        "F53CEACBB35E53DA90A6AF22AEA896305289592B",
+        "Nuk0MoGVGUTAWKppbi2xB/4Z31MoQYwpL81J9rxvkvQ",
         &[
-            "64.65.1.63:443"
+            "64.65.62.73:443"
         ],
     ),
-    // Nickname: loadedlux
+    // Nickname: tor00kryptonit
     fallback(
-        "99CBE9E61E65D65DFFB23CE35C541F375FB3652D",
-        "QDdum9FJK53n1rNMlLTJYs83W4ClaCagpDqWMcIKq4E",
+        "E38965FBF650FDFF4389330E909EF8BC1B17309B",
+        "YJsi3O5QG2JvUox4z1bOG8YNC8WFFnYWC3kW4baycl8",
         &[
-            "64.65.62.233:443"
+            "86.52.62.47:8443"
         ],
     ),
-    // Nickname: jaycritch
+    // Nickname: Euphoria
     fallback(
-        "07A7E3F5377E411C1662F5CB9E3A81B97E2F1253",
-        "NcDn58Ls5ddCWL2JPnAu7A1S97bZlICtzHDSoqs+sGU",
+        "85C9E4FFF9B69D43CC54FCC706DAC8554C6C9580",
+        "euw7C9dDV4si9SgF6LgA4WNKj0ZGutE+xxsJpSQME0E",
         &[
-            "96.9.98.185:443"
+            "147.135.65.26:443"
         ],
     ),
-    // Nickname: flokisboat
+    // Nickname: illusion
     fallback(
-        "5822CD8E814A810084FB339FFB8575FC710C7F31",
-        "AGzsekEbtw0R6KxUic70my0ROGdzG8dfjZfk2OkN3ms",
+        "E5B83D0D33E6C1E0EC11F3844C7343533381897E",
+        "0M0x+8dJZQZKEGYM85QlU1pJEO4zjPBLoG/b7su3DpQ",
         &[
-            "188.68.50.76:9001",
-            "[2a03:4000:6:d009:2844:1ff:feec:de5e]:9001"
+            "185.125.169.75:443",
+            "[2a03:94e0:ffff:185:125:169:0:75]:443"
         ],
     ),
-    // Nickname: marcuse13
+    // Nickname: InVinoVeritas1
     fallback(
-        "78AD6EAF6904E777103629D6579766DB6466AA3E",
-        "8Pf28V6qLDm7AqjV9LePkZXDYKKMzco5NkBn8BLbA0E",
+        "613910DE7D9B238EAF7BC2C8537327317D459D27",
+        "zHTe6Go51zPouM6/YGUKJ6ySwP4GaCR4khFh4O5aZ4M",
         &[
-            "178.20.55.182:19005",
-            "[2a00:1b88:4::4]:19005"
+            "57.128.180.74:443",
+            "[2001:41d0:801:2000::4eb4]:443"
         ],
     ),
-    // Nickname: jonathan
+    // Nickname: arsonaldarebel
     fallback(
-        "CC744264F97DE9C3916EE9CEDBA33627F819A537",
-        "s5sRwF95JUZ3iq56rHud+nIIH9BuYQ5OWoL991vN5dM",
+        "9DDCEF83ACCBDAE8D02AB08BE3D952529B736E32",
+        "swSb8sn/CZyNckduMew5f50say2onnZnJvthX71H6/E",
         &[
-            "171.66.3.87:443"
+            "96.9.98.1:443"
         ],
     ),
-    // Nickname: CryptoHouse
+    // Nickname: prsv
     fallback(
-        "91BAB54C6923454F4E5EDC59313C45002B238665",
-        "5b/byK1J9ajhhx/Sng1aa9qvRQlkm+iFqUeSy/LyV/s",
+        "9F65B9BA2480FC1184A481467AB98845DDA91C05",
+        "LJP2mwYk960xnogHl/mE96hAJMRE+ZhCQP1Olx01YeA",
         &[
-            "185.228.138.252:8080",
-            "[2a03:4000:23:409:748d:52ff:fe41:cdcc]:8080"
+            "51.77.85.63:9300"
         ],
     ),
-    // Nickname: BakerMakerBoots
+    // Nickname: msbobo4
     fallback(
-        "8BBDC79C17F19014E20368BB9B43F2E290080253",
-        "kiPCa/7U2+o9Cg3mD4Kwi3LsdZOYoapcqGM1kmXC1EI",
+        "F1CC14C298442FAFF00762BA4339ECBED1AC0F92",
+        "t58XlYKTDiDbhto3fSQB8RykHYiguuVavEmAsWdfJHY",
         &[
-            "66.253.180.61:9001"
+            "37.143.117.173:9050"
         ],
     ),
-    // Nickname: algrothendieck2
+    // Nickname: Quintex140
     fallback(
-        "59F2831A9BEB7AB3D5803445F946EA9FEEEFA217",
-        "/FXJ95d7mRiF7WUuFJ5IIbSth+RySkZG8a+I8X9VL3Y",
+        "9700143CF6BE07C28510A045C0187A21EF2E5402",
+        "AZVK0rD2amUIISiheEWYEqUJGg8wlFuqGdinWobe0kY",
         &[
-            "80.67.172.162:9001"
+            "204.8.96.89:444",
+            "[2620:7:6003::ffff:c759:e659]:81"
         ],
     ),
-    // Nickname: Zensursula
+    // Nickname: Quetzalcoatl
     fallback(
-        "4BEB8EA1910947E9492F7C7648DD0643438DD5EB",
-        "4rtoVI5LxJ3PTd77hVLdOar/ahMO1Z+FCqZN9689P+0",
+        "1E9C401898DC0139319F94D052E5F40AFEC043D9",
+        "ufOf/FisI+OrAjAT2Jh/F7UHLt23Q1S4gDZQnNEfJzE",
         &[
-            "137.74.5.135:446",
-            "[2001:41d0:602:2715:fd1a::b]:446"
+            "104.244.72.132:9000",
+            "[2605:6400:30:f82f:1516:39ae:13ec:42ab]:9000"
         ],
     ),
-    // Nickname: idideditheconfig
+    // Nickname: zieselnetwork1D
     fallback(
-        "7859749A9D823154A2EFCFB99C7490F0C8189AC3",
-        "kmEbT4VyWAkXZwwf0KfCJjzAj/3ghTN5SQXBHwk5tHE",
+        "DE8C682E26AE3C41E106E2B871B27F381C55D6F9",
+        "gdOwShlp/iyQmDCzb9c95syOeBr7Dn7uGUvjG3tXeeM",
         &[
-            "65.25.108.233:443"
+            "94.142.240.55:9004",
+            "[2001:678:10ec:2600::24]:9004"
         ],
     ),
-    // Nickname: nsaPwned
+    // Nickname: torexitams26
     fallback(
-        "0C9B3C686421C5A8C20BAA0D7369CD929F43A174",
-        "SbkbHp3bT3e5KzWairYenqUCRktY8gpDQuVYJVlKSBc",
+        "3C31562B68E46F810E5A257AFCBAAD6CDE65A35A",
+        "aMEMv14IiQUZs2P0FzHD87Pltrrv5deSZb2Dzqzxr3s",
         &[
-            "5.75.249.160:1337",
-            "[2a01:4f8:c17:ba99::1]:1337"
+            "45.66.35.46:1984",
+            "[2a09:61c0::46]:1984"
         ],
     ),
-    // Nickname: digitalsquid4
+    // Nickname: prsv
     fallback(
-        "ECB6A3F781A8B9612C4E3EF5F5AFC56E2D5D122D",
-        "bCeAbZzxtJJMZ4gVqfI3tqTcFblG3vQSvaYnncN1uiE",
+        "5C289A565DC68C73E48C6C81AACAB59FC67F5F3B",
+        "TchS0KNxnKA6DjbfIxi6SwOlzCHHG1TuoL4JNiv9SuY",
         &[
-            "45.14.135.183:9001"
+            "57.131.31.124:9200",
+            "[2001:41d0:2005:100::1f3f]:9200"
         ],
     ),
-    // Nickname: domaniharris
+    // Nickname: TheBlindAppearance
     fallback(
-        "B043C512687C04C4A3DBA9B0D2AFE2D30934BA82",
-        "PreOgGOi9TI0DmwvJ5Sjav0F2KxoP5QxzhBH10VaWZ0",
+        "E4C12BFB3AC2E6F16E4F1F34AA807D11D924E905",
+        "JGRngMfvf8D7O+topT46/yfdzkjisiOCFPRoxsHPxvQ",
         &[
-            "96.9.98.21:443"
+            "212.73.134.242:9001"
         ],
     ),
-    // Nickname: okade
+    // Nickname: StormyCloud
     fallback(
-        "EF4EE975512B4A59CD9B1BC8631A82A0D7C51897",
-        "U143OK0cDXJ0hs7uyVY5QUas9Ie5Q+f8zcRX+lILpzQ",
+        "0B34499721261A055AC5153D63F6E312FC5665F2",
+        "Ye/R18OC0PPxoW8wfiIN9FkwmbLH2R0LOoN6EnOdXKw",
         &[
-            "152.53.210.165:9001",
-            "[2a0a:4cc0:2000:cd4c::12]:9001"
+            "23.128.248.163:9001",
+            "[2602:fc05::163]:9001"
         ],
     ),
-    // Nickname: xalisoflow
+    // Nickname: theTorDoor
     fallback(
-        "6FE1A22BAC0635BA510E2EFE1249D7AA4BECBE67",
-        "Hg24YRvYn163UZkBqbGBAD+d2flQ5G2U9wM+9u1iro8",
+        "1D01B1408DC3C79589DE5EF8964CD98AAF44EDFA",
+        "c/MTM5B1iZ5gl7CV8CWlPIyU8gTJaPFo47SNPBt5BTU",
         &[
-            "64.65.1.72:443"
+            "173.249.215.160:9001"
         ],
     ),
-    // Nickname: Unnamed
+    // Nickname: Quintex465
     fallback(
-        "ACF5BCA32B6B5CD4C5A9C1F9E823245981A4C9C2",
-        "XKLTjwD0edyXY/JsHtnSt0i1ANOv4BOhYyRLKLw1rRI",
+        "4A98DD7EAEC65236B6D0D35C36310A89812B7653",
+        "WlcmJ18ERmAOI5N6zPKn2wBFvsDiBgqAi4Yp4ZXBRqc",
         &[
-            "61.220.100.193:443"
+            "204.8.96.154:447",
+            "[2620:7:6003::154]:84"
         ],
     ),
-    // Nickname: karnak
+    // Nickname: zwewwlNL1
     fallback(
-        "B9C8AA1EA320CF1BD3E0D158C3E76705A2CB9D2C",
-        "vqHH8apYuk/++jPeINtWR7A7Q3x4sst6nYl7AYVrWqw",
+        "58FC2AAB3792AC37897D34331F4F4E00341DEC0C",
+        "3d7xNhwFQMBI1oxxYJQ5wgj75Ho8ktENduwVEO7B8LQ",
         &[
-            "95.216.145.1:1066",
-            "[2a01:4f9:c010:8fb::bee]:1066"
+            "185.14.30.57:9001",
+            "[2a02:27ab:0:2::22]:9001"
         ],
     ),
-    // Nickname: vOverR
+    // Nickname: chuuwee
     fallback(
-        "B714503FA39076FC30AAE745DEBCDF2FF07C6C88",
-        "Zu0CB9jVT7GRRZMCYkKWVSChbwKTfD3mwka72kaTDho",
+        "F87D6679F806C097FCF12117B77CAF7257C896C1",
+        "0vChWUayZRSFGHrXryrY33qX80dYKr/P+A4KH1lHftU",
         &[
-            "204.111.16.69:9001"
+            "64.65.2.143:443"
         ],
     ),
-    // Nickname: depression
+    // Nickname: trina
     fallback(
-        "8DB0DC26A77F5E622BFBFAFFDFCE63948C7E3B5B",
-        "XNCP+qC5GCCA8Gt8ZNF2tXc3aQRciRS5Z2cmd9riRlM",
+        "1388632DA58A2DAB4A55254979F5F95446A222C1",
+        "6UNdwfB2Pl+eVZW/22Q47zsU7JXDtYlLm4nG2zStH4U",
         &[
-            "45.133.73.6:9001",
-            "[2a14:c380:d70:3::a]:9001"
+            "96.9.98.139:443"
         ],
     ),
-    // Nickname: travisscott
+    // Nickname: pinehollow2
     fallback(
-        "49F1E0CCF7DC6613BAB8D2EFBAF743BF4827924E",
-        "mLMwccSnInaP8jVamZfIv43lhZ5df7gjw36Bpfe3uV8",
+        "A04E27AA8947129F2B37C1EB4C26BEC3ABF6D4DE",
+        "9zvZ5R3N/QH8AfervsEJUxpK5gLAukGHlh4jL9r0HvM",
         &[
-            "64.65.62.169:443"
+            "165.140.110.209:9002"
         ],
     ),
-    // Nickname: TorRelayvjyymros
+    // Nickname: theTorDoor
     fallback(
-        "6AFE8F611B5F032AED929743B0FB56C46234DE6C",
-        "bzRnO3QM2BawldH0y4meXyqR4a/c07+mIkhO/Bw0fG4",
+        "3B6A3028A15830DA4685E5EA645D572483922D26",
+        "4/GvN9UucBGUdqDuBMlnGLrUsw2Elk1qnHZ9ZYF5UT4",
         &[
-            "147.182.191.7:9001"
+            "173.249.215.224:9001"
+        ],
+    ),
+    // Nickname: DigiGesTor1e1
+    fallback(
+        "0111BA9B604669E636FFD5B503F382A4B7AD6E80",
+        "JoimBE7eQfSAzmVOCcjszcNwiAAgfgoLlyqJDgLI3dQ",
+        &[
+            "185.195.71.244:443"
+        ],
+    ),
+    // Nickname: SNTor
+    fallback(
+        "D08660B6D70B6249A57D89BB7A8F2EA2C952BD35",
+        "OjfgDSgH8MOKTH7aCfe3b+86Jdo7f/sE481J68ty8hA",
+        &[
+            "130.89.149.57:9001",
+            "[2001:67c:2564:a120::57]:9001"
+        ],
+    ),
+    // Nickname: Quintex179
+    fallback(
+        "0BE50C74E6B56DD9407D5396C1666467DA044F71",
+        "iGTo3cjycNwz6/Q/wFSofnWUPOTsIY9ti2UKt00YwG8",
+        &[
+            "204.8.96.168:444",
+            "[2620:7:6003::168]:81"
         ],
     ),
 ]
