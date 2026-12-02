@@ -397,6 +397,22 @@ before you continue!
 
 2. [ ] Write and publish a blog post.
 
+    Make an MR against <https://gitlab.torproject.org/tpo/web/blog>,
+    adding a `content/blog/arti_VERSION_released/contents.lr`.
+    You can use the previous one as a template.
+    Invite review, as appropriate.
+
+    When it's merged, you can see the rendered form here:
+    <https://tor-www@blog.staging.torproject.net/>
+
+    If it looks OK, go to the pipeline
+    <https://gitlab.torproject.org/tpo/web/blog/-/pipelines>
+    and using the "play" icon, manually run the `deploy-prod` job.
+
+    The post should appear here:
+    <https://blog.torproject.org/category/announcements/>
+    (but won't be on the front page of `blog.torpoject.org`.)
+
 3. [ ] Close issue(s) for security patches if directed by the meta-issue.
 
     Use the "Private security patch tracking" meta-issue.
