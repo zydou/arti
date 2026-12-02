@@ -1036,7 +1036,16 @@ pub(crate) mod test {
         let channel_type = match &mode {
             ChannelMode::Client => crate::channel::ChannelType::ClientInitiator,
             #[cfg(feature = "relay")]
-            ChannelMode::Relay { .. } => crate::channel::ChannelType::RelayInitiator,
+            ChannelMode::Relay { circ_id_range, .. } => match circ_id_range {
+                crate::channel::circmap::CircIdRange::High => {
+                    crate::channel::ChannelType::RelayInitiator
+                }
+                crate::channel::circmap::CircIdRange::Low => {
+                    crate::channel::ChannelType::RelayResponder {
+                        authenticated: false,
+                    }
+                }
+            },
         };
         let (chan, reactor) = crate::channel::Channel::new(
             mode,

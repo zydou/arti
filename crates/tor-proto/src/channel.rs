@@ -561,6 +561,7 @@ impl Channel {
         R: Runtime,
     {
         use circmap::{CircIdRange, CircMap};
+        channel_mode.check_agrees_with_type(channel_type)?;
         let circid_range = match channel_mode {
             // client channels always originate here
             ChannelMode::Client => CircIdRange::High,
