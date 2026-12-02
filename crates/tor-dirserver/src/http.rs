@@ -673,125 +673,17 @@ pub(in crate::http) mod test {
 
     use super::*;
 
-    use std::{
-        io::{Cursor, Write},
-        str::FromStr,
-    };
+    use std::{io::Write, str::FromStr};
 
-    use flate2::{
-        Compression,
-        write::{DeflateDecoder, DeflateEncoder, GzEncoder},
-    };
+    use flate2::write::DeflateDecoder;
     use http::Version;
     use http_body_util::{BodyExt, Empty};
-    use lazy_static::lazy_static;
     use strum::IntoEnumIterator;
     use tokio::{
         net::{TcpListener, TcpStream},
         task,
     };
     use tokio_stream::wrappers::TcpListenerStream;
-
-    pub(in crate::http) const IDENTITY: &str = "Lorem ipsum dolor sit amet.";
-
-    lazy_static! {
-        pub(in crate::http) static ref IDENTITY_DOCID: DocumentId =
-            hex_to_docid("DD14CBBF0E74909AAC7F248A85D190AFD8DA98265CEF95FC90DFDDABEA7C2E66");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref DEFLATE_DOCID: DocumentId =
-            hex_to_docid("07564DD13A7F4A6AD98B997F2938B1CEE11F8C7F358C444374521BA54D50D05E");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref GZIP_DOCID: DocumentId =
-            hex_to_docid("1518107D3EF1EC6EAC3F3249DF26B2F845BC8226C326309F4822CAEF2E664104");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref XZ_STD_DOCID: DocumentId =
-            hex_to_docid("17416948501F8E627CC9A8F7EFE7A2F32788D53CB84A5F67AC8FD4C1B59184CF");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref X_TOR_LZMA_DOCID: DocumentId =
-            hex_to_docid("B5549F79A69113BDAF3EF0AD1D7D339D0083BC31400ECEE1B673F331CF26E239");
-    }
-
-    pub(in crate::http) fn create_test_db_pool() -> Pool<SqliteConnectionManager> {
-        let pool = database::open("").unwrap();
-        database::rw_tx(&pool, init_test_db).unwrap();
-        pool
-    }
-
-    fn hex_to_docid(s: &str) -> DocumentId {
-        let data: [u8; 32] = hex::decode(s).unwrap().try_into().unwrap();
-        data.into()
-    }
-
-    fn init_test_db(tx: &Transaction) {
-        assert_eq!(DocumentId::digest(IDENTITY.as_bytes()), *IDENTITY_DOCID);
-
-        let deflate = {
-            let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
-            encoder.write_all(IDENTITY.as_bytes()).unwrap();
-            encoder.finish().unwrap()
-        };
-        assert_eq!(DocumentId::digest(&deflate), *DEFLATE_DOCID);
-
-        let gzip = {
-            let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-            encoder.write_all(IDENTITY.as_bytes()).unwrap();
-            encoder.finish().unwrap()
-        };
-        assert_eq!(DocumentId::digest(&gzip), *GZIP_DOCID);
-
-        let xz_std = zstd::encode_all(IDENTITY.as_bytes(), 3).unwrap();
-        assert_eq!(DocumentId::digest(&xz_std), *XZ_STD_DOCID);
-
-        let mut x_tor_lzma = Vec::new();
-        lzma_rs::lzma_compress(&mut Cursor::new(IDENTITY), &mut x_tor_lzma).unwrap();
-        assert_eq!(DocumentId::digest(&x_tor_lzma), *X_TOR_LZMA_DOCID);
-
-        tx.execute(
-            sql!(
-                "
-                INSERT INTO store(docid, content) VALUES
-                (?1, ?2), -- identity
-                (?3, ?4), -- deflate
-                (?5, ?6), -- gzip
-                (?7, ?8), -- xzstd
-                (?9, ?10) -- lzma
-                "
-            ),
-            params![
-                *IDENTITY_DOCID,
-                IDENTITY.as_bytes().to_vec(),
-                *DEFLATE_DOCID,
-                deflate,
-                *GZIP_DOCID,
-                gzip,
-                *XZ_STD_DOCID,
-                xz_std,
-                *X_TOR_LZMA_DOCID,
-                x_tor_lzma
-            ],
-        )
-        .unwrap();
-
-        tx.execute(
-            sql!(
-                "
-                INSERT INTO compressed_document(algorithm, identity_docid, compressed_docid) VALUES
-                ('deflate', ?1, ?2),
-                ('gzip', ?1, ?3),
-                ('x-zstd', ?1, ?4),
-                ('x-tor-lzma', ?1, ?5)
-                "
-            ),
-            params![
-                *IDENTITY_DOCID,
-                *DEFLATE_DOCID,
-                *GZIP_DOCID,
-                *XZ_STD_DOCID,
-                *X_TOR_LZMA_DOCID
-            ],
-        )
-        .unwrap();
-    }
 
     #[test]
     fn content_encoding() {
