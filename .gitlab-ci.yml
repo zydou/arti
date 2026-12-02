@@ -906,8 +906,7 @@ cargo-semver-checks-runs:
   # When we can update cargo-semver-checks (see below), change this to $RECENT_RUST_IMAGE.
   image: "docker.io/amd64/rust:1.95.0-trixie"
   script:
-    # We are stuck on 0.49.0, see arti#2844, and update Release.md too when that's fixed.
-    - ./maint/common/via-cargo-install-in-ci cargo-semver-checks --version 0.49.0
+    - ./maint/common/via-cargo-install-in-ci cargo-semver-checks --version 0.52.0
     # saturating-time builds really quickly
     - cargo semver-checks -p saturating-time --baseline-rev=HEAD
   cache:
