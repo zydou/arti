@@ -230,7 +230,7 @@ pub fn raw_find_object<'d>(doc: &'d str, kw: &str) -> &'d str {
 /// Useful to pick a particular vote out of [`crate::testdata2::V3_STATUS_VOTES`].
 /// (The ordering there isn't stable, so `V3_STATUS_VOTES__1` is often not suitable.)
 pub fn find_vote_by_authority_id<'t>(
-    input: &ParseInput<'t>,
+    input: &'t ParseInput<'t>,
     authority_id: tor_llcrypto::pk::rsa::RsaIdentity,
 ) -> (NetworkStatusVoteUnverified, &'t str) {
     let (doc, start, end) =
