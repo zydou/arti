@@ -466,9 +466,9 @@ pub(crate) mod test {
     use tor_rtcompat::{CertifiedConn, Runtime, StreamOps};
     use web_time_compat::SystemTimeExt;
 
-    use crate::channel::{Channel, ChannelMode};
     use crate::channel::handler::test::MsgBuf;
     use crate::channel::test_utils::DummyChan;
+    use crate::channel::{Channel, ChannelMode};
     use crate::circuit::UniqId;
     use crate::relay::channel::RelayChannelAuthMaterial;
     use crate::relay::channel_provider::ChannelProvider;

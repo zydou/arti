@@ -46,7 +46,11 @@ impl ChannelProvider for NoOpChannelProvider {
     // We choose this because it's needed by the relay circuit reactor constructor.
     type BuildSpec = tor_linkspec::OwnedChanTarget;
 
-    async fn get_or_launch(self: Arc<Self>, _reactor_id: UniqId, _target: Self::BuildSpec) -> Result<Arc<Channel>> {
+    async fn get_or_launch(
+        self: Arc<Self>,
+        _reactor_id: UniqId,
+        _target: Self::BuildSpec,
+    ) -> Result<Arc<Channel>> {
         Err(tor_error::internal!("NoOpChannelProvider cannot launch channels").into())
     }
 }
