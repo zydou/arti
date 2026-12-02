@@ -38,6 +38,7 @@ use std::{
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::named_params;
+use strum::IntoEnumIterator;
 use tor_checkable::TimeBound;
 use tor_dircommon::authority::{AuthorityContacts, AuthorityContactsBuilder};
 use tor_llcrypto::pk::rsa::RsaIdentity;
@@ -259,7 +260,7 @@ pub(crate) fn test_db() -> Pool<SqliteConnectionManager> {
     let (plain_body, plain_sigs, plain_data) = current_consensus_ns();
     ConsensusMeta::<Plain>::insert(
         &tx,
-        iter::once(ContentEncoding::Identity),
+        ContentEncoding::iter(),
         (&plain_body, &plain_sigs),
         plain_data,
     )
