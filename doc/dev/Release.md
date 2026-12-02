@@ -20,7 +20,7 @@ Set the "Blocker" label on that ticket and assign it to yourself.
 We're going to use the following.
 Why not upgrade to the latest version before you start?
 
-  * `cargo-semver-checks` (to 0.49.0, not the latest; see [#2844]).
+  * `cargo-semver-checks`
   * `cargo-edit`
   * `cargo-audit`
   * `cargo-license`
@@ -123,9 +123,6 @@ to make sure we aren't going to break our users.
 5. [ ] Does `maint/semver-checks "arti-v$LAST_VERSION" | tee ../semver.log` find any issues
    not noted in our semver.md files?
    If so, add them.
-
-   Do not update to cargo-semver-checks 0.51.0; see [#2844].
-   Use `cargo install --locked cargo-semver-checks --version=0.49.0`.
 
    (Note that not every issue reported by cargo-semver-checks
    is necessarily significant.  See issue [#1983].)
