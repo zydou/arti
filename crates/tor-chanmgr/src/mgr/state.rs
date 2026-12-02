@@ -429,17 +429,6 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         Ok(())
     }
 
-    /// Remove every unusable state from the map in this state.
-    #[cfg(test)]
-    pub(crate) fn remove_unusable(&self) -> Result<()> {
-        let mut inner = self.inner.lock()?;
-        inner.channels.retain(|state| match state {
-            ChannelState::Open(ent) => ent.channel.is_usable(),
-            ChannelState::Building(_) => true,
-        });
-        Ok(())
-    }
-
     /// Request an open or pending channel to `target`. If `add_new_entry_if_not_found` is true and
     /// an open or pending channel isn't found, a new pending entry will be added and
     /// [`ChannelForTarget::NewEntry`] will be returned. This is all done as part of the same method
@@ -1184,7 +1173,7 @@ mod test {
             map.insert(ch("Fug"));
         })?;
 
-        map.remove_unusable().unwrap();
+        map.expire_channels();
 
         map.with_channels(|map| {
             assert_eq!(map.by_id(&str_to_ed("m")).len(), 0);

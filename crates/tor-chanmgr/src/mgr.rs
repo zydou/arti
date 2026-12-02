@@ -556,12 +556,6 @@ impl<CF: AbstractChannelFactory + Clone> AbstractChanMgr<CF> {
         self.channels.with_mut_builder(func);
     }
 
-    /// Remove every unusable entry from this channel manager.
-    #[cfg(test)]
-    pub(crate) fn remove_unusable_entries(&self) -> Result<()> {
-        self.channels.remove_unusable()
-    }
-
     /// Build a channel for an incoming stream. See
     /// [`ChanMgr::handle_incoming`](crate::ChanMgr::handle_incoming).
     #[cfg(feature = "relay")]
@@ -1256,7 +1250,7 @@ mod test {
             assert_ne!(ch3, ch3_new);
             assert_eq!(ch3_new.mood, 'b');
 
-            mgr.remove_unusable_entries().unwrap();
+            mgr.expire_channels();
 
             assert!(!mgr.get_nowait(&u32_to_ed(3)).is_empty());
             assert!(!mgr.get_nowait(&u32_to_ed(4)).is_empty());
