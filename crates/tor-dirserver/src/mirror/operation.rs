@@ -167,6 +167,7 @@ enum ExecError {
 }
 
 /// Fatal error token type returned by [`ExecError::disposition()`].
+#[derive(Debug)]
 struct ErrorIsFatal;
 
 impl ExecError {
