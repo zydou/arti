@@ -7,41 +7,10 @@ use crate::channel::Channel;
 use crate::circuit::UniqId;
 
 use async_trait::async_trait;
-use futures::channel::mpsc;
 
 use std::sync::Arc;
 
 use tor_linkspec::HasRelayIds;
-
-/// A channel result returned by a [`ChannelProvider`].
-pub type ChannelResult = Result<Arc<Channel>>;
-
-/// A sender for returning an outgoing relay channel
-/// requested via [`ChannelProvider::get_or_launch`].
-//
-// Note: this channel is unbounded, because the limit should be imposed
-// by the [`ChannelProvider`].
-pub struct OutboundChanSender(pub(crate) mpsc::UnboundedSender<ChannelResult>);
-
-impl OutboundChanSender {
-    /// Create a new [`OutboundChanSender`] from an [`mpsc`] sender.
-    ///
-    /// This should remain crate-private, as these senders
-    /// should only ever be created by the relay circuit reactor
-    /// to request a new outbound channel.
-    #[allow(dead_code)] // TODO(relay)
-    pub(crate) fn new(tx: mpsc::UnboundedSender<ChannelResult>) -> Self {
-        Self(tx)
-    }
-
-    /// Send the specified channel result to the requester.
-    ///
-    /// See [`ChannelProvider::get_or_launch`].
-    pub fn send(self, result: ChannelResult) {
-        // Don't care if the receiver goes away
-        let _ = self.0.unbounded_send(result);
-    }
-}
 
 /// An object that can fulfill outbound channel requests
 /// issued by the relay circuit reactor.
