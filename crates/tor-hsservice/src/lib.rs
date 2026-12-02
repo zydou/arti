@@ -1112,4 +1112,70 @@ pub(crate) mod test {
 
         drop(temp_dir); // prove that this is still live
     }
+
+    #[test]
+    fn list_expired_keys_empty_keystore() {
+        let temp_dir = test_temp_dir!();
+        let keymgr = create_keymgr(&temp_dir);
+        let nickname = HsNickname::try_from(TEST_SVC_NICKNAME.to_string()).unwrap();
+
+        // With no keys in the keystore, there is nothing that could be expired,
+        // regardless of which periods are considered relevant.
+        let expired = list_expired_keys_for_service(&[], &nickname, &keymgr).unwrap();
+        assert!(expired.is_empty());
+
+        drop(temp_dir); // prove that this is still live
+    }
+
+    #[test]
+    fn list_expired_keys_all_expired_when_no_relevant_periods() {
+        let temp_dir = test_temp_dir!();
+        let keymgr = create_keymgr(&temp_dir);
+        let nickname = HsNickname::try_from(TEST_SVC_NICKNAME.to_string()).unwrap();
+
+        let (hsid_keypair, _hsid_public) = create_hsid();
+        let period = TimePeriod::new(
+            humantime::parse_duration("24 hours").unwrap(),
+            humantime::parse_rfc3339("2023-02-09T12:00:00Z").unwrap(),
+            humantime::parse_duration("12 hours").unwrap(),
+        )
+        .unwrap();
+
+        // Insert two period-scoped keys for this service: a blinded id keypair
+        // and a descriptor signing keypair, both associated with `period`.
+        let (_pub_blinded_id, blinded_id, _subcred) =
+            HsIdKeypair::from(ed25519::ExpandedKeypair::from(hsid_keypair))
+                .compute_blinded_key(period)
+                .unwrap();
+        let blind_id_key_spec = BlindIdKeypairSpecifier::new(nickname.clone(), period);
+        keymgr
+            .insert(blinded_id, &blind_id_key_spec, Default::default(), true)
+            .unwrap();
+
+        let hs_desc_sign_key_spec = DescSigningKeypairSpecifier::new(nickname.clone(), period);
+        let mut rng = FakeEntropicRng(testing_rng());
+        let hs_desc_sign = keymgr
+            .get_or_generate::<HsDescSigningKeypair>(
+                &hs_desc_sign_key_spec,
+                Default::default(),
+                &mut rng,
+            )
+            .unwrap();
+        keymgr
+            .insert(
+                hs_desc_sign,
+                &hs_desc_sign_key_spec,
+                Default::default(),
+                true,
+            )
+            .unwrap();
+
+        // `relevant_periods.iter().all(..)` is `true` for an empty slice, so with
+        // no relevant periods every period-scoped key is reported as expired.
+        // The (non-period-scoped) HsId key, if any, must not be counted.
+        let expired = list_expired_keys_for_service(&[], &nickname, &keymgr).unwrap();
+        assert_eq!(expired.len(), 2);
+
+        drop(temp_dir); // prove that this is still live
+    }
 }
