@@ -121,6 +121,10 @@ but you should make a judgement about timing.
 Small things that are easily replaced can be deprecated quickly.
 
 Everything should be mentioned in `semver.md`.
+Actual feature removal, and removal from `full`, are breaking changes,
+and for non-`0.x` crates can only be done on a major release.
+In such cases you may need to postpone the removal,
+and file a ticket with the `Breaking` label instead.
 
 Often you will find that the `README.md`'s description of the existing
 situation is poor, incomplete, our out of date.  If so you should fix
