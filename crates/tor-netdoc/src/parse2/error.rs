@@ -259,7 +259,7 @@ define_derive_deftly! {
     /// Bespoke derives for `ErrorProblem`
     ///
     /// Currently, provides the `column` function.
-    ErrorProblem:
+    ErrorProblem emit_use_stmt, beta_deftly:
 
     impl ErrorProblem {
         /// Obtain the `column` of this error
@@ -279,7 +279,6 @@ define_derive_deftly! {
         }
     }
 }
-use derive_deftly_template_ErrorProblem;
 
 impl From<UnexpectedArgument> for ErrorProblem {
     fn from(ua: UnexpectedArgument) -> ErrorProblem {
