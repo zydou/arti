@@ -17,7 +17,7 @@ derive_deftly::define_derive_deftly! {
     ///
     ///  * **`#[deftly(only_run_once)]`** (toplevel):
     ///    Whether the `run()` function should only run `run_inner_fn` once
-    export CircuitReactor expect items:
+    export CircuitReactor expect items, emit_use_stmt pub(crate), beta_deftly:
 
     impl<$tgens> $ttype where
         $twheres
@@ -71,5 +71,3 @@ derive_deftly::define_derive_deftly! {
         }
     }
 }
-
-pub(crate) use derive_deftly_template_CircuitReactor;
