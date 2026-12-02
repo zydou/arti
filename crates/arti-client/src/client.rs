@@ -6,7 +6,7 @@
 //! [`TorClient::connect`].
 
 #[cfg(feature = "rpc")]
-use {tor_rpcbase::templates::*};
+use tor_rpcbase::templates::*;
 
 use crate::address::{IntoTorAddr, ResolveInstructions, StreamInstructions};
 
