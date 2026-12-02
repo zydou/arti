@@ -64,6 +64,7 @@ mod mgr;
 mod testing;
 pub mod transport;
 
+use derive_deftly::Deftly;
 use futures::StreamExt;
 use futures::select_biased;
 use std::result::Result as StdResult;
@@ -117,6 +118,8 @@ use tor_rtcompat::scheduler::{TaskHandle, TaskSchedule};
 /// certain amount of time. (Currently this interval is chosen randomly from
 /// between 180-270 seconds, but this is an implementation detail that may change
 /// in the future.)
+#[derive(Deftly)]
+#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
 pub struct ChanMgr<R: Runtime> {
     /// Internal channel manager object that does the actual work.
     ///

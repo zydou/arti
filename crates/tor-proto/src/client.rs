@@ -110,12 +110,12 @@ impl Conversation<'_> {
 /// Some API calls are for single path and some for multi path. A check with the underlying reactor
 /// is done preventing for instance multi path calls to be used on a single path. Top level types
 /// should prevent this and thus this object should never be used directly.
-#[derive(Debug)]
+#[derive(Debug, Deftly)]
 #[cfg_attr(
     feature = "rpc",
-    derive(derive_deftly::Deftly),
     derive_deftly(tor_rpcbase::templates::Object)
 )]
+#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
 #[allow(dead_code)] // TODO(conflux)
 pub struct ClientTunnel {
     /// The underlying handle to the reactor.
