@@ -6,7 +6,7 @@
 //! [`TorClient::connect`].
 
 #[cfg(feature = "rpc")]
-use {derive_deftly::Deftly, tor_rpcbase::templates::*};
+use {tor_rpcbase::templates::*};
 
 use crate::address::{IntoTorAddr, ResolveInstructions, StreamInstructions};
 
@@ -57,6 +57,7 @@ use tor_keymgr::{ArtiNativeKeystore, KeyMgr, KeyMgrBuilder, config::ArtiKeystore
 #[cfg(feature = "ephemeral-keystore")]
 use tor_keymgr::ArtiEphemeralKeystore;
 
+use derive_deftly::Deftly;
 use futures::StreamExt as _;
 use futures::lock::Mutex as AsyncMutex;
 use std::net::IpAddr;
@@ -94,12 +95,13 @@ use tor_persist::TestingStateMgr as UsingStateMgr;
 /// to create a new `TorClient` whose stream will not share circuits with any other Tor client.
 ///
 /// This ObjectID for this object can be used as the target of a SOCKS stream.
+#[derive(Deftly)]
 #[cfg_attr(
     feature = "rpc",
-    derive(Deftly),
     derive_deftly(Object),
     deftly(rpc(expose_outside_of_session))
 )]
+#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
 pub struct TorClient<R: Runtime> {
     /// Default isolation token for streams through this client.
     ///
