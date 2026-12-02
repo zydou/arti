@@ -578,6 +578,7 @@ where
 ///  -8e      32 MiB       8      370 MiB   33 MiB
 ///  -9e      64 MiB       8      674 MiB   65 MiB
 /// ```
+#[cfg(feature = "xz")]
 const LZMA_DICT_MEM_LIMIT: u64 = 1 << 24; // 16 MiB
 
 /// Helper: Return a boxed decoder object that wraps the stream  $s.
