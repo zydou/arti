@@ -685,6 +685,7 @@ pub(in crate::http) mod test {
     use http::Version;
     use http_body_util::{BodyExt, Empty};
     use lazy_static::lazy_static;
+    use strum::IntoEnumIterator;
     use tokio::{
         net::{TcpListener, TcpStream},
         task,
@@ -947,25 +948,40 @@ pub(in crate::http) mod test {
     }
 
     #[test]
-    #[ignore] // // TODO DIRMIRROR test is broken, fails after cargo update
     fn map_encoding() {
-        let pool = create_test_db_pool();
+        let pool = testdata2::test_db();
 
-        let data = [
-            (ContentEncoding::Identity, *IDENTITY_DOCID),
-            (ContentEncoding::Deflate, *DEFLATE_DOCID),
-            (ContentEncoding::Gzip, *GZIP_DOCID),
-            (ContentEncoding::XZstd, *XZ_STD_DOCID),
-            (ContentEncoding::XTorLzma, *X_TOR_LZMA_DOCID),
-        ];
+        let identity = testdata2::current_consensus_ns().2;
+        let identity_docid = DocumentId::digest(identity.as_bytes());
 
         database::read_tx(&pool, |tx| {
-            for (encoding, compressed_docid) in data {
+            for encoding in ContentEncoding::iter() {
                 println!("{encoding}");
-                assert_eq!(
-                    HttpServer::map_encoding(tx, *IDENTITY_DOCID, encoding).unwrap(),
-                    compressed_docid
-                );
+                let compressed_docid =
+                    HttpServer::map_encoding(tx, identity_docid, encoding).unwrap();
+
+                // If the ContentEncoding is identity, we will not find it in
+                // compressed_document, instead just assert whether it returned
+                // the identity docid as it was passed.
+                if encoding == ContentEncoding::Identity {
+                    assert_eq!(compressed_docid, identity_docid);
+                    continue;
+                }
+
+                let algo = tx
+                    .query_one(
+                        sql!(
+                            "
+                            SELECT algorithm
+                            FROM compressed_document
+                            WHERE compressed_docid = ?1
+                            "
+                        ),
+                        params![compressed_docid],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .unwrap();
+                assert_eq!(algo, encoding.to_string());
             }
         })
         .unwrap();
