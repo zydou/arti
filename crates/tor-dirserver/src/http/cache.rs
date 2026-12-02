@@ -128,33 +128,39 @@ mod test {
     #![allow(clippy::needless_pass_by_value)]
     #![allow(clippy::string_slice)] // See arti#2571
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
-    use crate::database;
+    use crate::{database, testdata2};
 
-    use super::super::test::*;
     use super::*;
 
     #[test]
-    #[ignore] // // TODO DIRMIRROR test is broken, fails after cargo update
     fn store_cache() {
-        let pool = create_test_db_pool();
+        let pool = testdata2::test_db();
         let cache = StoreCache::new();
+
+        fn identity() -> String {
+            testdata2::current_consensus_ns().2.to_string()
+        }
+
+        fn identity_docid() -> DocumentId {
+            DocumentId::digest(identity().as_bytes())
+        }
 
         database::read_tx(&pool, |tx| {
             // Obtain the lipsum entry.
-            let entry = cache.get(tx, *IDENTITY_DOCID).unwrap();
-            assert_eq!(entry.as_ref(), IDENTITY.as_bytes());
+            let entry = cache.get(tx, identity_docid()).unwrap();
+            assert_eq!(entry.as_ref(), identity().as_bytes());
             assert_eq!(Arc::strong_count(&entry), 1);
 
             // Obtain the lipsum entry again but ensure it is not copied in memory.
-            let entry2 = cache.get(tx, *IDENTITY_DOCID).unwrap();
+            let entry2 = cache.get(tx, identity_docid()).unwrap();
             assert_eq!(Arc::strong_count(&entry), 2);
             assert_eq!(Arc::as_ptr(&entry), Arc::as_ptr(&entry2));
             assert_eq!(entry, entry2);
 
             // Perform a garbage collection and ensure that entry is not removed.
-            assert!(cache.data.lock().unwrap().contains_key(&IDENTITY_DOCID));
+            assert!(cache.data.lock().unwrap().contains_key(&identity_docid()));
             cache.gc();
-            assert!(cache.data.lock().unwrap().contains_key(&IDENTITY_DOCID));
+            assert!(cache.data.lock().unwrap().contains_key(&identity_docid()));
 
             // Now drop entry and entry2 and perform the gc again.
             let weak_entry = Arc::downgrade(&entry);
@@ -164,7 +170,7 @@ mod test {
             assert_eq!(weak_entry.strong_count(), 0);
 
             // The strong count zero should already make it impossible to access the element ...
-            assert!(!cache.data.lock().unwrap().contains_key(&IDENTITY_DOCID));
+            assert!(!cache.data.lock().unwrap().contains_key(&identity_docid()));
             // ... but it should not reduce the total size of the hash map ...
             assert_eq!(cache.data.lock().unwrap().len(), 1);
             cache.gc();
