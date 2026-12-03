@@ -273,7 +273,7 @@ impl<R: Runtime> DirProvider for Arc<DirMgr<R>> {
 ///     data from the network and updating the directory with new
 ///     directory information.
 #[derive(Deftly)]
-#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct DirMgr<R: Runtime> {
     /// Configuration information: where to find directories, how to
     /// validate them, and so on.

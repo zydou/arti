@@ -708,7 +708,7 @@ macro_rules! assert_val_impl_trait {
     }};
 }
 
-// ------------------------------ UnconditionallySendSync ------------------------------
+// ------------------------------ EnsureAlwaysSendSync ------------------------------
 
 define_derive_deftly! {
     /// Assure `Send` and `Sync`, avoiding compiler recursion
@@ -774,7 +774,7 @@ define_derive_deftly! {
     /// That impl is proved sound, once.
     ///
     /// ### Usage
-    export UnconditionallySendSync expect items, beta_deftly:
+    export EnsureAlwaysSendSync expect items, beta_deftly:
 
     ${define M { ::std::marker }}
 
@@ -811,12 +811,12 @@ const _: () = {
 
     // error[E0277]: `Cell<()>` cannot be shared between threads safely
     #[derive(derive_deftly::Deftly)]
-    #[derive_deftly(UnconditionallySendSync)]
+    #[derive_deftly(EnsureAlwaysSendSync)]
     struct K(std::cell::Cell<()>);
 
     // error[E0277]: `U` cannot be shared between threads safely
     #[derive(derive_deftly::Deftly)]
-    #[derive_deftly(UnconditionallySendSync)]
+    #[derive_deftly(EnsureAlwaysSendSync)]
     struct G<U>(U);
 };
 
@@ -853,7 +853,7 @@ mod test {
     }
 
     #[derive(Deftly)]
-    #[derive_deftly(UnconditionallySendSync)]
+    #[derive_deftly(EnsureAlwaysSendSync)]
     #[allow(unused)]
     enum SendSyncGenerics<T: Send + Sync, U>
     where

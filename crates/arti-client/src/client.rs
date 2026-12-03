@@ -101,7 +101,7 @@ use tor_persist::TestingStateMgr as UsingStateMgr;
     derive_deftly(Object),
     deftly(rpc(expose_outside_of_session))
 )]
-#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct TorClient<R: Runtime> {
     /// Default isolation token for streams through this client.
     ///

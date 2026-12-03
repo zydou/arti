@@ -118,7 +118,7 @@ use tor_rtcompat::scheduler::{TaskHandle, TaskSchedule};
 /// between 180-270 seconds, but this is an implementation detail that may change
 /// in the future.)
 #[derive(Deftly)]
-#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct ChanMgr<R: Runtime> {
     /// Internal channel manager object that does the actual work.
     ///

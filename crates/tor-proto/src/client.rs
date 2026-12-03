@@ -112,7 +112,7 @@ impl Conversation<'_> {
 /// should prevent this and thus this object should never be used directly.
 #[derive(Debug, Deftly)]
 #[cfg_attr(feature = "rpc", derive_deftly(tor_rpcbase::templates::Object))]
-#[derive_deftly(tor_basic_utils::UnconditionallySendSync)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 #[allow(dead_code)] // TODO(conflux)
 pub struct ClientTunnel {
     /// The underlying handle to the reactor.
