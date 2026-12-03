@@ -382,10 +382,9 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                 // TODO DIRMIRROR: This appears to be prone to copy and paste
                 // errors, we should do something about it, as in macros and/or
                 // traits.
-                let (missing_routers, missing_micros, missing_extras) = (
+                let (missing_routers, missing_micros) = (
                     consensus.missing_routers(tx, futile.routers.refused(), Some(1))?,
                     consensus.missing_micros(tx, futile.micros.refused(), Some(1))?,
-                    consensus.missing_extras(tx, futile.extras.refused(), Some(1))?,
                 );
 
                 if *ttl <= now {
@@ -399,7 +398,6 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                     State::FetchConsensus
                 } else if missing_routers.is_empty()
                     && missing_micros.is_empty()
-                    && missing_extras.is_empty()
                 {
                     // All queues are empty, meaning we are done, until ttl
                     // ends.
@@ -1332,9 +1330,6 @@ struct FutileDescriptors {
     /// The futile router descriptors.
     routers: FutileDescriptorSet<Sha1>,
 
-    /// The futile extra-infos.
-    extras: FutileDescriptorSet<Sha1>,
-
     /// The futile micro descriptors.
     micros: FutileDescriptorSet<Sha256>,
 }
@@ -1534,12 +1529,6 @@ mod test {
                     assert_eq!(
                         consensus.missing_routers(tx, iter::empty(), None).unwrap(),
                         HashSet::from([relay_to_remove])
-                    );
-                    assert!(
-                        consensus
-                            .missing_extras(tx, iter::empty(), None)
-                            .unwrap()
-                            .is_empty()
                     );
                     assert!(
                         consensus
