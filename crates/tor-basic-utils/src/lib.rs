@@ -813,6 +813,11 @@ const _: () = {
     #[derive(derive_deftly::Deftly)]
     #[derive_deftly(UnconditionallySendSync)]
     struct K(std::cell::Cell<()>);
+
+    // error[E0277]: `U` cannot be shared between threads safely
+    #[derive(derive_deftly::Deftly)]
+    #[derive_deftly(UnconditionallySendSync)]
+    struct G<U>(U);
 };
 
 // ----------------------------------------------------------------------
