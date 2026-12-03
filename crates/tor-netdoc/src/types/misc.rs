@@ -869,7 +869,10 @@ mod ignored_impl {
     impl ObjectSetMethods for P2MultiplicitySelector<NotPresent> {
         type Field = NotPresent;
         type Each = NotPresentEachValue;
-        fn resolve_option(self, _found: Option<NotPresentEachValue>) -> Result<NotPresent, EP> {
+        fn resolve_option(
+            self,
+            _found: Option<NotPresentEachValue>,
+        ) -> Result<NotPresent, EP> {
             Ok(NotPresent)
         }
         fn debug_core(self) -> &'static str {
@@ -927,7 +930,10 @@ mod ignored_impl {
     impl ObjectSetMethods for P2MultiplicitySelector<Ignored> {
         type Field = Ignored;
         type Each = Ignored;
-        fn resolve_option(self, _found: Option<Ignored>) -> Result<Ignored, EP> {
+        fn resolve_option(
+            self,
+            _found: Option<Ignored>
+        ) -> Result<Ignored, EP> {
             Ok(Ignored)
         }
         fn debug_core(self) -> &'static str {

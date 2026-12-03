@@ -525,7 +525,10 @@ pub trait ObjectSetMethods: Copy + Sized {
     type Field: Sized;
 
     /// Parse zero or more argument(s) into `Self::Field`.
-    fn resolve_option(self, found: Option<Self::Each>) -> Result<Self::Field, EP>;
+    fn resolve_option(
+        self,
+        found: Option<Self::Each>,
+    ) -> Result<Self::Field, EP>;
 
     /// Multiplicity representation for `#[deftly(netdoc(debug))]` output, core
     ///
@@ -559,7 +562,10 @@ pub trait ObjectSetMethods: Copy + Sized {
 impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
     type Field = Option<T>;
     type Each = T;
-    fn resolve_option(self, found: Option<Self::Each>) -> Result<Self::Field, EP> {
+    fn resolve_option(
+        self,
+        found: Option<Self::Each>,
+    ) -> Result<Self::Field, EP> {
         Ok(found)
     }
     fn debug_core(self) -> &'static str {
@@ -569,7 +575,10 @@ impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
 impl<T> ObjectSetMethods for &MultiplicitySelector<T> {
     type Field = T;
     type Each = T;
-    fn resolve_option(self, found: Option<Self::Each>) -> Result<Self::Field, EP> {
+    fn resolve_option(
+        self,
+        found: Option<Self::Each>,
+    ) -> Result<Self::Field, EP> {
         found.ok_or(EP::MissingObject)
     }
     fn debug_core(self) -> &'static str {
