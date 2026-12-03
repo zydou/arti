@@ -292,7 +292,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             // The reason we don't check that here is because stream_rx multiplexes stream data
             // from all hops, and we have no way of knowing which hop will want to send us stream
             // data next, and therefore we can't know which hop's CC object to use
-            Ok(self.stream_rx.next().await.map(CircuitEvent::Send))
+            Ok(self.stream_rx.next().await.map(CircuitEvent::SendStreamMsg))
         });
 
         //  2. the stream of commands coming from the DecryptingReactor
@@ -318,7 +318,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             self.inner
                 .await_inner_events()
                 .await
-                .map(|msg| Some(CircuitEvent::Cell(msg)))
+                .map(|msg| Some(CircuitEvent::SendChanMsg(msg)))
         });
 
         let poll_all = async move {
@@ -368,7 +368,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 let msg = res.ok_or_else(|| ReactorError::Shutdown)?;
                 if let Some(new_msg) = self.handle_msg(msg)? {
                     let mut events = <PollAll::<_, _> as Future>::Output::new();
-                    events.push(Ok(Some(CircuitEvent::Send(new_msg))));
+                    events.push(Ok(Some(CircuitEvent::SendStreamMsg(new_msg))));
                     events
                 } else {
                     return Ok(());
@@ -596,11 +596,11 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         use CircuitEvent::*;
 
         match event {
-            Cell(cell) => {
+            SendChanMsg(cell) => {
                 self.send_chan_msg(cell, None).await?;
                 Ok(())
             }
-            Send(msg) => {
+            SendStreamMsg(msg) => {
                 let ReadyStreamMsg {
                     hop,
                     relay_cell_format,
@@ -840,12 +840,12 @@ impl<E: EncryptingReactorInner> Drop for EncryptingReactor<E> {
 /// A circuit event that must be handled by the [`EncryptingReactor`].
 enum CircuitEvent {
     /// We received a cell that needs to be written to the network.
-    Cell(AnyChanMsg),
+    SendChanMsg(AnyChanMsg),
     /// A stream has a RELAY cell that needs
     /// to be packaged and written to our Tor channel.
     ///
     /// (The message is client-bound if we are a relay, or exit-bound if we are a client).
-    Send(ReadyStreamMsg),
+    SendStreamMsg(ReadyStreamMsg),
     /// We received a cell from the DecryptingReactor that we need to handle.
     ///
     /// This might be
