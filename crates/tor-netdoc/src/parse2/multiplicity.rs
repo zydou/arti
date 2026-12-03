@@ -113,7 +113,11 @@ pub trait ItemSetMethods: Copy + Sized {
     fn can_accumulate(self, acc: &Option<Self::Field>) -> Result<(), EP>;
 
     /// Accumulate one value into the accumulator.
-    fn accumulate(self, acc: &mut Option<Self::Field>, one: Self::Each) -> Result<(), EP>;
+    fn accumulate(
+        self,
+        acc: &mut Option<Self::Field>,
+        one: Self::Each,
+    ) -> Result<(), EP>;
 
     /// Multiplicity representation for `#[deftly(netdoc(debug))]` output, core
     ///
@@ -212,7 +216,11 @@ impl<T> ItemSetMethods for MultiplicitySelector<Vec<T>> {
         acc.get_or_insert_default().push(item);
         Ok(())
     }
-    fn finish(self, acc: Option<Vec<T>>, _keyword: &'static str) -> Result<Vec<T>, EP> {
+    fn finish(
+        self,
+        acc: Option<Vec<T>>,
+        _keyword: &'static str,
+    ) -> Result<Vec<T>, EP> {
         Ok(acc.unwrap_or_default())
     }
     fn debug_core(self) -> &'static str {
@@ -223,10 +231,17 @@ impl<T> ItemSetMethods for MultiplicitySelector<RetainedOrderVec<T>> {
     type Each = T;
     type Field = RetainedOrderVec<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _acc: &Option<RetainedOrderVec<T>>) -> Result<(), EP> {
+    fn can_accumulate(
+        self,
+        _acc: &Option<RetainedOrderVec<T>>,
+    ) -> Result<(), EP> {
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<RetainedOrderVec<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(
+        self,
+        acc: &mut Option<RetainedOrderVec<T>>,
+        item: T,
+    ) -> Result<(), EP> {
         acc.get_or_insert_default().0.push(item);
         Ok(())
     }
@@ -248,13 +263,21 @@ impl<T: Ord> ItemSetMethods for MultiplicitySelector<BTreeSet<T>> {
     fn can_accumulate(self, _acc: &Option<BTreeSet<T>>) -> Result<(), EP> {
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<BTreeSet<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(
+        self,
+        acc: &mut Option<BTreeSet<T>>,
+        item: T,
+    ) -> Result<(), EP> {
         if !acc.get_or_insert_default().insert(item) {
             return Err(EP::ItemRepeated);
         }
         Ok(())
     }
-    fn finish(self, acc: Option<BTreeSet<T>>, _keyword: &'static str) -> Result<BTreeSet<T>, EP> {
+    fn finish(
+        self,
+        acc: Option<BTreeSet<T>>,
+        _keyword: &'static str,
+    ) -> Result<BTreeSet<T>, EP> {
         Ok(acc.unwrap_or_default())
     }
     fn debug_core(self) -> &'static str {
@@ -272,12 +295,20 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
         Ok(())
     }
     // We always have None, or Some(Some(_))
-    fn accumulate(self, acc: &mut Option<Option<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(
+        self,
+        acc: &mut Option<Option<T>>,
+        item: T,
+    ) -> Result<(), EP> {
         self.can_accumulate(acc)?;
         *acc = Some(Some(item));
         Ok(())
     }
-    fn finish(self, acc: Option<Option<T>>, _keyword: &'static str) -> Result<Option<T>, EP> {
+    fn finish(
+        self,
+        acc: Option<Option<T>>,
+        _keyword: &'static str,
+    ) -> Result<Option<T>, EP> {
         Ok(acc.flatten())
     }
     fn debug_core(self) -> &'static str {

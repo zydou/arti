@@ -274,7 +274,10 @@ define_derive_deftly_module! {
             ${select1
               F_INTRO {}
               any(F_NORMAL, F_SIGNATURE) {
-                  let $fpatname = $F_SELECTOR.finish($fpatname, $F_KEYWORD_REPORT)?;
+                  let $fpatname = $F_SELECTOR.finish(
+                      $fpatname,
+                      $F_KEYWORD_REPORT,
+                  )?;
               }
               F_FLATTEN {
                   let $fpatname = <$ftype as NetdocParseableFields>::finish(

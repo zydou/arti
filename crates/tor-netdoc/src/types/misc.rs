@@ -802,10 +802,18 @@ mod ignored_impl {
         fn can_accumulate(self, _acc: &Option<NotPresent>) -> Result<(), EP> {
             Ok(())
         }
-        fn accumulate(self, _: &mut Option<NotPresent>, _: NotPresentEachValue) -> Result<(), EP> {
+        fn accumulate(
+            self,
+            _: &mut Option<NotPresent>,
+            _: NotPresentEachValue,
+        ) -> Result<(), EP> {
             Ok(())
         }
-        fn finish(self, _acc: Option<NotPresent>, _: &'static str) -> Result<NotPresent, EP> {
+        fn finish(
+            self,
+            _acc: Option<NotPresent>,
+            _: &'static str,
+        ) -> Result<NotPresent, EP> {
             Ok(NotPresent)
         }
         fn debug_core(self) -> &'static str {
