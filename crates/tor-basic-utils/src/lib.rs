@@ -795,7 +795,7 @@ define_derive_deftly! {
         unsafe ${impl $M::Sync} {}
 
         fn _check_field<T: $M::Send + $M::Sync>() {}
-        fn _check_whole<$tgens>() {
+        fn _check_whole<$tgens>() where $twheres {
             $(
                 _check_field::<$ftype>();
             )
