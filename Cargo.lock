@@ -459,6 +459,7 @@ dependencies = [
  "tor-proto",
  "tor-protover",
  "tor-relay-crypto",
+ "tor-relay-stats",
  "tor-rtcompat",
  "tor-rtmock",
  "tor-units",
@@ -8556,6 +8557,16 @@ dependencies = [
  "tor-linkspec",
  "tor-netdir",
  "tor-netdoc",
+]
+
+[[package]]
+name = "tor-relay-stats"
+version = "0.49.0"
+dependencies = [
+ "tor-async-utils",
+ "tor-rtcompat",
+ "tor-rtmock",
+ "web-time-compat",
 ]
 
 [[package]]

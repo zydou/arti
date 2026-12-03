@@ -25,6 +25,7 @@ use tor_dircommon::authority::AuthorityContacts;
 use tor_dirpublish::{Publisher, http::DirectHttpUploader};
 use tor_netdir::{DirEvent, NetDirProvider};
 use tor_netdoc::types::{ContactInfo, Nickname};
+use tor_relay_stats::bwhist::BwHistory;
 use tor_rtcompat::{DynTimeProvider, Runtime, SleepProvider as _};
 use web_time_compat::Instant;
 
@@ -75,6 +76,8 @@ pub(crate) struct RouterDescInfo {
     pub(crate) advertise: config::Advertise,
     /// The bandwidth rate limiting configuration.
     pub(crate) bandwidth: config::BandwidthConfig,
+    /// The bandwidth history from which we get our observed bandwidth.
+    pub(crate) bw_history: Arc<BwHistory>,
 }
 
 /// Background task that builds and publishes the relay's descriptor.

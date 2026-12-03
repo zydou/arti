@@ -11,11 +11,12 @@ use std::borrow::Cow;
 use std::io::Error;
 use std::num::NonZero;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 
 use tor_rtcompat::{CertifiedConn, StreamOps};
 
-use super::DirectionState;
+use super::{DirectionState, IoObserver};
 use crate::bw_pool::BandwidthAcquirer;
 
 /// An [`AsyncRead`] and [`AsyncWrite`] wrapper that rate limits each direction of a single
@@ -25,6 +26,8 @@ use crate::bw_pool::BandwidthAcquirer;
 ///
 /// A connection built with [`Self::unlimited`] is not rate limited and forwards
 /// everything to the underlying stream.
+///
+/// An [`IoObserver`] can be set with [`Self::with_observer`], rate limited or not.
 #[derive(Debug)]
 #[pin_project]
 pub struct GlobalRateLimitedConn<S> {
@@ -35,6 +38,8 @@ pub struct GlobalRateLimitedConn<S> {
     read_state: Option<DirectionState>,
     /// Rate-limiting state for the write direction. `None` means unlimited.
     write_state: Option<DirectionState>,
+    /// Told about the bytes of each successful IO, if set.
+    observer: Option<Arc<dyn IoObserver>>,
 }
 
 impl<S> GlobalRateLimitedConn<S> {
@@ -55,6 +60,7 @@ impl<S> GlobalRateLimitedConn<S> {
             inner,
             read_state: Some(DirectionState::new(read_acquirer, max_chunk)),
             write_state: Some(DirectionState::new(write_acquirer, max_chunk)),
+            observer: None,
         }
     }
 
@@ -64,7 +70,14 @@ impl<S> GlobalRateLimitedConn<S> {
             inner,
             read_state: None,
             write_state: None,
+            observer: None,
         }
+    }
+
+    /// Set the `observer` that is told about the bytes of each successful IO.
+    pub fn with_observer(mut self, observer: Arc<dyn IoObserver>) -> Self {
+        self.observer = Some(observer);
+        self
     }
 }
 
@@ -78,10 +91,14 @@ where
         buf: &mut [u8],
     ) -> Poll<Result<usize, Error>> {
         let this = self.project();
-        match this.read_state {
+        let res = match this.read_state {
             Some(state) => super::reader::poll_read_limited(this.inner, state, cx, buf),
             None => this.inner.poll_read(cx, buf),
+        };
+        if let (Poll::Ready(Ok(n)), Some(observer)) = (&res, this.observer.as_ref()) {
+            observer.note_read(super::to_u64(*n));
         }
+        res
     }
 }
 
@@ -95,10 +112,14 @@ where
         buf: &[u8],
     ) -> Poll<Result<usize, Error>> {
         let this = self.project();
-        match this.write_state {
+        let res = match this.write_state {
             Some(state) => super::writer::poll_write_limited(this.inner, state, cx, buf),
             None => this.inner.poll_write(cx, buf),
+        };
+        if let (Poll::Ready(Ok(n)), Some(observer)) = (&res, this.observer.as_ref()) {
+            observer.note_written(super::to_u64(*n));
         }
+        res
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Error>> {

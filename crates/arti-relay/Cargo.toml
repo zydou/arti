@@ -30,6 +30,7 @@ full = [
     "tor-proto/full",
     "tor-protover/full",
     "tor-relay-crypto/full",
+    "tor-relay-stats/full",
     "tor-rtcompat/full",
     "tor-memquota/full",
     "tor-config-path/full",
@@ -137,6 +138,7 @@ tor-persist = { path = "../tor-persist", version = "0.49.0", features = ["state-
 tor-proto = { path = "../tor-proto", version = "0.49.0", features = ["tokio"] }
 tor-protover = { path = "../tor-protover", version = "0.49.0" }
 tor-relay-crypto = { path = "../tor-relay-crypto", version = "0.49.0" }
+tor-relay-stats = { path = "../tor-relay-stats", version = "0.49.0" }
 tor-rtcompat = { path = "../tor-rtcompat", version = "0.49.0", features = ["rustls", "tokio", "tls-server"] }
 tor-units = { path = "../tor-units", version = "0.49.0" }
 tracing = "0.1.44"

@@ -24,6 +24,16 @@ use std::task::{Context, Poll, ready};
 
 use crate::bw_pool::{BandwidthAcquirer, Permit};
 
+/// An observer of the IO of a [`GlobalRateLimitedConn`].
+///
+/// The observer is notified for successful read and write.
+pub trait IoObserver: std::fmt::Debug + Send + Sync {
+    /// Note that `n` bytes were read.
+    fn note_read(&self, n: u64);
+    /// Note that `n` bytes were written.
+    fn note_written(&self, n: u64);
+}
+
 /// Convert a `usize` to `u64`. Infallible on every platform we support.
 fn to_u64(x: usize) -> u64 {
     x.try_into().expect("failed usize to u64 conversion")

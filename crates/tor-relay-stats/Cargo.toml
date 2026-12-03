@@ -1,0 +1,27 @@
+[package]
+name = "tor-relay-stats"
+version = "0.49.0"
+authors = ["The Tor Project, Inc."]
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+homepage = "https://gitlab.torproject.org/tpo/core/arti/-/wikis/home"
+description = "Statistics and history that a Tor relay keeps about itself"
+keywords = ["tor", "arti", "relay"]
+categories = ["network-programming"]
+repository = "https://gitlab.torproject.org/tpo/core/arti.git/"
+
+[features]
+default = []
+full = ["tor-async-utils/full", "tor-rtcompat/full", "web-time-compat/full"]
+
+[dependencies]
+tor-async-utils = { path = "../tor-async-utils", version = "0.49.0" }
+tor-rtcompat = { path = "../tor-rtcompat", version = "0.49.0" }
+web-time-compat = { path = "../web-time-compat", version = "0.3.0" }
+
+[dev-dependencies]
+tor-rtmock = { path = "../tor-rtmock", version = "0.49.0" }
+
+[package.metadata.docs.rs]
+all-features = true

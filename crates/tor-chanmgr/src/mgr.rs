@@ -20,9 +20,12 @@ use tracing::{instrument, trace};
 
 #[cfg(feature = "relay")]
 use {
-    safelog::Sensitive, std::net::SocketAddr, std::num::NonZero,
+    safelog::Sensitive,
+    std::net::SocketAddr,
+    std::num::NonZero,
     tor_async_utils::bw_pool::BandwidthPool,
-    tor_async_utils::global_rate_limit::GlobalRateLimitedConn, tor_proto::RelayChannelAuthMaterial,
+    tor_async_utils::global_rate_limit::{GlobalRateLimitedConn, IoObserver},
+    tor_proto::RelayChannelAuthMaterial,
 };
 
 mod select;
@@ -136,6 +139,9 @@ pub struct ChanMgrConfig {
     /// Bandwidth pools shared by all channels for global rate limiting.
     #[cfg(feature = "relay")]
     pub(crate) bw_pools: Option<ChannelBandwidthPools>,
+    /// Observer told about the bytes read and written by all channels.
+    #[cfg(feature = "relay")]
+    pub(crate) io_observer: Option<Arc<dyn IoObserver>>,
     /// Allow outgoing relay channels to all addresses, including local and private
     /// addresses.
     #[cfg(feature = "relay")]
@@ -154,6 +160,8 @@ impl ChanMgrConfig {
             my_addrs: Vec::new(),
             #[cfg(feature = "relay")]
             bw_pools: None,
+            #[cfg(feature = "relay")]
+            io_observer: None,
             #[cfg(feature = "relay")]
             allow_any_addrs: false,
         }
@@ -187,6 +195,13 @@ impl ChanMgrConfig {
     #[cfg(feature = "relay")]
     pub fn with_bandwidth_pools(mut self, read: BandwidthPool, write: BandwidthPool) -> Self {
         self.bw_pools = Some(ChannelBandwidthPools { read, write });
+        self
+    }
+
+    /// Set the observer told about the bytes read and written by all channels.
+    #[cfg(feature = "relay")]
+    pub fn with_io_observer(mut self, io_observer: Arc<dyn IoObserver>) -> Self {
+        self.io_observer = Some(io_observer);
         self
     }
 }
