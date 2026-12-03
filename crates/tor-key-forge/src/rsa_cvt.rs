@@ -2,6 +2,8 @@
 //!
 //! Possibly, these belong in ssh_key, but that's a fork that we are hoping
 //! will eventually be unnecessary.
+//!
+//! The functions here all run in variable time, depending on the key length.
 
 use rsa::traits::{PrivateKeyParts as _, PublicKeyParts as _};
 use ssh_key::Mpint;
@@ -9,6 +11,9 @@ use zeroize::Zeroizing;
 
 /// Convert a bigint from the `mpint` format used by `ssh_key` into the boxed `crypto_bigint`
 /// expected by `rsa`.
+///
+/// This is a variable-time function: do not use it outside of this module!
+/// See comment about why it is not too bad.
 fn mp_to_crypto(v: &Mpint) -> Result<rsa::BoxedUint, rsa::Error> {
     // This is a variable-time conversion; it potentially leaks the length of the input.
     //
