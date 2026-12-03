@@ -19,11 +19,11 @@ default = []
 
 full = ["harden-process"]
 
-harden-process = ["dep:secmem-proc"]
+harden-process = ["dep:secmem-proc", "dep:thiserror"]
 
 __is_nonadditive = []
 __is_experimental = []
 
 [dependencies]
 secmem-proc = { version = "0.3.8", optional = true }
-thiserror = "2"
+thiserror = { version = "2", optional = true }
