@@ -46,7 +46,6 @@
 #![allow(clippy::collapsible_if)] // See arti#2342
 #![deny(clippy::unused_async)]
 #![deny(clippy::string_slice)] // See arti#2571
-#![allow(recursion_depth_exceeding_limit)] // arti#2715, rust/issues/159228
 //! <!-- @@ end lint list maintained by maint/add_warning @@ -->
 
 use std::fmt;
@@ -74,6 +73,7 @@ pub use paste::paste;
 #[doc(hidden)]
 pub use derive_deftly;
 
+use derive_deftly::define_derive_deftly;
 use extend::ext;
 use rand::Rng;
 
@@ -708,6 +708,118 @@ macro_rules! assert_val_impl_trait {
     }};
 }
 
+// ------------------------------ EnsureAlwaysSendSync ------------------------------
+
+define_derive_deftly! {
+    /// Assure `Send` and `Sync`, avoiding compiler recursion
+    ///
+    /// Insists and declares that this type is `Send` and `Sync`,
+    /// for all possible values of its generic parameters.
+    /// If any field is not, it is a compile error.
+    ///
+    /// ### Purpose and application
+    ///
+    /// This macro helps the compiler tell that a type is always `Send` + `Sync`
+    /// without having to infer `Send` + `Sync` on its own.
+    ///
+    /// ``warning: overflow evaluating the requirement `...: std::marker::Send``
+    ///
+    /// Helps avoid that warning, and might also speed up builds.
+    /// Important public types are good candidates for this derive.
+    /// Generally, applying this in only a handful of places is sufficient.
+    ///
+    /// When seeing that warning, to find where to apply this macro,
+    /// a rune along the following lines can be helpful:
+    ///
+    /// `RUSTFLAGS=-Znext-solver-overflow-fcw-limit=256 cargo +nightly check --locked --workspace --all-features --all-targets 2>&1 |grep -P -v 'async fn|\bimpl\b|coroutine witness|async block' |less`
+    ///
+    /// ### Alternatives
+    ///
+    /// Very like [`non_structural_derive`](https://lib.rs/crates/non_structural_derive) but:
+    ///
+    ///  * That macro adds bounds from the type's generic parameters; we don't.
+    ///    This makes our output simpler (and nicer for the compiler)
+    ///    but means we don't support conditionally-`Send`/`Sync` types.
+    ///
+    ///  * We are a derive macro, so `cfg`-gated fields work correctly.
+    ///    <https://github.com/fee1-dead/non_structural_derive/issues/3>
+    ///
+    ///  * We always do both `Send` and `Sync`.
+    ///
+    /// ### Background, purpose, and implementation
+    ///
+    /// Normally, without this, the compiler imagines something like:
+    ///
+    /// ```rust
+    /// # #[derive(derive_deftly::Deftly)]
+    /// # #[derive_deftly_adhoc]
+    /// # struct S(String);
+    /// # derive_deftly::derive_deftly_adhoc! { S:
+    /// unsafe impl Send for $ttype where $( $ftype: Send, ) {}
+    /// # }
+    /// ```
+    ///
+    /// That means that to prove `$ftype` is `Send`, it must prove `Send` for each field.
+    /// This happens every time `$ftype` is used in a way that needs it to be send.
+    /// If `$ftype` is complicated and used in deep async call stacks,
+    /// this can easily exceed the compiler's default depth limit,
+    /// especially when `tor_rtcompat::Runtime` is involved.
+    ///
+    /// This macro breaks the recursion chain.  It does two things:
+    ///  * `unsafe impl Send + Sync`
+    ///  * checks that every field is `Send + Sync`
+    ///
+    /// So now when the compiler wants to prove that `$ftype: Sync`,
+    /// it can stop when it sees the `unsafe impl`.
+    /// That impl is proved sound, once.
+    ///
+    /// ### Usage
+    export EnsureAlwaysSendSync expect items, beta_deftly:
+
+    ${define M { ::std::marker }}
+
+    const _: () = {
+        // SAFETY
+        //
+        // Per the Nomicon:
+        //
+        //     Send and Sync are also automatically derived traits. This means that, unlike
+        //     every other trait, if a type is composed entirely of Send or Sync types, then it
+        //     is Send or Sync.
+        //
+        // What we do here is prove, once, that every field type is Send and Sync,
+        // by writing an appropriate call to `_check_field`.
+        // Then we, separately, write the unsafe impl.
+
+        unsafe ${impl $M::Send} {}
+        unsafe ${impl $M::Sync} {}
+
+        fn _check_field<T: $M::Send + $M::Sync>() {}
+        fn _check_whole<$tgens>() where $twheres {
+            $(
+                _check_field::<$ftype>();
+            )
+        }
+    };
+}
+
+#[cfg(false)]
+const _: () = {
+    // Test code that shows our macro's checking arrangements are effective.
+    // Short of using trybuild, the best we can do is this cfg'd-out block.
+    // To verify, comment out the cfg(false), above, and watch it fail to compile.
+
+    // error[E0277]: `Cell<()>` cannot be shared between threads safely
+    #[derive(derive_deftly::Deftly)]
+    #[derive_deftly(EnsureAlwaysSendSync)]
+    struct K(std::cell::Cell<()>);
+
+    // error[E0277]: `U` cannot be shared between threads safely
+    #[derive(derive_deftly::Deftly)]
+    #[derive_deftly(EnsureAlwaysSendSync)]
+    struct G<U>(U);
+};
+
 // ----------------------------------------------------------------------
 
 #[cfg(test)]
@@ -727,6 +839,7 @@ mod test {
     #![allow(clippy::string_slice)] // See arti#2571
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
     use super::*;
+    use derive_deftly::Deftly;
 
     #[test]
     fn test_strip_suffix_ignore_ascii_case() {
@@ -737,5 +850,16 @@ mod test {
         assert_eq!("hi here".strip_suffix_ignore_ascii_case("THERE"), None);
         assert_eq!("THERE".strip_suffix_ignore_ascii_case("there"), Some(""));
         assert_eq!("hi".strip_suffix_ignore_ascii_case("THERE"), None);
+    }
+
+    #[derive(Deftly)]
+    #[derive_deftly(EnsureAlwaysSendSync)]
+    #[allow(unused)]
+    enum SendSyncGenerics<T: Send + Sync, U>
+    where
+        U: Send + Sync,
+    {
+        WithT(T),
+        WithU(U),
     }
 }

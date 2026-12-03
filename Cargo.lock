@@ -7642,6 +7642,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "base64ct",
+ "derive-deftly",
  "derive_builder_fork_arti",
  "derive_more",
  "digest 0.11.3",

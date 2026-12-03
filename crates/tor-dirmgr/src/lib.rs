@@ -46,7 +46,6 @@
 #![allow(clippy::collapsible_if)] // See arti#2342
 #![deny(clippy::unused_async)]
 #![deny(clippy::string_slice)] // See arti#2571
-#![allow(recursion_depth_exceeding_limit)] // arti#2715, rust/issues/159228
 //! <!-- @@ end lint list maintained by maint/add_warning @@ -->
 
 // This clippy lint produces a false positive on `use strum`, below.
@@ -90,6 +89,7 @@ use tor_netdir::params::NetParameters;
 use tor_netdir::{DirEvent, MdReceiver, NetDir, NetDirProvider};
 
 use async_trait::async_trait;
+use derive_deftly::Deftly;
 use futures::stream::BoxStream;
 use oneshot_fused_workaround as oneshot;
 use tor_netdoc::doc::netstatus::ProtoStatuses;
@@ -272,6 +272,8 @@ impl<R: Runtime> DirProvider for Arc<DirMgr<R>> {
 ///     writing to the cache, and it takes responsibility for fetching
 ///     data from the network and updating the directory with new
 ///     directory information.
+#[derive(Deftly)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct DirMgr<R: Runtime> {
     /// Configuration information: where to find directories, how to
     /// validate them, and so on.
