@@ -3,6 +3,7 @@
 use crate::channel::Channel;
 use crate::circuit::UniqId;
 use crate::circuit::cell_sender::CircuitCellSender;
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::circ_state::CircuitStateShared;
@@ -366,9 +367,9 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             }
             res = self.control_rx.next().fuse() => {
                 let msg = res.ok_or_else(|| ReactorError::Shutdown)?;
-                if let Some(new_msg) = self.handle_msg(msg)? {
+                if let Some(ev) = self.handle_msg(msg)? {
                     let mut events = <PollAll::<_, _> as Future>::Output::new();
-                    events.push(Ok(Some(CircuitEvent::SendStreamMsg(new_msg))));
+                    events.push(Ok(Some(ev)));
                     events
                 } else {
                     return Ok(());
@@ -435,7 +436,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     fn handle_msg(
         &mut self,
         msg: CtrlMsg<E::CtrlMsg>,
-    ) -> StdResult<Option<ReadyStreamMsg>, ReactorError> {
+    ) -> StdResult<Option<CircuitEvent>, ReactorError> {
         match msg {
             CtrlMsg::Custom(c) => {
                 // In the future we may also want `inner.handle_msg(c)` to return an
@@ -465,12 +466,12 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                     let sendme = Sendme::new_empty();
                     let msg = AnyRelayMsgOuter::new(Some(stream_id), sendme.into());
 
-                    Ok(Some(ReadyStreamMsg {
+                    Ok(Some(CircuitEvent::SendStreamMsg(ReadyStreamMsg {
                         hop,
                         msg,
                         relay_cell_format: cell_fmt,
                         ccontrol: Arc::clone(&cc),
-                    }))
+                    })))
                 }
             },
         }
@@ -610,6 +611,11 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
                 self.send_relay_cell(hop, relay_cell_format, msg, false, &ccontrol)
                     .await?;
+
+                Ok(())
+            }
+            SendRelayMsg(msg) => {
+                self.send_relay_msg(msg.hop, msg.cell).await?;
 
                 Ok(())
             }
@@ -846,6 +852,10 @@ enum CircuitEvent {
     ///
     /// (The message is client-bound if we are a relay, or exit-bound if we are a client).
     SendStreamMsg(ReadyStreamMsg),
+    /// A RELAY message needs to be sent.
+    ///
+    // TODO(relay): unify this with SendStreamMsg?
+    SendRelayMsg(SendRelayCell),
     /// We received a cell from the DecryptingReactor that we need to handle.
     ///
     /// This might be
