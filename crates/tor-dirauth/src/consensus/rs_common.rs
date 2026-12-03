@@ -81,7 +81,7 @@ impl IdTuple {
 
 define_derive_deftly! {
     /// Defines `struct DiscrepReportFilter`
-    DiscrepReportFilter beta_deftly:
+    DiscrepReportFilter beta_deftly, emit_use_stmt:
 
     /// Filter for discrepancy report algorithm
     ///
@@ -127,14 +127,13 @@ define_derive_deftly! {
         }
     }
 }
-use derive_deftly_template_DiscrepReportFilter;
 
 define_derive_deftly! {
     /// Derives `StatusTuple::from_rs` by copying the corresponding fields
     ///
     /// The data comes from the intro item `r`; it so happens that all the fields for use
     /// in the status-tuple are in the intro item.
-    StatusTupleFromRouterStatusVote beta_deftly, meta_quoted strip:
+    StatusTupleFromRouterStatusVote beta_deftly, meta_quoted strip, emit_use_stmt:
 
     $impl {
         /// Extract the `StatusTuple` from a routerstatus
@@ -145,4 +144,3 @@ define_derive_deftly! {
         }
     }
 }
-use derive_deftly_template_StatusTupleFromRouterStatusVote;

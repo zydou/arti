@@ -364,7 +364,7 @@ define_derive_deftly! {
     /// Define impls on `PortSummaryThresholds`
     ///
     /// This is a macro because there's no type-based safeguard against copy-paste bugs.
-    PortSummaryThresholds beta_deftly, meta_quoted rigorous:
+    PortSummaryThresholds beta_deftly, meta_quoted rigorous, emit_use_stmt:
 
     ${define N $<Ip $fname Net>}
 
@@ -389,7 +389,6 @@ define_derive_deftly! {
         ) );
     }
 }
-use derive_deftly_template_PortSummaryThresholds;
 
 impl Default for PortSummaryThresholds {
     fn default() -> Self {

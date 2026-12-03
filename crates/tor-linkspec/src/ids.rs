@@ -52,7 +52,7 @@ impl fmt::Display for RelayId {
 
 define_derive_deftly! {
     /// Derives `enum RelayId`, `enum RelayIdRef`, and many impls
-    RelayId expect items, beta_deftly:
+    RelayId expect items, emit_use_stmt, beta_deftly:
 
     ${define IDENTITY $<$vname Identity>}
 
@@ -183,8 +183,6 @@ define_derive_deftly! {
     }
   )
 }
-#[allow(clippy::single_component_path_imports)] // rust-clippy/issues/13419
-use derive_deftly_template_RelayId; // allows putting the macro after RelayIdType
 
 impl<'a> From<&'a RelayId> for RelayIdRef<'a> {
     fn from(ident: &'a RelayId) -> Self {

@@ -175,7 +175,7 @@ define_derive_deftly! {
     /// Derives for [`ParseInput`]
     ///
     /// Expands to the whole impl block, for convenience
-    ParseInput:
+    ParseInput emit_use_stmt, beta_deftly:
 
     ${defcond F_DEF fmeta(parse_input(default))}
     ${defcond F_STR not(fmeta(parse_input(default)))}
@@ -221,7 +221,6 @@ define_derive_deftly! {
         }
     }
 }
-use derive_deftly_template_ParseInput;
 
 //---------- parser ----------
 

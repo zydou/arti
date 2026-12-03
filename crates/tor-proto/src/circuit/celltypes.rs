@@ -18,7 +18,7 @@ define_derive_deftly! {
     ///
     /// The variants of the enum this is derived for *must* be a
     /// subset of the variants of [`AnyChanMsg`].
-    RestrictedChanMsgSet:
+    RestrictedChanMsgSet emit_use_stmt pub(crate), beta_deftly:
 
     impl TryFrom<tor_cell::chancell::msg::AnyChanMsg> for $ttype {
         type Error = $crate::Error;
@@ -43,8 +43,6 @@ define_derive_deftly! {
         }
     }
 }
-
-pub(crate) use derive_deftly_template_RestrictedChanMsgSet;
 
 restricted_msg! {
     /// A subset of [`ChanMsg`] that can be used to create a circuit.

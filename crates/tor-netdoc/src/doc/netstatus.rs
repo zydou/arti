@@ -233,7 +233,7 @@ pub struct Lifetime {
 
 define_derive_deftly! {
     /// Bespoke derive for `Lifetime`, for `new` and accessors
-    Lifetime:
+    Lifetime emit_use_stmt, beta_deftly:
 
     ${defcond FIELD not(approx_equal($fname, __non_exhaustive))}
 
@@ -281,7 +281,6 @@ define_derive_deftly! {
         }
     }
 }
-use derive_deftly_template_Lifetime;
 
 /// A single consensus method
 ///

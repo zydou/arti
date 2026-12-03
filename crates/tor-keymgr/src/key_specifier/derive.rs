@@ -443,7 +443,7 @@ define_derive_deftly! {
     //     even if the public key specifier it represents has a keypair specifier.
     //
     ///
-    export KeySpecifier for struct, beta_deftly, meta_quoted rigorous:
+    export KeySpecifier for struct, beta_deftly, meta_quoted rigorous, emit_use_stmt pub:
 
     // A condition that evaluates to `true` for path fields.
     ${defcond F_IS_PATH not(any(fmeta(denotator), fmeta(role)))}
@@ -761,7 +761,7 @@ define_derive_deftly! {
     ///    key with provided denotators provided.
     ///    If no there are no denotators, the `ArtiPath` of the certificate
     ///    is the same as the `ArtiPath` of the subject key.
-    export CertSpecifier beta_deftly, for struct:
+    export CertSpecifier beta_deftly, for struct, emit_use_stmt pub:
 
     // Ensure exactly one field annotated with #[deftly(subject)]
     ${if not(approx_equal(${for fields { ${when fmeta(subject)} 1 }}, 1))
@@ -974,8 +974,3 @@ define_derive_deftly! {
     // TODO: generate and register a KeyPathInfoExtractor impl for cert specifiers
     // (so that KeyMgr::describe() can describe them)
 }
-
-pub use derive_deftly_template_KeySpecifier;
-
-#[cfg(feature = "experimental-api")]
-pub use derive_deftly_template_CertSpecifier;
