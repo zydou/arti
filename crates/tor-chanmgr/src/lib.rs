@@ -49,6 +49,11 @@
 #![allow(recursion_depth_exceeding_limit)] // arti#2715, rust/issues/159228
 //! <!-- @@ end lint list maintained by maint/add_warning @@ -->
 
+#![cfg_attr(
+    not(all(feature = "full", feature = "experimental")),
+    allow(unused_imports)
+)]
+
 pub mod builder;
 mod config;
 mod err;
