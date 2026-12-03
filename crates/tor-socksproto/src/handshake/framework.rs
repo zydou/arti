@@ -445,6 +445,7 @@ define_derive_deftly! {
     }
   )
 }
+// Not deftly's emit_use_stmt because it doesn't provide a way to allow the unused import
 #[allow(unused_imports)] // false positives, rust#130570, see also derive-deftly #117
 #[allow(clippy::single_component_path_imports)] // false positive, see rust-clippy#13419
 use derive_deftly_template_Handshake; // for rustdoc's benefit
