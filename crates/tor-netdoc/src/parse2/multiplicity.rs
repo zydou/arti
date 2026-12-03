@@ -111,7 +111,7 @@ pub trait ItemSetMethods: Copy + Sized {
     /// Can we accumulate another item ?
     ///
     /// Can be used to help predict whether `accumulate` will throw.
-    fn can_accumulate(self, opts: &ParseOptions, acc: &Option<Self::Field>) -> Result<(), EP>;
+    fn can_accumulate(self, opts: &ParseOptions, acc: Option<&Self::Field>) -> Result<(), EP>;
 
     /// Accumulate one value into the accumulator.
     fn accumulate(
@@ -212,7 +212,7 @@ impl<T> ItemSetMethods for MultiplicitySelector<Vec<T>> {
     type Each = T;
     type Field = Vec<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _: &ParseOptions, _acc: &Option<Vec<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, _acc: Option<&Vec<T>>) -> Result<(), EP> {
         Ok(())
     }
     fn accumulate(self, _: &ParseOptions, acc: &mut Option<Vec<T>>, item: T) -> Result<(), EP> {
@@ -238,7 +238,7 @@ impl<T> ItemSetMethods for MultiplicitySelector<RetainedOrderVec<T>> {
     fn can_accumulate(
         self,
         _: &ParseOptions,
-        _acc: &Option<RetainedOrderVec<T>>,
+        _acc: Option<&RetainedOrderVec<T>>,
     ) -> Result<(), EP> {
         Ok(())
     }
@@ -267,7 +267,7 @@ impl<T: Ord> ItemSetMethods for MultiplicitySelector<BTreeSet<T>> {
     type Each = T;
     type Field = BTreeSet<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _: &ParseOptions, _acc: &Option<BTreeSet<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, _acc: Option<&BTreeSet<T>>) -> Result<(), EP> {
         Ok(())
     }
     fn accumulate(
@@ -297,7 +297,7 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
     type Each = T;
     type Field = Option<T>;
     // We always have None, or Some(Some(_))
-    fn can_accumulate(self, _: &ParseOptions, acc: &Option<Option<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, acc: Option<&Option<T>>) -> Result<(), EP> {
         if acc.is_some() {
             Err(EP::ItemRepeated)?;
         }
@@ -310,7 +310,7 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
         acc: &mut Option<Option<T>>,
         item: T,
     ) -> Result<(), EP> {
-        self.can_accumulate(opts, acc)?;
+        self.can_accumulate(opts, acc.as_ref())?;
         *acc = Some(Some(item));
         Ok(())
     }
@@ -329,14 +329,14 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
 impl<T> ItemSetMethods for &'_ MultiplicitySelector<T> {
     type Each = T;
     type Field = T;
-    fn can_accumulate(self, _: &ParseOptions, acc: &Option<T>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, acc: Option<&T>) -> Result<(), EP> {
         if acc.is_some() {
             Err(EP::ItemRepeated)?;
         }
         Ok(())
     }
     fn accumulate(self, opts: &ParseOptions, acc: &mut Option<T>, item: T) -> Result<(), EP> {
-        self.can_accumulate(opts, acc)?;
+        self.can_accumulate(opts, acc.as_ref())?;
         *acc = Some(item);
         Ok(())
     }

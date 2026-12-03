@@ -800,7 +800,7 @@ mod ignored_impl {
     impl ItemSetMethods for P2MultiplicitySelector<NotPresent> {
         type Each = NotPresentEachValue;
         type Field = NotPresent;
-        fn can_accumulate(self, _: &ParseOptions, _acc: &Option<NotPresent>) -> Result<(), EP> {
+        fn can_accumulate(self, _: &ParseOptions, _acc: Option<&NotPresent>) -> Result<(), EP> {
             Ok(())
         }
         fn accumulate(

@@ -478,7 +478,7 @@ define_derive_deftly_module! {
                     break;
                 };
 
-                $F_SELECTOR.can_accumulate(parse_options, &mut $fpatname)?;
+                $F_SELECTOR.can_accumulate(parse_options, $fpatname.as_ref())?;
 
                 dtrace!("is this subdoc", kw);
                 let item = NetdocParseable::from_items(input, inner_stop);
