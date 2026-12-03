@@ -71,7 +71,7 @@ struct Inner<C: AbstractChannelFactory> {
     /// peer can coexist. Furthermore, these channels are never looked up for normal relay
     /// operations and so a pending state is not needed.
     #[cfg(feature = "relay")]
-    unauth_channels: Vec<Arc<C::Channel>>,
+    unauth_channels: Vec<OpenEntry<C::Channel>>,
 
     /// Parameters for channels that we create, and that all existing channels are using
     ///
@@ -81,6 +81,9 @@ struct Inner<C: AbstractChannelFactory> {
     /// (Must be protected by the same lock as `channels`, or a channel might be
     /// created using being-replaced parameters, but not get an update.)
     channels_params: ChannelParams,
+
+    /// The base idle timeout of relay-to-relay channels, from the consensus.
+    relay_chan_timeout: Duration,
 
     /// The configuration (from the config file or API caller)
     config: ChannelConfig,
@@ -220,6 +223,9 @@ struct NetParamsExtract {
 
     /// The KIST parameters.
     kist: KistParams,
+
+    /// `nf_conntimeout_relays`, the base idle timeout of relay-to-relay channels.
+    relay_chan_timeout: Duration,
 }
 
 impl From<&NetParameters> for NetParamsExtract {
@@ -240,6 +246,9 @@ impl From<&NetParameters> for NetParamsExtract {
                 [p.nf_ito_low_reduced, p.nf_ito_high_reduced],
             ],
             kist,
+            relay_chan_timeout: Duration::from_secs(
+                p.unused_relay_chan_timeout.as_secs().get_u32().into(),
+            ),
         }
     }
 }
@@ -286,19 +295,26 @@ impl NetParamsExtract {
     }
 }
 
-impl<C: AbstractChannel> ChannelState<C> {
+/// What to do with an expired channel. Used by the channel expiry process.
+enum ExpiredAction {
+    /// Keep it in the list. Feature gate because it is only emitted for this feature.
+    /// Avoid a compiler warning basically.
+    #[cfg(feature = "relay")]
+    Keep,
+    /// Remove it from the list.
+    Remove,
+}
+
+impl<C: AbstractChannel> OpenEntry<C> {
     /// Return true if a channel is ready to expire.
     /// Update `expire_after` if a smaller duration than
     /// the given value is required to expire this channel.
     fn ready_to_expire(&self, expire_after: &mut Duration) -> bool {
-        let ChannelState::Open(ent) = self else {
-            return false;
-        };
-        let Some(unused_duration) = ent.channel.duration_unused() else {
+        let Some(unused_duration) = self.channel.duration_unused() else {
             // still in use
             return false;
         };
-        let max_unused_duration = ent.max_unused_duration;
+        let max_unused_duration = self.max_unused_duration;
         let Some(remaining) = max_unused_duration.checked_sub(unused_duration) else {
             // no time remaining; drop now.
             return true;
@@ -341,6 +357,7 @@ impl<C: AbstractChannelFactory> MgrState<C> {
                 unauth_channels: Vec::new(),
                 config,
                 channels_params,
+                relay_chan_timeout: netparams.relay_chan_timeout,
                 dormancy,
             }),
         }
@@ -396,27 +413,19 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         let mut inner = self.inner.lock()?;
         // Make sure this channel has verified relay identities. Else, put it in the
         // unauthenticated channel list (ex: client channel as a relay responder).
+        let max_unused_duration =
+            Self::max_unused_duration(channel.as_ref(), inner.relay_chan_timeout);
         if channel.has_any_identity() {
             inner.channels.insert(ChannelState::Open(OpenEntry {
                 channel,
-                // TODO(relay): Relay need a different unused duration (if any). We can't use the
-                // client timeout value. Need to be figured out before production.
-                max_unused_duration: Self::random_max_unused_duration(),
+                max_unused_duration,
             }));
         } else {
-            inner.unauth_channels.push(channel);
+            inner.unauth_channels.push(OpenEntry {
+                channel,
+                max_unused_duration,
+            });
         }
-        Ok(())
-    }
-
-    /// Remove every unusable state from the map in this state.
-    #[cfg(test)]
-    pub(crate) fn remove_unusable(&self) -> Result<()> {
-        let mut inner = self.inner.lock()?;
-        inner.channels.retain(|state| match state {
-            ChannelState::Open(ent) => ent.channel.is_usable(),
-            ChannelState::Building(_) => true,
-        });
         Ok(())
     }
 
@@ -555,9 +564,11 @@ impl<C: AbstractChannelFactory> MgrState<C> {
                 .reparameterize(update.into())
                 .map_err(|_| internal!("failure on new channel"))?;
         }
+        let max_unused_duration =
+            Self::max_unused_duration(channel.as_ref(), inner.relay_chan_timeout);
         let new_entry = ChannelState::Open(OpenEntry {
             channel,
-            max_unused_duration: Self::random_max_unused_duration(),
+            max_unused_duration,
         });
         inner.channels.insert(new_entry);
 
@@ -604,6 +615,7 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         if let Some(new_dormancy) = new_dormancy {
             inner.dormancy = new_dormancy;
         }
+        inner.relay_chan_timeout = netdir.relay_chan_timeout;
 
         let update = parameterize(
             &mut inner.channels_params.padding,
@@ -636,7 +648,7 @@ impl<C: AbstractChannelFactory> MgrState<C> {
             CS::Building(_) => None,
         });
         #[cfg(feature = "relay")]
-        let channels = channels.chain(inner.unauth_channels.iter());
+        let channels = channels.chain(inner.unauth_channels.iter().map(|ent| &ent.channel));
 
         for channel in channels {
             if let Some(ref update) = update {
@@ -653,34 +665,76 @@ impl<C: AbstractChannelFactory> MgrState<C> {
         Ok(())
     }
 
-    /// Expire all channels that have been unused for too long.
+    /// Expire all channels that have been unused for too long
+    /// and remove the ones that are closed.
     ///
     /// Return a Duration until the next time at which
     /// a channel _could_ expire.
     pub(crate) fn expire_channels(&self) -> Duration {
-        // TODO(relay): First, I don't think dropping the ChannelState<> from the channel list
-        // actually closes a channel reactor. Because it holds a Arc<Channel>, the ref counter is
-        // simply decremented but the reactor still goes on. We can't have guarantees on an object
-        // in an `Arc<>` to be cleaned up when we drop it as it defeats the purpose of using an Arc
-        // as we don't know if other reference are held elsewhere.
-        //
-        // Second, Unauthenticated channels are relay only as in client/bridge connecting inbound.
-        // We need to expire any unused as well.
-        //
-        // Taking both points above, maybe it could be better to move the expiry logic into the
-        // channel reactor itself and make this function simply retain any channel that are
-        // `is_usable()`. This would remove the convoluted needs for ChannelDetails shared between
-        // a `Channel` (reactor handle) and the channel `Reactor`.
-        //
-        // We'll address all this in https://gitlab.torproject.org/tpo/core/arti/-/work_items/1600
+        self.expire_channels_with(|_| ExpiredAction::Remove)
+    }
 
+    /// Like [`Self::expire_channels`] but terminate the expired channels instead of
+    /// removing them.
+    ///
+    /// A terminated channel is removed once closed. One that got a circuit in the
+    /// meantime is not terminated and thus stays in the list.
+    #[cfg(feature = "relay")]
+    pub(crate) fn expire_relay_channels(&self) -> Duration {
+        // Notice here that we always use Keep for the on_expire callback meaning an
+        // expiring channel will never be removed from the list after this. The idea is
+        // that the channel might terminate and if it doesn't, we still want to use it.
+        // If it does, it will then be removed on the next sweep.
+        //
+        // This has a tiny race of giving out a channel that is being closed. This should
+        // be fine in the sense that it is the error path as if the peer closed the
+        // channel during that time. And that window is quite small because we don't give
+        // out channel from the list that are unusable.
+        self.expire_channels_with(|chan| {
+            chan.terminate_if_unused();
+            ExpiredAction::Keep
+        })
+    }
+
+    /// Helper: Remove the closed channels and call `on_expire` on each expired one which
+    /// tells what to do with it.
+    fn expire_channels_with(
+        &self,
+        mut on_expire: impl FnMut(&C::Channel) -> ExpiredAction,
+    ) -> Duration {
         let mut ret = Duration::from_secs(180);
-        self.inner
-            .lock()
-            .expect("Poisoned lock")
-            .channels
-            .retain(|chan| !chan.ready_to_expire(&mut ret));
+        let mut inner = self.inner.lock().expect("Poisoned lock");
+        let mut keep = |ent: &OpenEntry<C::Channel>| {
+            if !ent.channel.is_usable() {
+                return false;
+            }
+            if !ent.ready_to_expire(&mut ret) {
+                return true;
+            }
+            match on_expire(ent.channel.as_ref()) {
+                #[cfg(feature = "relay")]
+                ExpiredAction::Keep => true,
+                ExpiredAction::Remove => false,
+            }
+        };
+        inner.channels.retain(|chan| match chan {
+            ChannelState::Open(ent) => keep(ent),
+            ChannelState::Building(_) => true,
+        });
+        #[cfg(feature = "relay")]
+        inner.unauth_channels.retain(&mut keep);
         ret
+    }
+
+    /// Helper: Return the max unused duration for the given channel.
+    ///
+    /// Like C-tor, only a canonical relay-to-relay channel uses `relay_chan_timeout`.
+    fn max_unused_duration(channel: &C::Channel, relay_chan_timeout: Duration) -> Duration {
+        if !channel.is_client() && channel.is_canonical() {
+            Self::random_relay_max_unused_duration(relay_chan_timeout)
+        } else {
+            Self::random_max_unused_duration()
+        }
     }
 
     /// Helper: Return the default max unused duration for a channel.
@@ -689,6 +743,28 @@ impl<C: AbstractChannelFactory> MgrState<C> {
             rand::rng()
                 .gen_range_checked(180..270)
                 .expect("not 180 < 270 !"),
+        )
+    }
+
+    /// Helper: Return the max unused duration for a canonical relay-to-relay channel.
+    ///
+    /// The given `timeout` comes from the relay idle timeout attached to the inner state
+    /// which should come from the consensus.
+    ///
+    /// The randomizing part is from C-tor, not the spec, and it is only used for
+    /// canonical channels.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `timeout` is less than 2 seconds. The consensus parameter has a lower
+    /// bound of 60 seconds (nf_conntimeout_relays).
+    fn random_relay_max_unused_duration(timeout: Duration) -> Duration {
+        let secs = timeout.as_secs();
+        let low = secs * 3 / 4;
+        Duration::from_secs(
+            rand::rng()
+                .gen_range_checked(low..low + secs / 2)
+                .expect("empty relay timeout range"),
         )
     }
 }
@@ -995,6 +1071,9 @@ mod test {
         fn is_canonical(&self) -> bool {
             true
         }
+        fn is_client(&self) -> bool {
+            true
+        }
         fn is_canonical_to_peer(&self) -> bool {
             unimplemented!()
         }
@@ -1021,6 +1100,8 @@ mod test {
             Ok(())
         }
         fn engage_padding_activities(&self) {}
+        #[cfg(feature = "relay")]
+        fn terminate_if_unused(&self) {}
     }
     impl tor_linkspec::HasRelayIds for FakeChannel {
         fn identity(
@@ -1092,7 +1173,7 @@ mod test {
             map.insert(ch("Fug"));
         })?;
 
-        map.remove_unusable().unwrap();
+        map.expire_channels();
 
         map.with_channels(|map| {
             assert_eq!(map.by_id(&str_to_ed("m")).len(), 0);
@@ -1204,7 +1285,7 @@ mod test {
                 Some(181),
             ));
 
-            // Closed channel should be retained
+            // Closed channel is not retained when calling expire_channels().
             map.insert(closed("hello"));
         })?;
 
@@ -1213,7 +1294,7 @@ mod test {
         map.with_channels(|map| {
             assert_eq!(map.by_ed25519(&str_to_ed("w")).len(), 1);
             assert_eq!(map.by_ed25519(&str_to_ed("y")).len(), 1);
-            assert_eq!(map.by_ed25519(&str_to_ed("h")).len(), 1);
+            assert_eq!(map.by_ed25519(&str_to_ed("h")).len(), 0);
             assert_eq!(map.by_ed25519(&str_to_ed("g")).len(), 0);
         })?;
         Ok(())

@@ -59,8 +59,19 @@ pub(crate) fn new_channel<R: Runtime>(
     };
     let memquota = ChannelAccount::new_noop();
 
+    let channel_type = match &mode {
+        ChannelMode::Client => crate::channel::ChannelType::ClientInitiator,
+        #[cfg(feature = "relay")]
+        ChannelMode::Relay { circ_id_range, .. } => match circ_id_range {
+            CircIdRange::High => crate::channel::ChannelType::RelayInitiator,
+            CircIdRange::Low => crate::channel::ChannelType::RelayResponder {
+                authenticated: false,
+            },
+        },
+    };
     let (chan, reactor) = Channel::new(
         mode,
+        channel_type,
         link_protocol,
         sender,
         receiver,

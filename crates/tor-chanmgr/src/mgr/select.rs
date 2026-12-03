@@ -267,6 +267,9 @@ mod test {
         fn is_canonical(&self) -> bool {
             true
         }
+        fn is_client(&self) -> bool {
+            true
+        }
         fn is_canonical_to_peer(&self) -> bool {
             unimplemented!()
         }
@@ -292,6 +295,8 @@ mod test {
             Ok(())
         }
         fn engage_padding_activities(&self) {}
+        #[cfg(feature = "relay")]
+        fn terminate_if_unused(&self) {}
     }
 
     impl HasRelayIds for FakeChannel {

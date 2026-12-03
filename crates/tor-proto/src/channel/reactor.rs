@@ -83,8 +83,10 @@ cfg_if::cfg_if! {
 #[allow(unreachable_pub)] // Only `pub` with feature `testing`; otherwise, visible in crate
 #[allow(clippy::exhaustive_enums, private_interfaces)]
 pub enum CtrlMsg {
-    /// Shut down the reactor.
+    /// Shut down the reactor immediately.
     Shutdown,
+    /// Shut down the reactor if it is unused a.k.a no active circuits.
+    ShutdownIfUnused,
     /// Tell the reactor that a given circuit has gone away.
     CloseCircuit(CircId),
     /// Allocate a new circuit in this channel's circuit map, generating an ID for it
@@ -338,6 +340,13 @@ impl<R: Runtime> Reactor<R> {
             ret = self.control.next() => {
                 let ctrl = match ret {
                     None | Some(CtrlMsg::Shutdown) => return Err(ReactorError::Shutdown),
+                    Some(CtrlMsg::ShutdownIfUnused) => {
+                        if self.circs.open_ent_count() == 0 {
+                            return Err(ReactorError::Shutdown);
+                        }
+                        // Still in use, ignore the request.
+                        return Ok(());
+                    }
                     Some(x) => x,
                 };
                 self.handle_control(ctrl).await?;
@@ -369,7 +378,7 @@ impl<R: Runtime> Reactor<R> {
         );
 
         match msg {
-            CtrlMsg::Shutdown => panic!(), // was handled in reactor loop.
+            CtrlMsg::Shutdown | CtrlMsg::ShutdownIfUnused => panic!(), // was handled in reactor loop.
             CtrlMsg::CloseCircuit(id) => self.outbound_destroy_circ(id).await?,
             CtrlMsg::AllocateCircuit {
                 created_sender,
@@ -781,6 +790,7 @@ impl<R: Runtime> Reactor<R> {
                     debug!("Unable to add circuit map entry for incoming circuit: {reason}");
                     CreateResponse::Destroy(Destroy::new(reason))
                 } else {
+                    self.update_disused_since();
                     response
                 }
             }
@@ -1023,8 +1033,23 @@ pub(crate) mod test {
             }
         });
         let stream_ops = NoOpStreamOpsHandle::default();
+        let channel_type = match &mode {
+            ChannelMode::Client => crate::channel::ChannelType::ClientInitiator,
+            #[cfg(feature = "relay")]
+            ChannelMode::Relay { circ_id_range, .. } => match circ_id_range {
+                crate::channel::circmap::CircIdRange::High => {
+                    crate::channel::ChannelType::RelayInitiator
+                }
+                crate::channel::circmap::CircIdRange::Low => {
+                    crate::channel::ChannelType::RelayResponder {
+                        authenticated: false,
+                    }
+                }
+            },
+        };
         let (chan, reactor) = crate::channel::Channel::new(
             mode,
+            channel_type,
             link_protocol,
             Box::new(send1),
             Box::new(recv2),

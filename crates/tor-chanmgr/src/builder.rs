@@ -765,6 +765,9 @@ impl crate::mgr::AbstractChannel for tor_proto::channel::Channel {
     fn is_canonical(&self) -> bool {
         self.is_canonical()
     }
+    fn is_client(&self) -> bool {
+        self.is_client()
+    }
     fn is_canonical_to_peer(&self) -> bool {
         self.is_canonical_to_peer()
     }
@@ -791,6 +794,10 @@ impl crate::mgr::AbstractChannel for tor_proto::channel::Channel {
     }
     fn engage_padding_activities(&self) {
         tor_proto::channel::Channel::engage_padding_activities(self);
+    }
+    #[cfg(feature = "relay")]
+    fn terminate_if_unused(&self) {
+        tor_proto::channel::Channel::terminate_if_unused(self);
     }
 }
 

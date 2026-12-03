@@ -312,6 +312,8 @@ pub struct Channel {
     details: Arc<ChannelDetails>,
     /// Canonicity of this channel.
     canonicity: Canonicity,
+    /// The type of this channel.
+    channel_type: ChannelType,
 }
 
 /// This is information shared between the reactor and the frontend (`Channel` object).
@@ -542,6 +544,7 @@ impl Channel {
     #[allow(clippy::too_many_arguments)] // TODO consider if we want a builder
     fn new<R>(
         channel_mode: ChannelMode,
+        channel_type: ChannelType,
         link_protocol: u16,
         sink: BoxedChannelSink,
         stream: BoxedChannelStream,
@@ -558,6 +561,7 @@ impl Channel {
         R: Runtime,
     {
         use circmap::{CircIdRange, CircMap};
+        channel_mode.check_agrees_with_type(channel_type)?;
         let circid_range = match channel_mode {
             // client channels always originate here
             ChannelMode::Client => CircIdRange::High,
@@ -605,6 +609,7 @@ impl Channel {
             mutable: Mutex::new(mutable),
             details: Arc::clone(&details),
             canonicity,
+            channel_type,
         });
 
         // We start disabled; the channel manager will `reconfigure` us soon after creation.
@@ -818,6 +823,20 @@ impl Channel {
         self.canonicity.canonical_to_peer
     }
 
+    /// Return true iff this is a client channel meaning only one side of the channel has
+    /// proved its identity.
+    ///
+    /// As a client/bridge, all channels are considered "client".
+    /// As a relay, unauthenticated channels as a responder are considered client.
+    /// Everything else is authenticated as the peer is another relay.
+    pub fn is_client(&self) -> bool {
+        match self.channel_type {
+            ChannelType::ClientInitiator => true,
+            ChannelType::RelayInitiator => false,
+            ChannelType::RelayResponder { authenticated } => !authenticated,
+        }
+    }
+
     /// Return true iff the IP address of this channel's peer matches the given
     /// [`ChannelMethod`] in `method`.
     ///
@@ -967,6 +986,20 @@ impl Channel {
         let _ = self.send_control(CtrlMsg::Shutdown);
     }
 
+    /// Shut down this channel unless it is being used as in it has active circuit(s).
+    ///
+    /// The decision is pushed down to the reactor itself which only terminates if no
+    /// active circuits on it.
+    ///
+    /// One of the primary use case for this is when a relay expires a channel, there is
+    /// a race between the realization that it can be expired and the shutdown message.
+    /// In between, a new circuit may open hence the reason this pushes that terminate
+    /// decision down to the reactor.
+    #[instrument(level = "trace", skip_all)]
+    pub fn terminate_if_unused(&self) {
+        let _ = self.send_control(CtrlMsg::ShutdownIfUnused);
+    }
+
     /// Tell the reactor that the circuit with the given ID has gone away.
     #[instrument(level = "trace", skip_all)]
     pub fn close_circuit(&self, circid: CircId) -> Result<()> {
@@ -1035,7 +1068,7 @@ impl Channel {
     #[cfg(feature = "testing")]
     pub fn new_fake(
         rt: impl SleepProvider + CoarseTimeProvider,
-        _channel_type: ChannelType,
+        channel_type: ChannelType,
     ) -> (Channel, mpsc::UnboundedReceiver<CtrlMsg>) {
         let (control, control_recv) = mpsc::unbounded();
         let details = fake_channel_details();
@@ -1064,6 +1097,7 @@ impl Channel {
             mutable: Default::default(),
             details,
             canonicity: Canonicity::new_canonical(),
+            channel_type,
         };
         (channel, control_recv)
     }
@@ -1209,7 +1243,7 @@ mod test {
     /// Make a new fake reactor-less channel.  For testing only, obviously.
     fn fake_channel(
         rt: impl SleepProvider + CoarseTimeProvider,
-        _channel_type: ChannelType,
+        channel_type: ChannelType,
     ) -> Channel {
         let unique_id = UniqId::new();
         let peer_id = OwnedChanTarget::builder()
@@ -1233,6 +1267,7 @@ mod test {
             mutable: Default::default(),
             details: fake_channel_details(),
             canonicity: Canonicity::new_canonical(),
+            channel_type,
         }
     }
 

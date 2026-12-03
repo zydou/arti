@@ -530,11 +530,14 @@ impl<
         debug!(
             channel_id = %self.unique_id,
             link_protocol = self.link_protocol,
+            peer_is_canonical = canonicity.peer_is_canonical,
+            canonical_to_peer = canonicity.canonical_to_peer,
             "Completed handshake without authentication to {}", peer_info
         );
 
         super::Channel::new(
             channel_mode,
+            channel_type,
             self.link_protocol,
             Box::new(tls_sink),
             Box::new(tls_stream),
@@ -607,12 +610,6 @@ impl<
         let channel_type = self.framed_tls.codec().channel_type();
         channel_mode.check_agrees_with_type(channel_type)?;
 
-        debug!(
-            channel_id = %self.unique_id,
-            link_protocol = self.link_protocol,
-            "Completed handshake with peer: {}", peer_info
-        );
-
         // Grab a new handle on which we can apply StreamOps (needed for KIST).
         // On Unix platforms, this handle is a wrapper over the fd of the socket.
         //
@@ -625,10 +622,19 @@ impl<
         let canonicity =
             Canonicity::from_netinfo(peer_netinfo, my_addrs, peer_info.addr().netinfo_addr());
 
+        debug!(
+            channel_id = %self.unique_id,
+            link_protocol = self.link_protocol,
+            peer_is_canonical = canonicity.peer_is_canonical,
+            canonical_to_peer = canonicity.canonical_to_peer,
+            "Completed handshake with peer: {}", peer_info
+        );
+
         let peer_target = build_filtered_chan_target(self.target_method.take(), &peer_info);
 
         super::Channel::new(
             channel_mode,
+            channel_type,
             self.link_protocol,
             Box::new(tls_sink),
             Box::new(tls_stream),
