@@ -834,6 +834,7 @@ mod test {
     #![allow(clippy::string_slice)] // See arti#2571
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
     use super::*;
+    use derive_deftly::Deftly;
 
     #[test]
     fn test_strip_suffix_ignore_ascii_case() {
@@ -844,5 +845,16 @@ mod test {
         assert_eq!("hi here".strip_suffix_ignore_ascii_case("THERE"), None);
         assert_eq!("THERE".strip_suffix_ignore_ascii_case("there"), Some(""));
         assert_eq!("hi".strip_suffix_ignore_ascii_case("THERE"), None);
+    }
+
+    #[derive(Deftly)]
+    #[derive_deftly(UnconditionallySendSync)]
+    #[allow(unused)]
+    enum SendSyncGenerics<T: Send + Sync, U>
+    where
+        U: Send + Sync,
+    {
+        WithT(T),
+        WithU(U),
     }
 }
