@@ -1,6 +1,7 @@
 //! A relay's view of the backward (towards the client) state of a circuit.
 
 use crate::circuit::circhop::SendRelayCell;
+use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::encrypt::EncryptingReactorInner;
 use crate::circuit::{CircuitRxReceiver, UniqId};
@@ -16,6 +17,7 @@ use tor_cell::relaycell::msg::Extended2;
 use tor_cell::relaycell::msg::SendmeTag;
 
 use std::result::Result as StdResult;
+use std::sync::Arc;
 
 use futures::{StreamExt as _, future};
 use tracing::debug;
@@ -59,6 +61,8 @@ pub(crate) struct Backward {
     // XXX initialize this when the circuit is extended,
     // and poll it from the main loop of the reactor
     outbound_chan_rx: Option<CircuitRxReceiver>,
+    /// The circuit metrics.
+    metrics: Arc<CircuitMetrics>,
 }
 
 impl Backward {
@@ -67,12 +71,14 @@ impl Backward {
         circ_id: CircId,
         uniq_id: UniqId,
         crypto_in: Box<dyn InboundRelayLayer + Send>,
+        metrics: Arc<CircuitMetrics>,
     ) -> Self {
         Self {
             circ_id,
             uniq_id,
             crypto_in,
             outbound_chan_rx: None,
+            metrics,
         }
     }
 
@@ -147,8 +153,7 @@ impl EncryptingReactorInner for Backward {
                 Some(msg) => {
                     let msg: RelayCircChanMsg = msg.try_into()?;
                     let cell = self.encrypt_clientbound_cell(self.uniq_id, self.circ_id, msg)?;
-                    // XXX metrics
-                    //self.metrics.backward_cell_read();
+                    self.metrics.backward_cell_read();
                     Ok(cell)
                 }
                 None => {
