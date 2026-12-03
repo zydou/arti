@@ -566,29 +566,17 @@ impl<R: Runtime> ChanMgr<R> {
 impl<R: Runtime> ChannelProvider for ChanMgr<R> {
     type BuildSpec = OwnedChanTarget;
 
-    fn get_or_launch(
+    async fn get_or_launch(
         self: Arc<Self>,
         reactor_id: tor_proto::circuit::UniqId,
         target: Self::BuildSpec,
-        tx: tor_proto::relay::channel_provider::OutboundChanSender,
-    ) -> tor_proto::Result<()> {
-        use tor_error::into_internal;
-
+    ) -> tor_proto::Result<Arc<Channel>> {
         debug!("Get or launch channel to {target} for circuit reactor {reactor_id}");
 
-        let chanmgr = self.clone();
-        self.runtime
-            .spawn(async move {
-                let r = chanmgr
-                    .mgr
-                    .get_or_launch(target, ChannelUsage::UserTraffic)
-                    .await
-                    .map_err(|e| tor_proto::Error::ChanProto(e.to_string())); // Is it a ChanProto?
-                // Send back the channel.
-                tx.send(r.map(|(chan, _)| chan));
-            })
-            .map_err(into_internal!("Failed to launch channel provider task"))?;
-
-        Ok(())
+        self.mgr
+            .get_or_launch(target, ChannelUsage::UserTraffic)
+            .await
+            .map(|(chan, _)| chan)
+            .map_err(|e| tor_proto::Error::ChanProto(e.to_string())) // Is it a ChanProto?
     }
 }

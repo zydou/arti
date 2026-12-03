@@ -6,19 +6,19 @@ use crate::Error;
 use crate::circuit::UniqId;
 use crate::circuit::create::{Create2Wrap, CreateHandshakeWrap};
 use crate::peer::PeerInfo;
-use crate::relay::channel_provider::{ChannelProvider, ChannelResult, OutboundChanSender};
+use crate::relay::channel_provider::ChannelProvider;
 use crate::relay::reactor::CircuitAccount;
 use crate::util::err::ReactorError;
 use tor_cell::chancell::{AnyChanCell, CircId};
 use tor_cell::relaycell::UnparsedRelayMsg;
 use tor_cell::relaycell::msg::{Extend2, Extended2};
-use tor_error::{internal, into_internal, warn_report};
+use tor_error::{into_internal, warn_report};
 use tor_linkspec::decode::Strictness;
 use tor_linkspec::{HasRelayIds, OwnedChanTarget, OwnedChanTargetBuilder};
 use tor_rtcompat::{Runtime, SpawnExt as _};
 
+use futures::SinkExt as _;
 use futures::channel::mpsc;
-use futures::{SinkExt as _, StreamExt as _};
 use tracing::{debug, trace};
 
 use std::result::Result as StdResult;
@@ -109,25 +109,21 @@ impl ExtendRequestHandler {
         // Note: we don't do any further validation on the EXTEND2 here,
         // under the assumption it will be handled by the ChannelProvider.
 
-        let (chan_tx, chan_rx) = mpsc::unbounded();
-
-        let chan_tx = OutboundChanSender(chan_tx);
-        Arc::clone(&self.chan_provider).get_or_launch(self.unique_id, chan_target, chan_tx)?;
-
+        let chan_provider = Arc::clone(&self.chan_provider);
         let mut result_tx = self.event_tx.clone();
-        let rt = runtime.clone();
-        let unique_id = self.unique_id;
-        let circ_id = self.circ_id;
         let memquota = self.memquota.clone();
 
-        // TODO(relay): because we dispatch this the entire EXTEND2 handling to a background task,
-        // we don't really need the channel provider to send us the outcome via an MPSC channel,
-        // because get_or_launch() could simply be async (it wouldn't block the reactor,
-        // because it runs in another task). Maybe we need to rethink the ChannelProvider API?
         runtime
             .spawn(async move {
-                let res =
-                    Self::extend_circuit(rt, unique_id, circ_id, extend2, chan_rx, memquota).await;
+                let res = Self::extend_circuit(
+                    self.unique_id,
+                    self.circ_id,
+                    extend2,
+                    chan_provider,
+                    chan_target,
+                    memquota,
+                )
+                .await;
 
                 // Discard the error if the reactor shut down before we had
                 // a chance to complete the extend handshake
@@ -142,20 +138,15 @@ impl ExtendRequestHandler {
     ///
     /// Note: this gets spawned in a background task from
     /// [`Self::handle_extend2`] so as not to block the reactor main loop.
-    async fn extend_circuit<R: Runtime>(
-        _runtime: R,
+    async fn extend_circuit(
         unique_id: UniqId,
         inbound_circ_id: CircId,
         extend2: Extend2,
-        mut chan_rx: mpsc::UnboundedReceiver<ChannelResult>,
+        chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
+        chan_target: OwnedChanTarget,
         memquota: CircuitAccount,
     ) -> StdResult<ExtendResult, ReactorError> {
-        // We expect the channel build timeout to be enforced by the ChannelProvider
-        let chan_res = chan_rx
-            .next()
-            .await
-            .ok_or_else(|| internal!("channel provider task exited"))?;
-
+        let chan_res = chan_provider.get_or_launch(unique_id, chan_target).await;
         let channel = match chan_res {
             Ok(c) => c,
             Err(e) => {
