@@ -1,6 +1,6 @@
 //! Handler for EXTEND2 cells.
 
-use super::{CircEvent, ExtendResult, Outbound};
+use super::{ExtendResult, Outbound};
 
 use crate::Error;
 use crate::circuit::UniqId;
@@ -19,7 +19,6 @@ use tor_linkspec::{HasRelayIds, OwnedChanTarget, OwnedChanTargetBuilder};
 use tor_rtcompat::{Runtime, SpawnExt as _};
 
 use futures::SinkExt as _;
-use futures::channel::mpsc;
 use tracing::{debug, trace};
 
 use std::result::Result as StdResult;
@@ -41,8 +40,6 @@ pub(super) struct ExtendRequestHandler {
     chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
     /// The identity of the inbound relay (the previous hop).
     inbound_peer: Arc<PeerInfo>,
-    /// A stream of events to be read from the main loop of the reactor.
-    event_tx: mpsc::Sender<CircEvent>,
     /// Memory quota account
     memquota: CircuitAccount,
 }
@@ -55,7 +52,6 @@ impl ExtendRequestHandler {
         relay_circ: Arc<RelayCirc>,
         chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
         inbound_peer: Arc<PeerInfo>,
-        event_tx: mpsc::Sender<CircEvent>,
         memquota: CircuitAccount,
     ) -> Self {
         Self {
@@ -64,7 +60,6 @@ impl ExtendRequestHandler {
             relay_circ,
             chan_provider,
             inbound_peer,
-            event_tx,
             memquota,
         }
     }
@@ -118,7 +113,6 @@ impl ExtendRequestHandler {
         // under the assumption it will be handled by the ChannelProvider.
 
         let chan_provider = Arc::clone(&self.chan_provider);
-        let mut result_tx = self.event_tx.clone();
         let memquota = self.memquota.clone();
 
         runtime

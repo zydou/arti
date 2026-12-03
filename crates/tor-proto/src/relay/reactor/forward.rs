@@ -32,7 +32,6 @@ use tor_error::internal;
 use tor_linkspec::OwnedChanTarget;
 use tor_rtcompat::Runtime;
 
-use futures::channel::mpsc;
 use futures::{SinkExt as _, future};
 use tracing::{debug, trace};
 
@@ -99,12 +98,6 @@ enum ExtendStatus {
     Extended(Outbound),
 }
 
-/// A type of event issued by the relay decrypting reactor.
-pub(crate) enum CircEvent {
-    /// The outcome of an EXTEND2 request.
-    ExtendResult(StdResult<ExtendResult, ReactorError>),
-}
-
 /// A successful circuit extension result.
 pub(crate) struct ExtendResult {
     /// The EXTENDED2 cell to send back to the client.
@@ -145,7 +138,6 @@ impl Forward {
         relay_circ: Arc<RelayCirc>,
         crypto_out: Box<dyn OutboundRelayLayer + Send>,
         chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
-        event_tx: mpsc::Sender<CircEvent>,
         memquota: CircuitAccount,
         metrics: Arc<CircuitMetrics>,
     ) -> Self {
@@ -156,7 +148,6 @@ impl Forward {
             relay_circ,
             chan_provider,
             inbound_peer,
-            event_tx,
             memquota,
         );
 
@@ -369,7 +360,6 @@ impl Forward {
 impl DecryptingReactorInner for Forward {
     type BuildSpec = OwnedChanTarget;
     type CircChanMsg = RelayCircChanMsg;
-    type CircEvent = CircEvent;
 
     async fn handle_meta_msg<R: Runtime>(
         &mut self,
@@ -404,15 +394,6 @@ impl DecryptingReactorInner for Forward {
                 self.handle_padding_negotiate(p)?;
                 Ok(None)
             }
-        }
-    }
-
-    fn handle_event(
-        &mut self,
-        event: Self::CircEvent,
-    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
-        match event {
-            CircEvent::ExtendResult(res) => self.handle_extend_result(res),
         }
     }
 

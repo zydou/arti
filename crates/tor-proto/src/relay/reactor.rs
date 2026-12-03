@@ -236,10 +236,6 @@ impl<R: Runtime> Reactor<R> {
             CircReactorHandle::new(DynTimeProvider::new(runtime.clone()), memquota.clone());
         let handle = Arc::new(RelayCirc(handle));
 
-        // TODO(relay): currently we don't need buffering on this channel,
-        // but we might need it if we start using it for more than just EXTENDED2 events
-        #[allow(clippy::disallowed_methods)]
-        let (dec_ev_tx, dec_ev_rx) = mpsc::channel(0);
         let forward = Forward::new(
             channel,
             circ_id,
@@ -247,7 +243,6 @@ impl<R: Runtime> Reactor<R> {
             Arc::clone(&handle),
             crypto_out,
             chan_provider,
-            dec_ev_tx.clone(),
             memquota.clone(),
             Arc::clone(&metrics),
         );
@@ -265,8 +260,6 @@ impl<R: Runtime> Reactor<R> {
             padding_ctrl,
             padding_event_stream,
             stream_rx,
-            dec_ev_rx,
-            dec_ev_tx,
             ctrl_rx,
             memquota,
             metrics,

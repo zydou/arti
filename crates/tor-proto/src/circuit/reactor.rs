@@ -469,8 +469,6 @@ impl<
         padding_event_stream: PaddingEventStream,
         // The sending end of this channel should be in CircuitState
         enc_rx: mpsc::Receiver<ReadyStreamMsg>,
-        dec_events: mpsc::Receiver<D::CircEvent>,
-        dec_events_tx: mpsc::Sender<D::CircEvent>,
         ctrl_rx: ReactorCmdRx<D, E>,
         memquota: &CircuitAccount,
         metrics: Arc<CircuitMetrics>,
@@ -503,8 +501,6 @@ impl<
             dec_control_rx,
             dec_command_rx,
             encrypting_reactor_tx,
-            dec_events,
-            dec_events_tx,
             padding_ctrl.clone(),
             Arc::clone(&metrics),
         );
