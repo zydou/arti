@@ -86,11 +86,12 @@ struct DebugHelper(
 ///
 /// ```
 /// use tor_netdoc::parse2::multiplicity::{MultiplicitySelector, ItemSetMethods as _};
+/// let parse_options = tor_netdoc::parse2::ParseOptions::default();
 ///
 /// let selector = MultiplicitySelector::<Vec<i32>>::default();
 /// let mut accum = None;
-/// selector.accumulate(&mut accum, 12).unwrap();
-/// let out = selector.finish(accum, "item-set").unwrap();
+/// selector.accumulate(&parse_options, &mut accum, 12).unwrap();
+/// let out = selector.finish(&parse_options, accum, "item-set").unwrap();
 ///
 /// assert_eq!(out, [12]);
 /// ```
@@ -110,11 +111,12 @@ pub trait ItemSetMethods: Copy + Sized {
     /// Can we accumulate another item ?
     ///
     /// Can be used to help predict whether `accumulate` will throw.
-    fn can_accumulate(self, acc: &Option<Self::Field>) -> Result<(), EP>;
+    fn can_accumulate(self, opts: &ParseOptions, acc: &Option<Self::Field>) -> Result<(), EP>;
 
     /// Accumulate one value into the accumulator.
     fn accumulate(
         self,
+        opts: &ParseOptions,
         acc: &mut Option<Self::Field>,
         one: Self::Each,
     ) -> Result<(), EP>;
@@ -146,6 +148,7 @@ pub trait ItemSetMethods: Copy + Sized {
     /// Resolve the accumulator into the output.
     fn finish(
         self,
+        opt: &ParseOptions,
         acc: Option<Self::Field>,
         item_keyword: &'static str,
     ) -> Result<Self::Field, EP>;
@@ -169,11 +172,11 @@ pub trait ItemSetMethods: Copy + Sized {
     /// `finish` for if the contained type is a wsub-document
     ///
     /// Obtain the sub-document's intro keyword from its `doctype_for_error`.
-    fn finish_subdoc(self, acc: Option<Self::Field>) -> Result<Self::Field, EP>
+    fn finish_subdoc(self, opts: &ParseOptions, acc: Option<Self::Field>) -> Result<Self::Field, EP>
     where
         Self::Each: NetdocParseable,
     {
-        self.finish(acc, Self::Each::doctype_for_error())
+        self.finish(opts, acc, Self::Each::doctype_for_error())
     }
 
     /// Check that the element type is an Item
@@ -209,15 +212,16 @@ impl<T> ItemSetMethods for MultiplicitySelector<Vec<T>> {
     type Each = T;
     type Field = Vec<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _acc: &Option<Vec<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, _acc: &Option<Vec<T>>) -> Result<(), EP> {
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<Vec<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(self, _: &ParseOptions, acc: &mut Option<Vec<T>>, item: T) -> Result<(), EP> {
         acc.get_or_insert_default().push(item);
         Ok(())
     }
     fn finish(
         self,
+        _: &ParseOptions,
         acc: Option<Vec<T>>,
         _keyword: &'static str,
     ) -> Result<Vec<T>, EP> {
@@ -233,12 +237,14 @@ impl<T> ItemSetMethods for MultiplicitySelector<RetainedOrderVec<T>> {
     // We always have None, or Some(nonempty)
     fn can_accumulate(
         self,
+        _: &ParseOptions,
         _acc: &Option<RetainedOrderVec<T>>,
     ) -> Result<(), EP> {
         Ok(())
     }
     fn accumulate(
         self,
+        _: &ParseOptions,
         acc: &mut Option<RetainedOrderVec<T>>,
         item: T,
     ) -> Result<(), EP> {
@@ -247,6 +253,7 @@ impl<T> ItemSetMethods for MultiplicitySelector<RetainedOrderVec<T>> {
     }
     fn finish(
         self,
+        _: &ParseOptions,
         acc: Option<RetainedOrderVec<T>>,
         _keyword: &'static str,
     ) -> Result<RetainedOrderVec<T>, EP> {
@@ -260,11 +267,12 @@ impl<T: Ord> ItemSetMethods for MultiplicitySelector<BTreeSet<T>> {
     type Each = T;
     type Field = BTreeSet<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _acc: &Option<BTreeSet<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, _acc: &Option<BTreeSet<T>>) -> Result<(), EP> {
         Ok(())
     }
     fn accumulate(
         self,
+        _: &ParseOptions,
         acc: &mut Option<BTreeSet<T>>,
         item: T,
     ) -> Result<(), EP> {
@@ -275,6 +283,7 @@ impl<T: Ord> ItemSetMethods for MultiplicitySelector<BTreeSet<T>> {
     }
     fn finish(
         self,
+        _: &ParseOptions,
         acc: Option<BTreeSet<T>>,
         _keyword: &'static str,
     ) -> Result<BTreeSet<T>, EP> {
@@ -288,7 +297,7 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
     type Each = T;
     type Field = Option<T>;
     // We always have None, or Some(Some(_))
-    fn can_accumulate(self, acc: &Option<Option<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, acc: &Option<Option<T>>) -> Result<(), EP> {
         if acc.is_some() {
             Err(EP::ItemRepeated)?;
         }
@@ -297,15 +306,17 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
     // We always have None, or Some(Some(_))
     fn accumulate(
         self,
+        opts: &ParseOptions,
         acc: &mut Option<Option<T>>,
         item: T,
     ) -> Result<(), EP> {
-        self.can_accumulate(acc)?;
+        self.can_accumulate(opts, acc)?;
         *acc = Some(Some(item));
         Ok(())
     }
     fn finish(
         self,
+        _: &ParseOptions,
         acc: Option<Option<T>>,
         _keyword: &'static str,
     ) -> Result<Option<T>, EP> {
@@ -318,18 +329,18 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
 impl<T> ItemSetMethods for &'_ MultiplicitySelector<T> {
     type Each = T;
     type Field = T;
-    fn can_accumulate(self, acc: &Option<T>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, acc: &Option<T>) -> Result<(), EP> {
         if acc.is_some() {
             Err(EP::ItemRepeated)?;
         }
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<T>, item: T) -> Result<(), EP> {
-        self.can_accumulate(acc)?;
+    fn accumulate(self, opts: &ParseOptions, acc: &mut Option<T>, item: T) -> Result<(), EP> {
+        self.can_accumulate(opts, acc)?;
         *acc = Some(item);
         Ok(())
     }
-    fn finish(self, acc: Option<T>, keyword: &'static str) -> Result<T, EP> {
+    fn finish(self, _: &ParseOptions, acc: Option<T>, keyword: &'static str) -> Result<T, EP> {
         acc.ok_or(EP::MissingItem { keyword })
     }
     fn debug_core(self) -> &'static str {

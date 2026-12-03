@@ -623,6 +623,7 @@ mod ignored_impl {
     use super::*;
 
     use crate::parse2::ErrorProblem as EP;
+    use crate::parse2::ParseOptions;
     use ArgumentError as AE;
 
     /// Part of a network document, that isn't actually there.
@@ -799,11 +800,12 @@ mod ignored_impl {
     impl ItemSetMethods for P2MultiplicitySelector<NotPresent> {
         type Each = NotPresentEachValue;
         type Field = NotPresent;
-        fn can_accumulate(self, _acc: &Option<NotPresent>) -> Result<(), EP> {
+        fn can_accumulate(self, _: &ParseOptions, _acc: &Option<NotPresent>) -> Result<(), EP> {
             Ok(())
         }
         fn accumulate(
             self,
+            _: &ParseOptions,
             _: &mut Option<NotPresent>,
             _: NotPresentEachValue,
         ) -> Result<(), EP> {
@@ -811,6 +813,7 @@ mod ignored_impl {
         }
         fn finish(
             self,
+            _: &ParseOptions,
             _acc: Option<NotPresent>,
             _: &'static str,
         ) -> Result<NotPresent, EP> {
