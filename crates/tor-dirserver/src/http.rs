@@ -669,128 +669,21 @@ pub(in crate::http) mod test {
     #![allow(clippy::needless_pass_by_value)]
     #![allow(clippy::string_slice)] // See arti#2571
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
-    use crate::database;
+    use crate::{database, testdata2};
 
     use super::*;
 
-    use std::{
-        io::{Cursor, Write},
-        str::FromStr,
-    };
+    use std::{io::Write, str::FromStr};
 
-    use flate2::{
-        Compression,
-        write::{DeflateDecoder, DeflateEncoder, GzEncoder},
-    };
+    use flate2::write::DeflateDecoder;
     use http::Version;
     use http_body_util::{BodyExt, Empty};
-    use lazy_static::lazy_static;
+    use strum::IntoEnumIterator;
     use tokio::{
         net::{TcpListener, TcpStream},
         task,
     };
     use tokio_stream::wrappers::TcpListenerStream;
-
-    pub(in crate::http) const IDENTITY: &str = "Lorem ipsum dolor sit amet.";
-
-    lazy_static! {
-        pub(in crate::http) static ref IDENTITY_DOCID: DocumentId =
-            hex_to_docid("DD14CBBF0E74909AAC7F248A85D190AFD8DA98265CEF95FC90DFDDABEA7C2E66");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref DEFLATE_DOCID: DocumentId =
-            hex_to_docid("07564DD13A7F4A6AD98B997F2938B1CEE11F8C7F358C444374521BA54D50D05E");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref GZIP_DOCID: DocumentId =
-            hex_to_docid("1518107D3EF1EC6EAC3F3249DF26B2F845BC8226C326309F4822CAEF2E664104");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref XZ_STD_DOCID: DocumentId =
-            hex_to_docid("17416948501F8E627CC9A8F7EFE7A2F32788D53CB84A5F67AC8FD4C1B59184CF");
-        // TODO DIRMIRROR compression algorithms do not necessarily produce stable output
-        pub(in crate::http) static ref X_TOR_LZMA_DOCID: DocumentId =
-            hex_to_docid("B5549F79A69113BDAF3EF0AD1D7D339D0083BC31400ECEE1B673F331CF26E239");
-    }
-
-    pub(in crate::http) fn create_test_db_pool() -> Pool<SqliteConnectionManager> {
-        let pool = database::open("").unwrap();
-        database::rw_tx(&pool, init_test_db).unwrap();
-        pool
-    }
-
-    fn hex_to_docid(s: &str) -> DocumentId {
-        let data: [u8; 32] = hex::decode(s).unwrap().try_into().unwrap();
-        data.into()
-    }
-
-    fn init_test_db(tx: &Transaction) {
-        assert_eq!(DocumentId::digest(IDENTITY.as_bytes()), *IDENTITY_DOCID);
-
-        let deflate = {
-            let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
-            encoder.write_all(IDENTITY.as_bytes()).unwrap();
-            encoder.finish().unwrap()
-        };
-        assert_eq!(DocumentId::digest(&deflate), *DEFLATE_DOCID);
-
-        let gzip = {
-            let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-            encoder.write_all(IDENTITY.as_bytes()).unwrap();
-            encoder.finish().unwrap()
-        };
-        assert_eq!(DocumentId::digest(&gzip), *GZIP_DOCID);
-
-        let xz_std = zstd::encode_all(IDENTITY.as_bytes(), 3).unwrap();
-        assert_eq!(DocumentId::digest(&xz_std), *XZ_STD_DOCID);
-
-        let mut x_tor_lzma = Vec::new();
-        lzma_rs::lzma_compress(&mut Cursor::new(IDENTITY), &mut x_tor_lzma).unwrap();
-        assert_eq!(DocumentId::digest(&x_tor_lzma), *X_TOR_LZMA_DOCID);
-
-        tx.execute(
-            sql!(
-                "
-                INSERT INTO store(docid, content) VALUES
-                (?1, ?2), -- identity
-                (?3, ?4), -- deflate
-                (?5, ?6), -- gzip
-                (?7, ?8), -- xzstd
-                (?9, ?10) -- lzma
-                "
-            ),
-            params![
-                *IDENTITY_DOCID,
-                IDENTITY.as_bytes().to_vec(),
-                *DEFLATE_DOCID,
-                deflate,
-                *GZIP_DOCID,
-                gzip,
-                *XZ_STD_DOCID,
-                xz_std,
-                *X_TOR_LZMA_DOCID,
-                x_tor_lzma
-            ],
-        )
-        .unwrap();
-
-        tx.execute(
-            sql!(
-                "
-                INSERT INTO compressed_document(algorithm, identity_docid, compressed_docid) VALUES
-                ('deflate', ?1, ?2),
-                ('gzip', ?1, ?3),
-                ('x-zstd', ?1, ?4),
-                ('x-tor-lzma', ?1, ?5)
-                "
-            ),
-            params![
-                *IDENTITY_DOCID,
-                *DEFLATE_DOCID,
-                *GZIP_DOCID,
-                *XZ_STD_DOCID,
-                *X_TOR_LZMA_DOCID
-            ],
-        )
-        .unwrap();
-    }
 
     #[test]
     fn content_encoding() {
@@ -947,43 +840,64 @@ pub(in crate::http) mod test {
     }
 
     #[test]
-    #[ignore] // // TODO DIRMIRROR test is broken, fails after cargo update
     fn map_encoding() {
-        let pool = create_test_db_pool();
+        let pool = testdata2::test_db();
 
-        let data = [
-            (ContentEncoding::Identity, *IDENTITY_DOCID),
-            (ContentEncoding::Deflate, *DEFLATE_DOCID),
-            (ContentEncoding::Gzip, *GZIP_DOCID),
-            (ContentEncoding::XZstd, *XZ_STD_DOCID),
-            (ContentEncoding::XTorLzma, *X_TOR_LZMA_DOCID),
-        ];
+        let identity = testdata2::current_consensus_ns().2;
+        let identity_docid = DocumentId::digest(identity.as_bytes());
 
         database::read_tx(&pool, |tx| {
-            for (encoding, compressed_docid) in data {
+            for encoding in ContentEncoding::iter() {
                 println!("{encoding}");
-                assert_eq!(
-                    HttpServer::map_encoding(tx, *IDENTITY_DOCID, encoding).unwrap(),
-                    compressed_docid
-                );
+                let compressed_docid =
+                    HttpServer::map_encoding(tx, identity_docid, encoding).unwrap();
+
+                // If the ContentEncoding is identity, we will not find it in
+                // compressed_document, instead just assert whether it returned
+                // the identity docid as it was passed.
+                if encoding == ContentEncoding::Identity {
+                    assert_eq!(compressed_docid, identity_docid);
+                    continue;
+                }
+
+                let algo = tx
+                    .query_one(
+                        sql!(
+                            "
+                            SELECT algorithm
+                            FROM compressed_document
+                            WHERE compressed_docid = ?1
+                            "
+                        ),
+                        params![compressed_docid],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .unwrap();
+                assert_eq!(algo, encoding.to_string());
             }
         })
         .unwrap();
     }
 
     #[tokio::test]
-    #[ignore] // // TODO DIRMIRROR test is broken, fails after cargo update
     async fn basic_http_server() {
+        /// Returns testdata consensus.
+        fn consensus() -> String {
+            testdata2::current_consensus_ns().2.to_string()
+        }
+
         // This is a stupid clippy false positive.
         #[allow(clippy::unnecessary_wraps)]
         fn identity(
             _tx: &Transaction<'_>,
             _requ: &Request<Incoming>,
         ) -> Result<Response<Vec<DocumentId>>, Box<dyn std::error::Error + Send>> {
-            Ok(Response::new(vec![*IDENTITY_DOCID]))
+            Ok(Response::new(vec![DocumentId::digest(
+                consensus().as_bytes(),
+            )]))
         }
 
-        let pool = create_test_db_pool();
+        let pool = testdata2::test_db();
         let server = HttpServer::new(
             vec![(Method::GET, "/tor/status-vote/current/consensus", identity)],
             pool,
@@ -1020,7 +934,7 @@ pub(in crate::http) mod test {
         while let Some(next) = resp.frame().await {
             resp_body.append(&mut next.unwrap().data_ref().unwrap().as_ref().to_vec());
         }
-        assert_eq!(IDENTITY, String::from_utf8_lossy(&resp_body));
+        assert_eq!(consensus(), String::from_utf8_lossy(&resp_body));
 
         // Perform a ".z" request.
         let requ = Request::builder()
@@ -1036,6 +950,6 @@ pub(in crate::http) mod test {
         let mut decoder = DeflateDecoder::new(Vec::new());
         decoder.write_all(&resp_body).unwrap();
         let decoded_resp = decoder.finish().unwrap();
-        assert_eq!(IDENTITY, String::from_utf8_lossy(&decoded_resp));
+        assert_eq!(consensus(), String::from_utf8_lossy(&decoded_resp));
     }
 }
