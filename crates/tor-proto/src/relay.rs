@@ -25,9 +25,11 @@ use oneshot_fused_workaround as oneshot;
 use tor_cell::chancell::msg::{self as chanmsg};
 use tor_cell::relaycell::StreamId;
 use tor_cell::relaycell::flow_ctrl::XonKBpsEwma;
+use tor_cell::relaycell::msg::Extended2;
 use tor_memquota::derive_deftly_template_HasMemoryCost;
 
 use crate::Error;
+use crate::circuit::CircuitRxReceiver;
 use crate::circuit::celltypes::derive_deftly_template_RestrictedChanMsgSet;
 use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, decrypt, encrypt};
 use crate::relay::reactor::backward::Backward;

@@ -59,9 +59,9 @@ use crate::channel::Channel;
 use crate::circuit::circhop::ReactorStreamComponents;
 use crate::circuit::circhop::{CircHopOutbound, HopSettings};
 use crate::circuit::metrics::CircuitMetrics;
-use crate::circuit::reactor::Reactor as BaseReactor;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::stream;
+use crate::circuit::reactor::{CircReactorHandle, Reactor as BaseReactor};
 use crate::circuit::{CircuitRxReceiver, UniqId};
 use crate::congestion::sendme::StreamRecvWindow;
 use crate::crypto::cell::{InboundRelayLayer, OutboundRelayLayer};
@@ -232,6 +232,10 @@ impl<R: Runtime> Reactor<R> {
             Arc::clone(&metrics),
         );
 
+        let (handle, ctrl_rx) =
+            CircReactorHandle::new(DynTimeProvider::new(runtime.clone()), memquota.clone());
+        let handle = Arc::new(RelayCirc(handle));
+
         // TODO(relay): currently we don't need buffering on this channel,
         // but we might need it if we start using it for more than just EXTENDED2 events
         #[allow(clippy::disallowed_methods)]
@@ -248,7 +252,7 @@ impl<R: Runtime> Reactor<R> {
         );
         let backward = Backward::new(circ_id, unique_id, crypto_in);
 
-        let (inner, handle) = BaseReactor::new(
+        let inner = BaseReactor::new(
             runtime,
             channel,
             circ_id,
@@ -262,12 +266,12 @@ impl<R: Runtime> Reactor<R> {
             stream_rx,
             dec_ev_rx,
             dec_ev_tx,
+            ctrl_rx,
             memquota,
             metrics,
         );
 
         let reactor = Self(inner);
-        let handle = Arc::new(RelayCirc(handle));
 
         // Note: tunnel is a bit of a misnomer for relays
         let tunnel = Arc::clone(&handle);
