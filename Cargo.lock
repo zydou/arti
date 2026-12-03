@@ -228,7 +228,6 @@ dependencies = [
  "pin-project",
  "postage",
  "regex",
- "rlimit",
  "rustls",
  "safelog",
  "serde",
@@ -7455,6 +7454,7 @@ dependencies = [
 name = "tor-bin-common"
 version = "0.49.0"
 dependencies = [
+ "rlimit",
  "secmem-proc",
  "thiserror 2.0.21",
 ]
