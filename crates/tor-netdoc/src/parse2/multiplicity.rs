@@ -500,6 +500,7 @@ impl<T> ArgumentSetMethods for &MultiplicitySelector<T> {
 /// ```
 /// use tor_netdoc::parse2::multiplicity::{MultiplicitySelector, ObjectSetMethods as _};
 /// use tor_netdoc::parse2::{ItemStream, ParseInput};
+/// let parse_options = tor_netdoc::parse2::ParseOptions::default();
 /// let doc = "intro-item\n-----BEGIN OBJECT-----\naGVsbG8=\n-----END OBJECT-----\n";
 /// let input = ParseInput::new(doc, "<literal>");
 /// let mut items = ItemStream::new(&input);
@@ -510,7 +511,7 @@ impl<T> ArgumentSetMethods for &MultiplicitySelector<T> {
 ///     let data = obj.decode_data().unwrap();
 ///     String::from_utf8(data)
 /// }).transpose().unwrap();
-/// let obj = selector.resolve_option(obj).unwrap();
+/// let obj = selector.resolve_option(&parse_options, obj).unwrap();
 /// assert_eq!(obj, Some("hello".to_owned()));
 /// ```
 pub trait ObjectSetMethods: Copy + Sized {
@@ -527,6 +528,7 @@ pub trait ObjectSetMethods: Copy + Sized {
     /// Parse zero or more argument(s) into `Self::Field`.
     fn resolve_option(
         self,
+        _: &ParseOptions,
         found: Option<Self::Each>,
     ) -> Result<Self::Field, EP>;
 
@@ -564,6 +566,7 @@ impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
     type Each = T;
     fn resolve_option(
         self,
+        _: &ParseOptions,
         found: Option<Self::Each>,
     ) -> Result<Self::Field, EP> {
         Ok(found)
@@ -577,6 +580,7 @@ impl<T> ObjectSetMethods for &MultiplicitySelector<T> {
     type Each = T;
     fn resolve_option(
         self,
+        _: &ParseOptions,
         found: Option<Self::Each>,
     ) -> Result<Self::Field, EP> {
         found.ok_or(EP::MissingObject)

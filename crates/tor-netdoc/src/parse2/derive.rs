@@ -1323,6 +1323,9 @@ define_derive_deftly! {
             #[allow(unused_imports)] // false positive when macro is used with prelude in scope
             use $P::*;
 
+            #[allow(unused_variables)]
+            let parse_options = input.parse_options();
+
             $DEFINE_DTRACE
 
             dtrace!(
@@ -1387,7 +1390,7 @@ define_derive_deftly! {
                           ItemObjectParseable::from_bytes(&data)
                       }}
                   }).transpose()?;
-                  selector.resolve_option(object)?
+                  selector.resolve_option(parse_options, object)?
               } }
               F_REST { {
                   dtrace!($"field $fname, rest", args.clone().into_remaining());

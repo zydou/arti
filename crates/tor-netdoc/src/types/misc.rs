@@ -871,6 +871,7 @@ mod ignored_impl {
         type Each = NotPresentEachValue;
         fn resolve_option(
             self,
+            _: &ParseOptions,
             _found: Option<NotPresentEachValue>,
         ) -> Result<NotPresent, EP> {
             Ok(NotPresent)
@@ -932,6 +933,7 @@ mod ignored_impl {
         type Each = Ignored;
         fn resolve_option(
             self,
+            _: &ParseOptions,
             _found: Option<Ignored>
         ) -> Result<Ignored, EP> {
             Ok(Ignored)
