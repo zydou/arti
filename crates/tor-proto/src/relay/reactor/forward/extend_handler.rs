@@ -6,14 +6,14 @@ use crate::Error;
 use crate::circuit::UniqId;
 use crate::circuit::create::{Create2Wrap, CreateHandshakeWrap};
 use crate::peer::PeerInfo;
+use crate::relay::RelayCirc;
 use crate::relay::channel_provider::ChannelProvider;
 use crate::relay::reactor::CircuitAccount;
-use crate::relay::RelayCirc;
 use crate::util::err::ReactorError;
 use tor_cell::chancell::{AnyChanCell, CircId};
 use tor_cell::relaycell::UnparsedRelayMsg;
 use tor_cell::relaycell::msg::{Extend2, Extended2};
-use tor_error::{into_internal, warn_report};
+use tor_error::{debug_report, into_internal, warn_report};
 use tor_linkspec::decode::Strictness;
 use tor_linkspec::{HasRelayIds, OwnedChanTarget, OwnedChanTargetBuilder};
 use tor_rtcompat::{Runtime, SpawnExt as _};
@@ -71,12 +71,15 @@ impl ExtendRequestHandler {
 
     /// Handle an EXTEND2 cell.
     ///
-    /// This spawns a background task for dealing with the circuit extension,
-    /// which then reports back the result via the [`Self::event_tx`] MPSC stream.
-    /// Note that this MPSC stream is polled from the `DecryptingReactor` main loop,
-    /// and each `CircEvent` is passed back to [`Forward`](super::Forward)'s
-    /// [`DecryptingReactorInner::handle_event`](crate::circuit::reactor::decrypt::DecryptingReactorInner::handle_event)
-    /// implementation for handling.
+    /// This spawns a background task for dealing with the circuit extension.
+    ///
+    /// The background task obtains a `Channel` to the next hop
+    /// from the [`ChannelProvider`], and then and sends a CREATE2 cell forward,
+    /// using the body of the EXTEND2.
+    /// The task then waits for the CREATED2 response to arrive.
+    /// If successful, the newly created circuit and corresponding `Channel`
+    /// is delivered to the relay-specific parts of the circuit reactor via
+    /// [`RelayCirc::handle_extended`].
     pub(super) fn handle_extend2<R: Runtime>(
         self,
         runtime: &R,
@@ -130,9 +133,43 @@ impl ExtendRequestHandler {
                 )
                 .await;
 
+                let res = match res {
+                    Ok(res) => res,
+                    // TODO: the error handling is a bit funky here
+                    // because extend_circuit() returns ReactorError
+                    // which doesn't implement the std error trait
+                    // (it would be better to change extend_circuit()
+                    // to return an Error instead of ReactorError)
+                    Err(ReactorError::Shutdown) => {
+                        self.relay_circ.terminate();
+                        return;
+                    }
+                    Err(ReactorError::Err(e)) => {
+                        // We failed to extend the circuit, so we need to terminate it.
+                        debug_report!(
+                            e,
+                            circ_uniq_id = %self.unique_id,
+                            backward_circ_id = %self.circ_id,
+                            "failed to extend circuit",
+                        );
+
+                        self.relay_circ.terminate();
+                        return;
+                    }
+                };
+
+                let ExtendResult {
+                    extended2,
+                    outbound,
+                    outbound_chan_rx,
+                } = res;
+
                 // Discard the error if the reactor shut down before we had
                 // a chance to complete the extend handshake
-                let _ = result_tx.send(CircEvent::ExtendResult(res)).await;
+                let _ = self
+                    .relay_circ
+                    .handle_extended(outbound, extended2, outbound_chan_rx)
+                    .await;
             })
             .map_err(into_internal!("failed to spawn extend task?!"))?;
 
