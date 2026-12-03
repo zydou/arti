@@ -257,6 +257,9 @@ mod tests {
     /// Verifies that [`Instant::min_value()`] and [`Instant::max_value()`] are
     /// correct on Unix systems.
     #[test]
+    // TODO: This breaks on nightly. See:
+    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2927.
+    #[ignore]
     #[cfg(target_family = "unix")]
     fn instant_min_max_unix() {
         // Using format is not nice but I cannot see a better way for now.
