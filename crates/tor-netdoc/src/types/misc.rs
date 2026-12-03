@@ -872,8 +872,9 @@ mod ignored_impl {
         fn resolve_option(
             self,
             _: &ParseOptions,
-            _found: Option<NotPresentEachValue>,
+            found: Result<Option<NotPresentEachValue>, EP>,
         ) -> Result<NotPresent, EP> {
+            found?;
             Ok(NotPresent)
         }
         fn debug_core(self) -> &'static str {
@@ -934,7 +935,8 @@ mod ignored_impl {
         fn resolve_option(
             self,
             _: &ParseOptions,
-            _found: Option<Ignored>
+            // ignore data parsing errors too
+            _found: Result<Option<Ignored>, EP>,
         ) -> Result<Ignored, EP> {
             Ok(Ignored)
         }

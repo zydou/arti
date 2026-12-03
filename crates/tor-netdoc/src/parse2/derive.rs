@@ -1389,7 +1389,7 @@ define_derive_deftly! {
                           selector.${paste_spanned $fname check_object_parseable}();
                           ItemObjectParseable::from_bytes(&data)
                       }}
-                  }).transpose()?;
+                  }).transpose();
                   selector.resolve_option(parse_options, object)?
               } }
               F_REST { {

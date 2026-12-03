@@ -499,7 +499,7 @@ impl<T> ArgumentSetMethods for &MultiplicitySelector<T> {
 ///
 /// ```
 /// use tor_netdoc::parse2::multiplicity::{MultiplicitySelector, ObjectSetMethods as _};
-/// use tor_netdoc::parse2::{ItemStream, ParseInput};
+/// use tor_netdoc::parse2::{ItemStream, ParseInput, ErrorProblem as EP};
 /// let parse_options = tor_netdoc::parse2::ParseOptions::default();
 /// let doc = "intro-item\n-----BEGIN OBJECT-----\naGVsbG8=\n-----END OBJECT-----\n";
 /// let input = ParseInput::new(doc, "<literal>");
@@ -508,9 +508,9 @@ impl<T> ArgumentSetMethods for &MultiplicitySelector<T> {
 ///
 /// let selector = MultiplicitySelector::<Option<String>>::default();
 /// let obj = item.object().map(|obj| {
-///     let data = obj.decode_data().unwrap();
-///     String::from_utf8(data)
-/// }).transpose().unwrap();
+///     let data = obj.decode_data()?;
+///     String::from_utf8(data).map_err(|_: std::string::FromUtf8Error| EP::ObjectInvalidData)
+/// }).transpose();
 /// let obj = selector.resolve_option(&parse_options, obj).unwrap();
 /// assert_eq!(obj, Some("hello".to_owned()));
 /// ```
@@ -526,10 +526,14 @@ pub trait ObjectSetMethods: Copy + Sized {
     type Field: Sized;
 
     /// Resolve an optional object into `Self::Field`.
+    ///
+    /// The attempt at parsing the object (both base64 parsing, and actual data parsing)
+    /// is in `found`.  Normally an `Err` should be propagated, but some wrapper types
+    /// may wish to handle errors differently.
     fn resolve_option(
         self,
         _: &ParseOptions,
-        found: Option<Self::Each>,
+        found: Result<Option<Self::Each>, EP>,
     ) -> Result<Self::Field, EP>;
 
     /// Multiplicity representation for `#[deftly(netdoc(debug))]` output, core
@@ -567,9 +571,9 @@ impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
     fn resolve_option(
         self,
         _: &ParseOptions,
-        found: Option<Self::Each>,
+        found: Result<Option<Self::Each>, EP>,
     ) -> Result<Self::Field, EP> {
-        Ok(found)
+        found
     }
     fn debug_core(self) -> &'static str {
         "Option<_>"
@@ -581,9 +585,9 @@ impl<T> ObjectSetMethods for &MultiplicitySelector<T> {
     fn resolve_option(
         self,
         _: &ParseOptions,
-        found: Option<Self::Each>,
+        found: Result<Option<Self::Each>, EP>,
     ) -> Result<Self::Field, EP> {
-        found.ok_or(EP::MissingObject)
+        found?.ok_or(EP::MissingObject)
     }
     fn debug_core(self) -> &'static str {
         "1"
