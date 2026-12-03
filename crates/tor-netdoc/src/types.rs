@@ -11,12 +11,14 @@
 pub mod descriptor;
 pub(crate) mod embedded_cert;
 pub mod family;
+mod if_thorough;
 pub(crate) mod misc;
 pub mod policy;
 pub mod relay_flags;
 pub mod version;
 
 pub use embedded_cert::*;
+pub use if_thorough::*;
 
 pub use misc::{Ed25519FamilyCert, Ed25519IdentityCert, Ed25519NtorCrossCert};
 

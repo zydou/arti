@@ -49,7 +49,7 @@ pub use super::{
         NetdocParseable, NetdocParseableFields,
     },
 };
-pub use crate::types::Unknown;
+pub use crate::types::{IfThorough, Unknown};
 pub use crate::{NormalItemArgument, netdoc_ordering_check, stop_at};
 
 pub use ArgumentError as AE;
