@@ -9,7 +9,7 @@
 //!
 //! # Explanation
 //!
-//! We use autoref specialisation to allow macros to dispatch to
+//! We use deref and autoref specialisation to allow macros to dispatch to
 //! trait impls for `Vec<T: ItemValueParseable>`, `Option<T>` etc.
 //! as well as simply unadorned `T`.
 //!
@@ -24,7 +24,7 @@
 //!
 //! When methods on `MultiplicitySelector` are called, the compiler finds
 //! the specific implementation for `MultiplicitySelector<Option<_>>` or `..Vec<_>`,
-//! or, failing that, derefs and finds the blanket impl on `&MultiplicitySelector<T>`.
+//! or, failing that, derefs and finds the blanket impl `SingletonMultiplicitySelector<T>`.
 //!
 //! For Arguments we have [`ArgumentSetMethods`],
 //! and for Objects, [`ObjectSetMethods`],
@@ -326,7 +326,24 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
         "Option<_>"
     }
 }
-impl<T> ItemSetMethods for &'_ MultiplicitySelector<T> {
+
+/// Helper type: selector implementing multiplicity methods for "exactly-once"
+///
+/// **For use by macros**.
+///
+/// See the [module-level docs](multiplicity).
+#[derive(Educe)]
+#[educe(Clone, Copy, Default)]
+pub struct SingletonMultiplicitySelector<Field>(PhantomData<fn() -> Field>);
+
+impl<T> Deref for MultiplicitySelector<T> {
+    type Target = SingletonMultiplicitySelector<T>;
+    fn deref(&self) -> &Self::Target {
+        &SingletonMultiplicitySelector(PhantomData)
+    }
+}
+
+impl<T> ItemSetMethods for SingletonMultiplicitySelector<T> {
     type Each = T;
     type Field = T;
     fn can_accumulate(self, _: &ParseOptions, acc: Option<&T>) -> Result<(), EP> {
@@ -579,7 +596,7 @@ impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
         "Option<_>"
     }
 }
-impl<T> ObjectSetMethods for &MultiplicitySelector<T> {
+impl<T> ObjectSetMethods for SingletonMultiplicitySelector<T> {
     type Field = T;
     type Each = T;
     fn resolve_option(

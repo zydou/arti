@@ -8,7 +8,7 @@ pub use std::fmt::{self, Debug, Display, Write as _};
 pub use std::hash::Hash;
 pub use std::marker::PhantomData;
 pub use std::mem;
-pub use std::ops::RangeInclusive;
+pub use std::ops::{Deref, RangeInclusive};
 pub use std::result::Result;
 pub use std::slice;
 pub use std::str::FromStr;
