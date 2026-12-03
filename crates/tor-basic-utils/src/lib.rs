@@ -713,11 +713,14 @@ macro_rules! assert_val_impl_trait {
 define_derive_deftly! {
     /// Assure `Send` and `Sync`, avoiding compiler recursion
     ///
-    /// Insists that this type is `Send` and `Sync`,
-    /// regardless of its generic parameters.
+    /// Insists and declares that this type is `Send` and `Sync`,
+    /// for all possible values of its generic parameters.
     /// If any field is not, it is a compile error.
     ///
     /// ### Purpose and application
+    ///
+    /// This macro helps the compiler tell that a type is always `Send` + `Sync`
+    /// without having to infer `Send` + `Sync` on its own.
     ///
     /// ``warning: overflow evaluating the requirement `...: std::marker::Send``
     ///
