@@ -439,10 +439,9 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     ) -> StdResult<Option<CircuitEvent>, ReactorError> {
         match msg {
             CtrlMsg::Custom(c) => {
-                // In the future we may also want `inner.handle_msg(c)` to return an
-                // `Option<ReadyStreamMsg>`, and we can pass it through.
-                let () = self.inner.handle_msg(c)?;
-                Ok(None)
+                let ev = self.inner.handle_msg(c)?.map(CircuitEvent::SendRelayMsg);
+
+                Ok(ev)
             }
             CtrlMsg::FlowCtrlUpdate {
                 hop,

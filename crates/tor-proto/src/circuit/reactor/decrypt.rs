@@ -356,7 +356,12 @@ impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
     /// Handle a control message.
     fn handle_msg(&mut self, msg: CtrlMsg<D::CtrlMsg>) -> StdResult<(), ReactorError> {
         match msg {
-            CtrlMsg::Custom(c) => self.inner.handle_msg(c),
+            CtrlMsg::Custom(c) => match self.inner.handle_msg(c)? {
+                Some(_) => {
+                    Err(tor_error::internal!("decrypting reactor doesn't handle this yet").into())
+                }
+                None => Ok(()),
+            },
         }
     }
 

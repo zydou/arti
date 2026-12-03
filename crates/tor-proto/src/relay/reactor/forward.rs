@@ -8,6 +8,7 @@ use crate::channel::{Channel, ChannelSender};
 use crate::circuit::CircuitRxReceiver;
 use crate::circuit::UniqId;
 use crate::circuit::celltypes::RelayMaybeEarlyChanMsg;
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::circ_state::CircuitState;
@@ -430,11 +431,11 @@ impl ControlHandler for Forward {
         Ok(())
     }
 
-    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError> {
+    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError> {
         match msg {
             CtrlMsg::ExtendCircuit { outbound, done_tx } => {
                 self.extend_circuit(outbound, done_tx);
-                Ok(())
+                Ok(None)
             }
         }
     }

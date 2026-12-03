@@ -1,5 +1,6 @@
 //! A relay's view of the backward (towards the client) state of a circuit.
 
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::encrypt::EncryptingReactorInner;
 use crate::circuit::{CircuitRxReceiver, UniqId};
@@ -10,6 +11,7 @@ use crate::{Error, HopNum};
 
 use tor_cell::chancell::msg::{AnyChanMsg, Relay};
 use tor_cell::chancell::{BoxedCellBody, ChanCmd, CircId};
+use tor_cell::relaycell::AnyRelayMsgOuter;
 use tor_cell::relaycell::msg::Extended2;
 use tor_cell::relaycell::msg::SendmeTag;
 
@@ -169,7 +171,7 @@ impl ControlHandler for Backward {
         Ok(())
     }
 
-    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError> {
+    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError> {
         match msg {
             CtrlMsg::ExtendCircuit {
                 extended2,
@@ -178,15 +180,14 @@ impl ControlHandler for Backward {
             } => {
                 self.outbound_chan_rx = Some(outbound_chan_rx);
 
-                // XXX tell the base DecryptingReactor reactor
-                // to write this EXTENDED2 to the Tor Channel
-                // (i.e. send it to the client!)
-                let _ = extended2;
-
                 let _ = done_tx.send(());
+                let msg = AnyRelayMsgOuter::new(None, extended2.into());
+                Ok(Some(SendRelayCell {
+                    hop: None,
+                    early: false,
+                    cell: msg,
+                }))
             }
         }
-
-        Ok(())
     }
 }

@@ -243,6 +243,7 @@ use tor_cell::chancell::CircId;
 use tor_rtcompat::{DynTimeProvider, Runtime};
 
 use crate::channel::Channel;
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::decrypt::DecryptingReactorInner;
@@ -438,7 +439,11 @@ pub(crate) trait ControlHandler {
     fn handle_cmd(&mut self, cmd: Self::CtrlCmd) -> StdResult<(), ReactorError>;
 
     /// Handle a control message.
-    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError>;
+    ///
+    /// Returns a relay message the base reactor should send to the other endpoint.
+    //
+    // TODO(relay): this return type is a bit questionable.
+    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError>;
 }
 
 #[allow(unused)] // TODO(relay)
