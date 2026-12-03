@@ -10,6 +10,7 @@ workflow:
   rules:
     # These 2 are used to detect pushes, and scheduled builds:
     - if: $CI_PIPELINE_SOURCE == "push"
+    # SCHEDULED OK BECAUSE: this is part of the "run all the jobs" machinery
     - if: $CI_PIPELINE_SOURCE == "schedule"
     # This rule handles when a maintainer pushes a tag to the source
     # repository.
@@ -174,6 +175,7 @@ maint-checks:
     - ./maint/cargo-check-publishable
     - ./maint/check-case-sensitive
     - ./maint/check-instrument-macros
+    - ./maint/check-ci-jobs-scheduled-bad
     # TODO rename maint/add_warning (textually large diff)
     # TODO rename *coverage* (might need changes in another repo?)
     - ./maint/common/forbid-script-underscores !maint/add_\* !*coverage*
@@ -561,6 +563,7 @@ cargo-miri:
 
 coverage:
   rules:
+    # SCHEDULED OK BECAUSE: TODO this is not OK, see art#2924
     - if: $CI_PIPELINE_SOURCE == "schedule"
   stage: test
   image: $RECENT_RUST_IMAGE
@@ -929,6 +932,7 @@ cli-test:
 
 coverage-aggregated:
   rules:
+    # SCHEDULED OK BECAUSE: TODO this is not OK, see art#2924
     - if: $CI_PIPELINE_SOURCE == "schedule"
   stage: test
   image: $RECENT_RUST_IMAGE
@@ -988,8 +992,9 @@ website:
 # deploy website to static component
 deploy-prod:
   rules:
-    # Ideally we would deploy every time we merged a new website content,
+    # TODO: Ideally we would deploy every time we merged a new website content,
     # but we need the coverage job which is only run in scheduled jobs.
+    # SCHEDULED OK BECAUSE:  Very simple so is unlikely to rot.  The meat is in the coverage job.
     - if: $CI_COMMIT_REF_NAME == "main" && $CI_PIPELINE_SOURCE == "schedule"
   script:
     # Add Coverage from previous job to the /coverage of the webroot.
