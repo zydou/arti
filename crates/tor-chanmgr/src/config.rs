@@ -308,6 +308,16 @@ impl ProxyProtocol {
         };
         addr.ip().is_loopback()
     }
+
+    /// Return the proxy's scheme and address, without any credentials.
+    ///
+    /// Use this for logging: our `Display` impl includes the password.
+    pub(crate) fn without_credentials(&self) -> String {
+        match self {
+            ProxyProtocol::Socks { version, addr, .. } => format!("{version}://{addr}"),
+            ProxyProtocol::HttpConnect { addr, .. } => format!("http://{addr}"),
+        }
+    }
 }
 
 /// Characters that must be percent-encoded in userinfo (RFC 3986 section 3.2.1).
@@ -734,6 +744,25 @@ mod test {
             "error should mention password without username: {}",
             err
         );
+    }
+
+    #[test]
+    fn proxy_protocol_without_credentials() {
+        for (input, expected) in [
+            ("socks4://user@192.0.2.1:1080", "socks4://192.0.2.1:1080"),
+            (
+                "socks5://user:secret@192.0.2.1:1080",
+                "socks5://192.0.2.1:1080",
+            ),
+            ("http://user:secret@192.0.2.1:8080", "http://192.0.2.1:8080"),
+            (
+                "http://user:secret@[2001:db8::1]:8080",
+                "http://[2001:db8::1]:8080",
+            ),
+        ] {
+            let proxy: ProxyProtocol = input.parse().unwrap();
+            assert_eq!(proxy.without_credentials(), expected);
+        }
     }
 
     #[test]
