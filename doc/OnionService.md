@@ -115,14 +115,12 @@ But there is not even any documentation about what to safely remove.
 
 <!-- #1087 -->
 
-### No client authorization
+### Restricted discovery
 
-There is no configuration logic (yet)
-to let you enable client authorization.
-
-> (This is #1028.)
-
-> Note: "client authorization" is now known as "restricted discovery".
+Restricted discovery (previously called "client authorization")
+is supported.
+See [`hss.md`](./hss.md) and [`hsc.md`](./hsc.md)
+for how to configure it on the service and the client.
 
 ### Missing security features; deanonymisation risks
 
@@ -130,21 +128,22 @@ There are a *ton* of missing security features.
 You should not expect privacy (yet)
 when you are running onion services with Arti.
 
- * Missing "Vanguard" support means that
-   operating a hidden service with Arti
-   might enable (or help) attackers to discover your Guard relays
-   and deanonymise you.
-   <!-- #98 -->
+ * [Vanguards] are supported, and "lite" vanguards are on by default.
+   You can select "full" vanguards with the `vanguards.mode` option.
 
- * No meaningful protection against denial of service attacks.
-   Rate limits, per-circuit connection limits,
-   proof-of-work, and memory limits
-   are not implemented.
-   <!-- #102 #351 #102 #1124 -->
+ * Protection against denial of service attacks is limited.
+   You can ask introduction points to rate-limit requests
+   (`rate_limit_at_intro`)
+   and cap the streams per circuit
+   (`max_concurrent_streams_per_circuit`).
+   Proof-of-work (`enable_pow`) is experimental.
+   <!-- #102 #351 #1124 -->
 
  * We do not yet support circuit padding machines
    to hide the patterns onion service circuit setup.
    <!-- #63 -->
+
+[Vanguards]: https://github.com/mikeperry-tor/vanguards/blob/master/README_TECHNICAL.md
 
 # Rust APIs
 
