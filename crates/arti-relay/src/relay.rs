@@ -4,6 +4,7 @@ use std::net::SocketAddr;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 use anyhow::Context;
 use hickory_net::runtime::TokioRuntimeProvider;
@@ -267,6 +268,14 @@ pub(crate) struct TorRelay<R: Runtime> {
     /// Refillers of the global bandwidth pools. None if unlimited bandwidth.
     bw_refillers: Option<BandwidthRefillers>,
 
+    /// Interval between heartbeat log line. Value of 0 disables it.
+    //
+    // TODO(relay): I wonder if we should have an object containing these "config" values
+    // like the `or_listeners` or `desc_info` or `authorities` as I suspect more will
+    // come. Copying all config options that we need to start tasks in this struct seems
+    // like a bit "bloat-ery"?
+    heartbeat_interval: Duration,
+
     /// Handles CREATE* requests on channels.
     ///
     /// Given to the [`ChanMgr`],
@@ -482,6 +491,7 @@ impl<R: Runtime> TorRelay<R> {
             dir_mirror,
             chanmgr,
             bw_refillers,
+            heartbeat_interval: inert.config.logging.heartbeat_interval,
             create_request_handler,
             keymgr: inert.keymgr,
             or_listeners,
@@ -510,6 +520,17 @@ impl<R: Runtime> TorRelay<R> {
         // Launch the refillers of the global bandwidth pool if any.
         if let Some(bw_refillers) = self.bw_refillers {
             bw_refillers.spawn(&self.runtime, &mut task_handles);
+        }
+
+        // Heartbeat task, unless disabled.
+        if !self.heartbeat_interval.is_zero() {
+            task_handles.spawn({
+                let t = crate::tasks::heartbeat::HeartbeatTask::new(
+                    self.heartbeat_interval,
+                    Arc::clone(&self.desc_info.bw_history),
+                );
+                async move { Ok(t.start().await) }
+            });
         }
 
         // Update the CREATE* request handler when there are new network parameters.

@@ -18,6 +18,7 @@ use derive_more::AsRef;
 use directories::ProjectDirs;
 use fs_mistrust::{Mistrust, MistrustBuilder};
 use std::sync::LazyLock;
+use std::time::Duration;
 use tor_chanmgr::{ChannelConfig, ChannelConfigBuilder};
 use tor_circmgr::{CircuitTiming, PathConfig, PreemptiveCircuitConfig};
 use tor_config::derive::prelude::*;
@@ -261,6 +262,9 @@ impl tor_guardmgr::GuardMgrConfig for TorRelayConfig {
 /// Default log level.
 pub(crate) const DEFAULT_LOG_LEVEL: Level = Level::INFO;
 
+/// Default heartbeat interval. Same as the C-tor `HeartbeatPeriod` default.
+const DEFAULT_HEARTBEAT_INTERVAL: Duration = Duration::from_hours(6);
+
 /// Logging configuration options.
 #[derive(Debug, Clone, Deftly, Eq, PartialEq)]
 #[derive_deftly(TorConfig)]
@@ -287,6 +291,12 @@ pub(crate) struct LoggingConfig {
     /// Do not turn this on in production unless you have a good log rotation mechanism.
     #[deftly(tor_config(default))]
     pub(crate) log_sensitive_information: bool,
+
+    /// Time between two heartbeat log messages reporting the status of the relay.
+    ///
+    /// Example: "6 hours". Set to "0s" to disable the heartbeat.
+    #[deftly(tor_config(default = "DEFAULT_HEARTBEAT_INTERVAL"))]
+    pub(crate) heartbeat_interval: Duration,
 
     /// Configuration for logging spans with OpenTelemetry.
     #[deftly(tor_config(
