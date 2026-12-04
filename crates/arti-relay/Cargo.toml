@@ -60,7 +60,12 @@ full = [
 # void your API.
 experimental = ["metrics", "opentelemetry"]
 
-metrics = ["tor-chanmgr/metrics", "dep:metrics-exporter-prometheus", "__is_experimental"]
+metrics = [
+    "tor-chanmgr/metrics",
+    "tor-relay-stats/metrics",
+    "dep:metrics-exporter-prometheus",
+    "__is_experimental",
+]
 opentelemetry = [
     "dep:tracing-opentelemetry",
     "dep:opentelemetry",
