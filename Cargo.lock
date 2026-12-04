@@ -431,6 +431,7 @@ dependencies = [
  "tokio",
  "tor-async-utils",
  "tor-basic-utils",
+ "tor-bin-common",
  "tor-cell",
  "tor-cert",
  "tor-chanmgr",

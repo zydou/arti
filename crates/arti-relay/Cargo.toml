@@ -111,6 +111,7 @@ thiserror = "2"
 tokio = { version = "1.54.1", features = ["signal"] }
 tor-async-utils = { path = "../tor-async-utils", version = "0.49.0" }
 tor-basic-utils = { path = "../tor-basic-utils", version = "0.49.0" }
+tor-bin-common = { path = "../tor-bin-common", version = "0.49.0" }
 tor-cell = { path = "../tor-cell", version = "0.49.0", features = ["relay"] }
 tor-cert = { path = "../tor-cert", version = "0.49.0" }
 tor-chanmgr = { path = "../tor-chanmgr", version = "0.49.0", features = ["relay"] }
