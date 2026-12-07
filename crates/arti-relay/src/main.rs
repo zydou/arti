@@ -92,6 +92,7 @@ use clap::Parser;
 use futures::FutureExt;
 use safelog::with_safe_logging_suppressed;
 use tor_basic_utils::iter_join;
+use tor_bin_common::process::file_limit;
 use tor_error::warn_report;
 use tor_rtcompat::SpawnExt;
 use tor_rtcompat::tokio::TokioRustlsRuntime;
@@ -178,6 +179,20 @@ fn main_main(cli: cli::Cli) -> anyhow::Result<()> {
 #[allow(clippy::needless_pass_by_value)]
 fn start_relay(_args: cli::RunArgs, global_args: cli::GlobalArgs) -> anyhow::Result<()> {
     // TODO: Warn (or exit?) if running as root; see 'arti::process::running_as_root()'.
+
+    // Raise the open file limit to the maximum allowed.
+    //
+    // We don't make this limit configurable within arti-relay
+    // since it's not available on all platforms,
+    // and we expect that users would be better off using standard operating system
+    // utilities (ulimit, prlimit, systemd's `LimitNOFILE`, etc) for configuring this.
+    //
+    // TODO: This logs "Increased process file limit" even on unsupported platforms.
+    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2929
+    match file_limit::raise_max(u64::MAX) {
+        Ok(n) => debug!("Increased process file limit to {n}"),
+        Err(e) => warn_report!(e, "Error while increasing file limit"),
+    }
 
     let mut cfg_sources = global_args
         .config()
