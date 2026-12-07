@@ -81,6 +81,10 @@ impl<T: Eq> RetrySet<T> {
     /// (When we say `f()` below, we mean the asynchronous closure returned by
     /// f; more on that limitation and why it is necessary is explained below)
     ///
+    /// The inner async closure has access to the random number generator `rng`,
+    /// in order to utilize the same rng for [`RetrySet::with()`] and the inner
+    /// closure without running into issues of borrowing it twice as mutable.
+    ///
     /// This is useful for executing an arbitrary function that uses the key as
     /// a parameter while always picking the key that has been the most reliable
     /// in terms of Ok results of previous invocations while maintaing proper
@@ -120,6 +124,11 @@ impl<T: Eq> RetrySet<T> {
     /// code being logically memory safe.
     /// <https://github.com/rust-lang/rust/issues/110338>
     ///
+    /// Likewise, it may seem confusing on why we provide one parameter in the
+    /// outer and one parameter in the inner closure.  However, I have tried
+    /// **a lot** and this was the only way on how I could make this work from
+    /// inside the `operation.rs` module.
+    ///
     /// # Example
     ///
     /// ```
@@ -146,7 +155,7 @@ impl<T: Eq> RetrySet<T> {
     /// let mut set = RetrySet::new(endpoints.iter(), Instant::now(), rng).unwrap();
     ///
     /// for _ in 0..16 {
-    ///   match set.with(Instant::now(), rng, |endpoint| async || { download(endpoint).await }).await {
+    ///   match set.with(Instant::now(), rng, |endpoint| async |_rng| { download(endpoint).await }).await {
     ///     Ok(Ok(())) => {}, // Download succeeded,
     ///     Ok(Err(())) => {}, // Download failed,
     ///     Err(NotReadyYet { ready_at, .. }) => {
@@ -166,7 +175,7 @@ impl<T: Eq> RetrySet<T> {
     where
         R: Rng,
         F: FnOnce(&T) -> F2,
-        F2: AsyncFnOnce() -> Result<U, E>,
+        F2: AsyncFnOnce(&mut R) -> Result<U, E>,
     {
         let ((mut ready_at, idx), (value, mut retry_delay)) =
             self.0.pop_first().expect("RetrySet must not be empty"); // Ensured by new().
@@ -174,7 +183,7 @@ impl<T: Eq> RetrySet<T> {
         let res = if now < ready_at {
             Err(NotReadyYet { ready_at })
         } else {
-            match f(&value)().await {
+            match f(&value)(rng).await {
                 Ok(x) => {
                     retry_delay.reset();
                     Ok(Ok(x))
@@ -216,7 +225,7 @@ mod test {
     macro_rules! get_with {
         ($set:ident, $rng:ident) => {
             async |now, f: &dyn Fn(i32) -> Result<i32, i32>| {
-                $set.with(now, $rng, |i| async || f(**i)).await
+                $set.with(now, $rng, |i| async |_rng| f(**i)).await
             }
         };
     }
