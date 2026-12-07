@@ -129,12 +129,6 @@ pub trait MultiplicityMethods<'f>: Copy + Sized {
         Self::Each: ItemArgument,
     {
     }
-    /// Cause a compiler error if the element is not `ItemObjectEncodable`
-    fn check_item_object_encodable(self)
-    where
-        Self::Each: ItemObjectEncodable,
-    {
-    }
 }
 
 impl<T> MultiplicitySelector<Vec<T>> {
@@ -222,6 +216,13 @@ pub trait OptionalityMethods: Copy + Sized {
 
     /// Yield the element, if there is one
     fn as_option<'f>(self, f: &'f Self::Field) -> Option<&'f Self::Each>;
+
+    /// Cause a compiler error if the element is not `ItemObjectEncodable`
+    fn check_item_object_encodable(self)
+    where
+        Self::Each: ItemObjectEncodable,
+    {
+    }
 }
 impl<T: 'static> OptionalityMethods for MultiplicitySelector<Option<T>> {
     type Each = T;
