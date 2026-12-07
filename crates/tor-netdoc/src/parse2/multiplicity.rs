@@ -525,7 +525,7 @@ pub trait ObjectSetMethods: Copy + Sized {
     /// The output type: the type of the field in the Item struct.
     type Field: Sized;
 
-    /// Parse zero or more argument(s) into `Self::Field`.
+    /// Resolve an optional object into `Self::Field`.
     fn resolve_option(
         self,
         _: &ParseOptions,
