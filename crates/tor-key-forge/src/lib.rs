@@ -52,7 +52,6 @@ mod certs;
 mod err;
 mod key_type;
 mod macros;
-mod rsa_cvt;
 mod ssh;
 mod traits;
 
