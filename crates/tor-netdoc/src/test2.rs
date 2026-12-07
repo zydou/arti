@@ -761,15 +761,15 @@ struct TestItemObjectIgnored {
 }
 
 /// Conversion module for `String` as Object with [`ItemValueParseable`]
-mod string_data_object {
+pub(crate) mod string_data_object {
     /// Parse the data
-    pub(super) fn try_from(data: Vec<u8>) -> Result<String, std::string::FromUtf8Error> {
+    pub(crate) fn try_from(data: Vec<u8>) -> Result<String, std::string::FromUtf8Error> {
         String::from_utf8(data)
     }
 
     /// Encode the data
     #[allow(clippy::unnecessary_wraps)] // signature must match the derive's expectation
-    pub(super) fn write_object_onto<B>(self_: &String, b: &mut B) -> tor_bytes::EncodeResult<()>
+    pub(crate) fn write_object_onto<B>(self_: &String, b: &mut B) -> tor_bytes::EncodeResult<()>
     where
         B: tor_bytes::Writer + ?Sized,
     {
