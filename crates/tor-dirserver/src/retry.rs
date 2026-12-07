@@ -76,7 +76,10 @@ impl<T: Eq> RetrySet<T> {
         ))
     }
 
-    /// Executes a function `f`, with the earliest ready key.
+    /// Executes a function `f()`, with the earliest ready key.
+    ///
+    /// (When we say `f()` below, we mean the asynchronous closure returned by
+    /// f; more on that limitation and why it is necessary is explained below)
     ///
     /// This is useful for executing an arbitrary function that uses the key as
     /// a parameter while always picking the key that has been the most reliable
@@ -96,19 +99,26 @@ impl<T: Eq> RetrySet<T> {
     /// instances.  The [`Instant`] value defines when the value is ready to
     /// be used.  The best value is defined as the value with smallest
     /// [`Instant`] value.  If `now` is smaller than the [`Instant`] of the
-    /// best value, `f` is not executed and a [`NotReadyYet`] will be returned
+    /// best value, `f()` is not executed and a [`NotReadyYet`] will be returned
     /// with the the [`Instant`] specifying when the next value will be ready.
     /// If the smallest [`Instant`] is shared by multiple values, the best
     /// value is determined in a random but stable fashion.
     ///
-    /// At start, all values share the same [`Instant`] value.  Whenever `f`
+    /// At start, all values share the same [`Instant`] value.  Whenever `f()`
     /// returns an error, the value's ready value will be bumped to
     /// `now + delay`, with delay being determined by advancing the value's
     /// associated [`RetryDelay`].
     ///
-    /// Whenever `f` returns an [`Ok`], the [`RetryDelay`] of the best possible
+    /// Whenever `f()` returns an [`Ok`], the [`RetryDelay`] of the best possible
     /// value gets reset.  It is debatable whether our strategy of fully
     /// resetting it is appropriate, but it is what the current API offers.
+    ///
+    /// It may seem a bit confusing why the interface accepts a synchronous
+    /// closure returning an asynchronous closure.  Unfortunately, this is
+    /// required due to a bug in the Rust compiler that leads to incorrectly
+    /// assume the wrong lifetime bounds for asynchronous closure, despite the
+    /// code being logically memory safe.
+    /// <https://github.com/rust-lang/rust/issues/110338>
     ///
     /// # Example
     ///
@@ -118,7 +128,9 @@ impl<T: Eq> RetrySet<T> {
     /// use rand::rngs::ThreadRng;
     /// use tor_dirserver::retry::{RetrySet, NotReadyYet};
     ///
-    /// fn download(_endpoint: &SocketAddrV4) -> Result<(), ()> {
+    /// # tokio_test::block_on(async {
+    ///
+    /// async fn download(_endpoint: &SocketAddrV4) -> Result<(), ()> {
     ///   // We could now download something here ...
     ///   // A failure would lead the caller to immediately retry all the
     ///   // remaining endpoints.  If they also fail, the caller will wait until
@@ -131,19 +143,21 @@ impl<T: Eq> RetrySet<T> {
     ///   SocketAddrV4::new(Ipv4Addr::LOCALHOST, 8081),
     /// ];
     /// let rng = &mut ThreadRng::default();
-    /// let mut set = RetrySet::new(endpoints.into_iter(), Instant::now(), rng).unwrap();
+    /// let mut set = RetrySet::new(endpoints.iter(), Instant::now(), rng).unwrap();
     ///
     /// for _ in 0..16 {
-    ///   match set.with(Instant::now(), rng, download) {
+    ///   match set.with(Instant::now(), rng, |endpoint| async || { download(endpoint).await }).await {
     ///     Ok(Ok(())) => {}, // Download succeeded,
     ///     Ok(Err(())) => {}, // Download failed,
     ///     Err(NotReadyYet { ready_at, .. }) => {
-    ///       std::thread::sleep(Instant::now().duration_since(ready_at));
+    ///       tokio::time::sleep(Instant::now().duration_since(ready_at)).await;
     ///     }
     ///   }
     /// }
+    ///
+    /// # })
     /// ```
-    pub fn with<R, F, U, E>(
+    pub async fn with<R, F, F2, U, E>(
         &mut self,
         now: Instant,
         rng: &mut R,
@@ -151,7 +165,8 @@ impl<T: Eq> RetrySet<T> {
     ) -> Result<Result<U, E>, NotReadyYet>
     where
         R: Rng,
-        F: FnOnce(&T) -> Result<U, E>,
+        F: FnOnce(&T) -> F2,
+        F2: AsyncFnOnce() -> Result<U, E>,
     {
         let ((mut ready_at, idx), (value, mut retry_delay)) =
             self.0.pop_first().expect("RetrySet must not be empty"); // Ensured by new().
@@ -159,7 +174,7 @@ impl<T: Eq> RetrySet<T> {
         let res = if now < ready_at {
             Err(NotReadyYet { ready_at })
         } else {
-            match f(&value) {
+            match f(&value)().await {
                 Ok(x) => {
                     retry_delay.reset();
                     Ok(Ok(x))
@@ -200,40 +215,43 @@ mod test {
 
     macro_rules! get_with {
         ($set:ident, $rng:ident) => {
-            |now, f: &dyn Fn(i32) -> Result<i32, i32>| {
-                $set.with(now, $rng, |i| f(*i))
+            async |now, f: &dyn Fn(i32) -> Result<i32, i32>| {
+                $set.with(now, $rng, |i| async || f(**i)).await
             }
         };
     }
 
     /// Tests whether RetrySet picks the proper value, i.e. the one with the
     /// smallest ready_at iff now >= ready_at.
-    #[test]
-    fn retry_set_correct_pick() {
+    #[tokio::test]
+    async fn retry_set_correct_pick() {
         let now = Instant::get();
         let prev_now = now - Duration::from_secs(30);
         let rng = &mut testing_rng();
-        let mut set = RetrySet::new([1, 2].into_iter(), now, rng).unwrap();
+        let mut set = RetrySet::new([1, 2].iter(), now, rng).unwrap();
 
         let mut with = get_with!(set, rng);
+
         // Executing this at now should yield the best result.
-        let cur = with(now, &|i| Ok(i)).unwrap().unwrap();
+        let cur = with(now, &|i| Ok(i)).await.unwrap().unwrap();
 
         // We should not get anything if we are in the past, for whatever reason.
         assert_eq!(
             with(prev_now, &|_| unreachable!())
+                .await
                 .unwrap_err(),
             NotReadyYet { ready_at: now }
         );
 
         // Because the previous inner run succeeded, calling with() again should
         // return the same.
-        let cur1 = with(now, &|i| Ok(i)).unwrap().unwrap();
+        let cur1 = with(now, &|i| Ok(i)).await.unwrap().unwrap();
         assert_eq!(cur, cur1);
 
         // Now, if the inner fails, we should get a new value in the subsequent
         // run.
         with(now, &|i| Err(i))
+            .await
             .unwrap()
             .unwrap_err();
 
@@ -241,36 +259,38 @@ mod test {
         // reachable afterwards, as we have never advanced now.
         let cur1 =
             with(now, &|i| Err(i))
+            .await
             .unwrap()
             .unwrap_err();
         assert_ne!(cur, cur1);
 
         // Now, we should get a NotReady in any case for now.
-        let err = match with(now, &|_| unreachable!()) {
+        let err = match with(now, &|_| unreachable!()).await {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
         };
 
         // If we set now to the next possible ready_at, it should work again.
         let now = err;
-        with(now, &|i| Ok(i)).unwrap().unwrap();
+        with(now, &|i| Ok(i)).await.unwrap().unwrap();
     }
 
     /// Tests whether RetrySet properly resets RetryDelay in the success case.
-    #[test]
-    fn retry_set_reset() {
+    #[tokio::test]
+    async fn retry_set_reset() {
         let original_now = Instant::get();
         let mut now = original_now;
         let rng = &mut testing_rng();
-        let mut set = RetrySet::new([1].into_iter(), now, rng).unwrap();
+        let mut set = RetrySet::new([1].iter(), now, rng).unwrap();
 
         let mut with = get_with!(set, rng);
 
         for _ in 0..1000 {
             with(now, &|i| Err(i))
+                .await
                 .unwrap()
                 .unwrap_err();
-            let ready_at = match with(now, &|i| Err(i)) {
+            let ready_at = match with(now, &|i| Err(i)).await {
                 Err(NotReadyYet { ready_at }) => ready_at,
                 x => panic!("want NotReadyYet, got {x:?}"),
             };
@@ -283,11 +303,12 @@ mod test {
 
         // Now, if we succeed once and fail again ...
         let original_now = now;
-        with(now, &|i| Ok(i)).unwrap().unwrap();
+        with(now, &|i| Ok(i)).await.unwrap().unwrap();
         with(now, &|i| Err(i))
+            .await
             .unwrap()
             .unwrap_err();
-        let ready_at = match with(now, &|i| Err(i)) {
+        let ready_at = match with(now, &|i| Err(i)).await {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
         };
