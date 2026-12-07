@@ -67,9 +67,8 @@ pub use {
     crate::netdoc_ordering_check,
     derive::{DisplayHelper, RestMustComeLastMarker},
     multiplicity::{
-        DeterminedMultiplicitySelector,
-        MultiplicityMethods, MultiplicitySelector, OptionalityMethods,
-        SingletonMultiplicitySelector,
+        DeterminedMultiplicitySelector, MultiplicityMethods, MultiplicitySelector,
+        OptionalityMethods, SingletonMultiplicitySelector,
     },
     std::fmt::{self, Display},
     std::result::Result,
