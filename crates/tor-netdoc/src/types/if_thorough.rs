@@ -2,6 +2,7 @@
 
 use void::{ResultVoidExt as _, Void};
 
+use crate::encode as e;
 use crate::parse2::{
     ErrorProblem as EP, ItemValueParseable, ParseOptions, UnparsedItem, multiplicity as p2m,
 };
@@ -50,7 +51,6 @@ use crate::parse2::{
 /// (This is on a field-by-field basis: there is no global option.)
 /// When `IfIgnored` is applied to a (previously-)mandatory element,
 /// the re-encoded document will not be accepted by thorough parsers.
-// XXXX implement encoding
 ///
 /// ### Usage
 ///
@@ -321,5 +321,53 @@ impl<T> p2m::ObjectSetMethods for &'_ p2m::MultiplicitySelector<IfThorough<T>> {
 
     fn debug_core(self) -> &'static str {
         "IfThorough<_>"
+    }
+}
+
+//============================== encoding ==============================
+
+impl<'f, C> e::MultiplicityMethods<'f> for e::MultiplicitySelector<IfThorough<C>>
+where
+    e::DeterminedMultiplicitySelector<C>: e::MultiplicityMethods<'f>,
+{
+    type Each = <e::DeterminedMultiplicitySelector<C> as e::MultiplicityMethods<'f>>::Each;
+    type Field =
+        IfThorough<<e::DeterminedMultiplicitySelector<C> as e::MultiplicityMethods<'f>>::Field>;
+    fn iter_ordered(self, f: &'f Self::Field) -> impl Iterator<Item = &'f Self::Each> + 'f {
+        let selector_inner = e::DeterminedMultiplicitySelector::<C>::default();
+        f.as_ref()
+            .into_option()
+            .map(|inner| selector_inner.iter_ordered(inner))
+            .into_iter()
+            .flatten()
+    }
+}
+
+impl<'f, T: 'f> e::MultiplicityMethods<'f> for &'_ e::MultiplicitySelector<IfThorough<T>> {
+    type Each = T;
+    type Field = IfThorough<T>;
+
+    fn iter_ordered(self, f: &'f Self::Field) -> impl Iterator<Item = &'f Self::Each> + 'f {
+        f.as_ref().into_option().into_iter()
+    }
+}
+
+impl<T: 'static> e::OptionalityMethods for e::MultiplicitySelector<IfThorough<Option<T>>> {
+    type Each = T;
+    type Field = IfThorough<Option<T>>;
+    fn as_option<'f>(self, f: &'f Self::Field) -> Option<&'f Self::Each> {
+        let selector_inner = e::MultiplicitySelector::<Option<T>>::default();
+        f.as_ref()
+            .into_option()
+            .and_then(|inner| selector_inner.as_option(inner))
+    }
+}
+
+impl<T: 'static> e::OptionalityMethods for &'_ e::MultiplicitySelector<IfThorough<T>> {
+    type Each = T;
+    type Field = IfThorough<T>;
+
+    fn as_option<'f>(self, f: &'f Self::Field) -> Option<&'f Self::Each> {
+        f.as_ref().into_option()
     }
 }

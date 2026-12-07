@@ -42,6 +42,17 @@
 //! `SingletonMultiplicitySelector` is also used explicitly in the derive when we
 //! know that we want to encode exactly one element:
 //! for example, a document's intro item cannot be repeated or omitted.
+//!
+//! Additionally, [`IfThorough`](crate::types::IfThorough)
+//! has impls of `MultiplicityMethods` for
+//! for `MultiplicitySelector<IfThorough<Collection<_>>>` and
+//! `&'_ MultiplicitySelector<IfThorough<T>>`,
+//! and `OptionalityMethods` for
+//! `MultiplicitySelector<IfThorough<Option<_>>>` and
+//! `&'_ MultiplicitySelector<IfThorough<T>>`.
+//! These get tried by the compiler before deref,
+//! due to Rust's
+//! [dispatch rules](https://doc.rust-lang.org/stable/reference/expressions/method-call-expr.html).
 
 use super::*;
 use crate::types::RetainedOrderVec;
