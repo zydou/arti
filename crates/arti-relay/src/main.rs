@@ -99,12 +99,17 @@ use tor_rtcompat::SpawnExt;
 use tor_rtcompat::tokio::TokioRustlsRuntime;
 use tor_rtcompat::{Runtime, ToplevelRuntime};
 use tracing::{debug, info, trace, warn};
-use tracing_subscriber::FmtSubscriber;
 use tracing_subscriber::filter::EnvFilter;
-use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::layer::Layer as _;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::registry::Registry;
+use tracing_subscriber::util::SubscriberInitExt as _;
 
 use crate::config::{DEFAULT_LOG_LEVEL, TorRelayConfig, base_resolver};
 use crate::relay::InertTorRelay;
+
+/// Helper alias so that we don't have to write it all out in function definitions below.
+type LogReloadHandle = tracing_subscriber::reload::Handle<EnvFilter, Registry>;
 
 /// Return the protocol capabilities supported by this relay.
 pub(crate) fn supported_protocols() -> tor_protover::Protocols {
@@ -137,7 +142,7 @@ fn main() {
 
 /// The real main without the error formatting.
 fn main_main(cli: cli::Cli) -> anyhow::Result<()> {
-    // Register a basic stderr logger until we have enough info to configure the main logger.
+    // Register a basic stderr logger.
     // Unlike arti, we enable timestamps for this pre-config logger.
     // TODO: Consider using timestamps with reduced-granularity (see `LogPrecision`).
     let level: tracing::metadata::Level = cli
@@ -149,12 +154,17 @@ fn main_main(cli: cli::Cli) -> anyhow::Result<()> {
         .with_default_directive(level.into())
         .parse("")
         .expect("empty filter directive should be trivially parsable");
-    FmtSubscriber::builder()
-        .with_env_filter(filter)
+
+    // Support reloading the filter so that we can later update the log level.
+    let (filter, log_reload_handle) = tracing_subscriber::reload::Layer::new(filter);
+
+    let layer = tracing_subscriber::fmt::Layer::default()
         .with_ansi(std::io::stderr().is_terminal())
         .with_writer(std::io::stderr)
-        .finish()
-        .init();
+        .with_filter(filter);
+
+    let registry = Registry::default().with(layer);
+    registry.init();
 
     match cli.command {
         #[allow(clippy::print_stdout)]
@@ -169,7 +179,7 @@ fn main_main(cli: cli::Cli) -> anyhow::Result<()> {
             println!("Target triple: {}", env!("BUILD_TARGET"));
             println!("Host triple: {}", env!("BUILD_HOST"));
         }
-        cli::Commands::Run(args) => start_relay(args, cli.global)?,
+        cli::Commands::Run(args) => start_relay(args, cli.global, log_reload_handle)?,
         cli::Commands::Identity(args) => subcommands::identity::run(&args, &cli.global)?,
     }
 
@@ -212,7 +222,11 @@ pub(crate) fn load_config(global_args: &cli::GlobalArgs) -> anyhow::Result<TorRe
 /// Initialize and start the relay.
 // Pass by value so that we don't need to clone fields, which keeps the code simpler.
 #[allow(clippy::needless_pass_by_value)]
-fn start_relay(_args: cli::RunArgs, global_args: cli::GlobalArgs) -> anyhow::Result<()> {
+fn start_relay(
+    _args: cli::RunArgs,
+    global_args: cli::GlobalArgs,
+    log_reload_handle: LogReloadHandle,
+) -> anyhow::Result<()> {
     // TODO: Warn (or exit?) if running as root; see 'arti::process::running_as_root()'.
 
     // Raise the open file limit to the maximum allowed.
@@ -232,8 +246,8 @@ fn start_relay(_args: cli::RunArgs, global_args: cli::GlobalArgs) -> anyhow::Res
     let config = load_config(&global_args)?;
 
     // TODO: Configure a proper logger, not just a simple stderr logger.
-    // TODO: We may want this to be the global logger, but if we use arti's `setup_logging` in the
-    // future, it returns a `LogGuards` which we'd have no way of holding on to until the
+    // TODO: If we use arti's `setup_logging` in the future,
+    // it returns a `LogGuards` which we'd have no way of holding on to until the
     // application exits (see https://gitlab.torproject.org/tpo/core/arti/-/issues/1791).
     let filter = EnvFilter::builder()
         .parse(&config.logging.console)
@@ -243,12 +257,11 @@ fn start_relay(_args: cli::RunArgs, global_args: cli::GlobalArgs) -> anyhow::Res
                 config.logging.console,
             )
         })?;
-    let logger = tracing_subscriber::FmtSubscriber::builder()
-        .with_env_filter(filter)
-        .with_ansi(std::io::stderr().is_terminal())
-        .with_writer(std::io::stderr)
-        .finish();
-    let logger = tracing::Dispatch::new(logger);
+
+    // Update the global logger.
+    log_reload_handle
+        .reload(filter)
+        .context("Failed to reload the logging filter")?;
 
     // Disable safe logging if requested.
     // This guard will be dropped at the end of this function,
@@ -294,7 +307,7 @@ fn start_relay(_args: cli::RunArgs, global_args: cli::GlobalArgs) -> anyhow::Res
         }
     }
 
-    tracing::dispatcher::with_default(&logger, || {
+    {
         let runtime = init_runtime().context("Failed to initialize the runtime")?;
 
         // Configure tor-log-ratelim early before we begin logging.
@@ -312,7 +325,7 @@ fn start_relay(_args: cli::RunArgs, global_args: cli::GlobalArgs) -> anyhow::Res
                 Ok(())
             }
         }
-    })
+    }
 }
 
 /// A helper to drive a future using a runtime.
