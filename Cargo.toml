@@ -108,15 +108,6 @@ members = [
 # See https://doc.rust-lang.org/cargo/reference/workspaces.html#virtual-workspace
 resolver = "3"
 
-[profile.dev.package.num-bigint-dig]
-# Even for testing, we want to optimize num-bigint-dig.
-# Otherwise, RSA key generation in our tests takes a
-# ridiculous amount of time.
-#
-# When we upgrade to rsa 0.10.* we should revisit this;
-# a new crypto library may be in use.
-opt-level = 2
-
 [profile.release]
 # For release builds, we want the most tuned Arti we can get;
 # that seems to be with these options.
