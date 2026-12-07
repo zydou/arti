@@ -38,7 +38,7 @@ pub(crate) trait FlavoredConsensusBody: Clone {
     /// # Specifications
     ///
     /// * <https://spec.torproject.org/dir-spec/directory-cache-operation.html#download-ns-from-auth>
-    fn ttl<R: Rng>(&self, rng: &mut R) -> Timestamp {
+    fn choose_ttl<R: Rng>(&self, rng: &mut R) -> Timestamp {
         let lifetime = self.lifetime();
         let valid_after = Timestamp::from(lifetime.valid_after.0);
         let fresh_until = Timestamp::from(lifetime.fresh_until.0);
@@ -315,25 +315,25 @@ mod test {
     /// Because this involves randomness, it performs the test several thousand
     /// times.  This should be okay performance wise, as it takes about ~250ms
     /// with a debug build on my machine.
-    fn ttl<Body: FlavoredConsensusBody>(body: Body) {
+    fn choose_ttl<Body: FlavoredConsensusBody>(body: Body) {
         let lifetime = body.lifetime();
         let valid_after = Timestamp::from(lifetime.valid_after.0);
         let fresh_until = Timestamp::from(lifetime.fresh_until.0);
 
         for _ in 0..1000 {
-            let when = body.ttl(&mut testing_rng());
+            let when = body.choose_ttl(&mut testing_rng());
             assert!(when >= fresh_until);
             assert!(when <= fresh_until + (fresh_until - valid_after) / 2);
         }
     }
 
     #[test]
-    fn ttl_plain() {
-        ttl(testdata2::current_consensus_ns().0);
+    fn choose_ttl_plain() {
+        choose_ttl(testdata2::current_consensus_ns().0);
     }
 
     #[test]
-    fn ttl_md() {
-        ttl(testdata2::current_consensus_md().0);
+    fn choose_ttl_md() {
+        choose_ttl(testdata2::current_consensus_md().0);
     }
 }

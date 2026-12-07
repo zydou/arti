@@ -706,7 +706,7 @@ impl<T: FlavoredConsensusUnverified> ConsensusMeta<T> {
             valid_after: lifetime.valid_after.0.into(),
             fresh_until: lifetime.fresh_until.0.into(),
             valid_until: lifetime.valid_until.0.into(),
-            serve_until: body.ttl(rng),
+            serve_until: body.choose_ttl(rng),
             flavor: Default::default(),
         };
         cons_stmt.execute(named_params! {
