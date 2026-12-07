@@ -165,7 +165,7 @@ fn convert_expanded_ed25519_kp(
 
 /// Try to convert an [`RsaKeypair`](ssh_key::private::RsaKeypair) to a [`rsa::KeyPair`].
 fn convert_rsa_kp(key: &ssh_key::private::RsaKeypair) -> Result<rsa::KeyPair> {
-    Ok(TryInto::<::rsa::RsaPrivateKey>::try_into(key)
+    Ok(TryInto::<::rsa::PrivateKey>::try_into(key)
         .map_err(|_| internal!("bad RSA keypair"))?
         .into())
 }
@@ -202,7 +202,7 @@ fn convert_x25519_pk(key: &ssh_key::public::OpaquePublicKey) -> Result<curve2551
 
 /// Try to convert an [`RsaKeypair`](ssh_key::public::RsaPublicKey) to a [`rsa::PublicKey`].
 fn convert_rsa_pk(key: &ssh_key::public::RsaPublicKey) -> Result<rsa::PublicKey> {
-    Ok(TryInto::<::rsa::RsaPublicKey>::try_into(key)
+    Ok(TryInto::<::rsa::PublicKey>::try_into(key)
         .map_err(|_| internal!("bad RSA keypair"))?
         .into())
 }
