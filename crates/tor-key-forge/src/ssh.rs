@@ -165,15 +165,8 @@ fn convert_expanded_ed25519_kp(
 
 /// Try to convert an [`RsaKeypair`](ssh_key::private::RsaKeypair) to a [`rsa::KeyPair`].
 fn convert_rsa_kp(key: &ssh_key::private::RsaKeypair) -> Result<rsa::KeyPair> {
-    // TODO #1598:
-    //
-    // Right now, this will always fail, because ssh-key doesn't support keys less than 2048 bits.
-    //
-    // However, this will be lowered in the future to allow the 1024-bit keys that we use:
-    //
-    // https://github.com/RustCrypto/SSH/issues/336
-    Ok(crate::rsa_cvt::keypair_to_rsa(key)
-        .map_err(into_internal!("bad RSA keypair"))?
+    Ok(TryInto::<::rsa::PrivateKey>::try_into(key)
+        .map_err(|_| internal!("bad RSA keypair"))?
         .into())
 }
 
@@ -209,8 +202,8 @@ fn convert_x25519_pk(key: &ssh_key::public::OpaquePublicKey) -> Result<curve2551
 
 /// Try to convert an [`RsaKeypair`](ssh_key::public::RsaPublicKey) to a [`rsa::PublicKey`].
 fn convert_rsa_pk(key: &ssh_key::public::RsaPublicKey) -> Result<rsa::PublicKey> {
-    Ok(crate::rsa_cvt::pubkey_to_rsa(key)
-        .map_err(into_internal!("Bad rsa keypair"))?
+    Ok(TryInto::<::rsa::PublicKey>::try_into(key)
+        .map_err(|_| internal!("bad RSA keypair"))?
         .into())
 }
 
