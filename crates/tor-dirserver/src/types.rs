@@ -33,7 +33,7 @@ pub(crate) trait FlavoredConsensusBody: Clone {
     /// Returns the [`Lifetime`] of this body.
     fn lifetime(&self) -> &Lifetime;
 
-    /// Calculates the [`Timestamp`] at which the authorities will be queried again.
+    /// Chooses a [`Timestamp`] at which a fresher consensus should be sought.
     ///
     /// # Specifications
     ///
