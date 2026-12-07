@@ -34,7 +34,7 @@
 //! for good support of inference in the derive macro.
 //! Type inference is particularly difficult during parsing, since we need the type
 //! information to flow from the field type, which is the *destination*
-//!  to which a value is going to be stored.)
+//! to which a value is going to be stored.)
 
 use super::*;
 use crate::types::RetainedOrderVec;
