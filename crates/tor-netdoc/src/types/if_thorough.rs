@@ -371,3 +371,220 @@ impl<T: 'static> e::OptionalityMethods for &'_ e::MultiplicitySelector<IfThoroug
         f.as_ref().into_option()
     }
 }
+
+#[cfg(test)]
+mod test {
+    // @@ begin test lint list maintained by maint/add_warning @@
+    #![allow(clippy::bool_assert_comparison)]
+    #![allow(clippy::clone_on_copy)]
+    #![allow(clippy::dbg_macro)]
+    #![allow(clippy::mixed_attributes_style)]
+    #![allow(clippy::print_stderr)]
+    #![allow(clippy::print_stdout)]
+    #![allow(clippy::single_char_pattern)]
+    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unchecked_time_subtraction)]
+    #![allow(clippy::useless_vec)]
+    #![allow(clippy::needless_pass_by_value)]
+    #![allow(clippy::string_slice)] // See arti#2571
+    //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
+    #![allow(clippy::let_and_return)] // Sometimes clearer.  TODO enable globally everywhere?
+
+    use super::*;
+    use crate::encode::encode_netdoc_unsigned;
+    use crate::parse2::{ParseError, ParseInput, parse_netdoc};
+    use derive_deftly::Deftly;
+    use std::collections::BTreeSet;
+    use std::fmt::Debug;
+
+    #[derive(Debug, Deftly)]
+    #[derive_deftly(NetdocEncodable, NetdocParseable /*[dbg] */)]
+    #[allow(unused)]
+    struct TestDoc {
+        intro: (),
+        one: IfThorough<Item>,
+        opt: IfThorough<Option<Item>>,
+        vec: IfThorough<Vec<Item>>,
+        set: IfThorough<BTreeSet<Item>>,
+        obj_yes: IfThorough<Vec<ItemObjYes>>,
+        obj_opt: IfThorough<Vec<ItemObjOpt>>,
+        obj_ift_yes: Vec<ItemObjIftYes>,
+        obj_ift_opt: Vec<ItemObjIftOpt>,
+    }
+
+    #[derive(Debug, Clone, Deftly, Ord, PartialOrd, Eq, PartialEq)]
+    #[derive_deftly(ItemValueEncodable, ItemValueParseable)]
+    struct Item {
+        arg: String,
+    }
+
+    #[derive(Deftly, Debug, Default, Clone, Eq, PartialEq, Ord, PartialOrd)]
+    #[derive_deftly(ItemValueEncodable, ItemValueParseable)]
+    struct ItemObjYes {
+        #[deftly(netdoc(object(label = "STRING"), with = crate::test2::string_data_object))]
+        object: String,
+    }
+
+    #[derive(Deftly, Debug, Default, Clone, Eq, PartialEq, Ord, PartialOrd)]
+    #[derive_deftly(ItemValueEncodable, ItemValueParseable)]
+    struct ItemObjOpt {
+        #[deftly(netdoc(object(label = "STRING"), with = crate::test2::string_data_object))]
+        object: Option<String>,
+    }
+
+    #[derive(Deftly, Debug, Default, Clone, Eq, PartialEq, Ord, PartialOrd)]
+    #[derive_deftly(ItemValueEncodable, ItemValueParseable)]
+    struct ItemObjIftYes {
+        #[deftly(netdoc(object(label = "STRING"), with = crate::test2::string_data_object))]
+        object: IfThorough<String>,
+    }
+
+    #[derive(Deftly, Debug, Default, Clone, Eq, PartialEq, Ord, PartialOrd)]
+    #[derive_deftly(ItemValueEncodable, ItemValueParseable)]
+    struct ItemObjIftOpt {
+        #[deftly(netdoc(object(label = "STRING"), with = crate::test2::string_data_object))]
+        object: IfThorough<Option<String>>,
+    }
+
+    fn mk_object_any(label: &str, b64: &str) -> String {
+        format!("-----BEGIN {label}-----\n{b64}\n-----END {label}-----")
+    }
+    fn mk_object_good() -> String {
+        mk_object_any("STRING", "aGVsbG8=")
+    }
+
+    /// Check that `input` "works", and return how it was parsed
+    ///
+    ///  - parses `input` in relaxed mode, and checks that it re-encodes as `exp_if_ignored`.
+    ///  - parses `input` in thorough mode and returns it (might be an error)
+    fn parse_both_ways_check_returning_retained(
+        input: &ParseInput,
+        exp_if_ignored: &str,
+    ) -> Result<TestDoc, ParseError> {
+        eprintln!("==== 8<- ====\n{}==== ->8 ====", input.input());
+
+        let one_way = |ift| {
+            let mut input = input.clone();
+            input.options_mut().if_thorough = ift;
+            let r = parse_netdoc::<TestDoc>(&input);
+            eprintln!("{ift:?} {r:?}");
+            r
+        };
+
+        let ignored = one_way(IfThorough::Ignored)?;
+        assert_eq_or_diff!(
+            exp_if_ignored,
+            encode_netdoc_unsigned([&ignored]).expect("encode"),
+        );
+
+        let retained = one_way(IfThorough::Retained(()));
+        retained
+    }
+
+    #[test]
+    fn thorough_god() {
+        let obj_good = mk_object_good();
+        let good = format!(
+            r"intro
+one 1
+opt y
+vec 0
+vec 1
+vec 2
+set a
+set b
+set c
+obj-yes
+{obj_good}
+obj-opt
+obj-opt
+{obj_good}
+obj-ift-yes
+{obj_good}
+obj-ift-opt
+obj-ift-opt
+{obj_good}
+"
+        );
+
+        // this full document, with all the bells and whistles, can be parsed
+        let input = ParseInput::new(&good, "<good>");
+
+        // what remains after we ignored things is as expected
+        let retained = parse_both_ways_check_returning_retained(
+            &input,
+            r"intro
+obj-ift-yes
+obj-ift-opt
+obj-ift-opt
+",
+        )
+        .unwrap();
+
+        // in thorough mode, the document round-trips
+        assert_eq_or_diff!(good, encode_netdoc_unsigned([&retained]).expect("encode"));
+    }
+
+    // Check that we *accept* broken data in relaxed mode
+    //
+    // Each case also checks that the data is rejected in thorough mode,
+    // which helps prove that the data really is broken,
+    // and checks that the re-encoded document is correct.
+    #[test]
+    fn thorough_bad() {
+        // after "intro", `items` turns into `exp_if_ignored` or `exp_err` at `exp_lno`
+        let chk_raw = |exp_lno, items: &'_ _, exp_if_ignored: &str, exp_err: EP| {
+            let text = format!("intro\n{items}");
+            let input = ParseInput::new(text, "<for error>");
+
+            let retained = parse_both_ways_check_returning_retained(
+                &input,
+                &format!("intro\n{exp_if_ignored}"),
+            )
+            .unwrap_err();
+            assert_eq!(retained.lno, exp_lno, "{items:?}");
+            assert_eq!(retained.problem, exp_err, "{items:?}");
+        };
+
+        // CASE: missing IfThorough exactly-once item
+        chk_raw(1, "", "", EP::MissingItem { keyword: "one" });
+
+        // CASE: malformed IfThorough exactly-once item
+        chk_raw(2, "one\n", "", EP::MissingArgument { field: "arg" });
+
+        // After mandatory item, `xitems` turns into nothing, or `exp_err` at `exp_lno`
+        let chk = |exp_lno, xitems: &'_ _, exp_err: EP| {
+            chk_raw(exp_lno, &format!("one y\n{xitems}"), "", exp_err);
+        };
+
+        // CASE: too many IfThorough exactly-once items
+        chk(3, "one extra\n", EP::ItemRepeated);
+        // CASE: malformed item in IfThorough collection
+        chk(3, "vec\n", EP::MissingArgument { field: "arg" });
+        // CASE: unexpected object on item which is entirely IfThorough
+        chk(2, &format!("{}\n", mk_object_good()), EP::ObjectUnexpected);
+        // CASE: missing object on item which is entirely IfThorough
+        chk(3, "obj-yes\n", EP::MissingObject);
+
+        // A bad object (`label`, `b64`) turns up as `exp_err` iff not ignored
+        let chk_bad_obj = |label, b64, exp_err| {
+            let obj = mk_object_any(label, b64);
+
+            // CASE: broken object on item which is entirely IfThorough
+            chk(3, &format!("obj-opt\n{obj}\n",), exp_err);
+
+            let obj_inner_ift = |item| {
+                chk_raw(3, &format!("one y\n{item}{obj}\n"), item, exp_err);
+            };
+            // CASE: broken object on a normal item whose object is IfThorough and required
+            obj_inner_ift("obj-ift-yes\n");
+            // CASE: broken object on a normal item whose object is IfThorough and optional
+            obj_inner_ift("obj-ift-opt\n");
+        };
+
+        // Ways in which an object can be broken, including bytes -> type conversion
+        chk_bad_obj("WRONG LABEL", "", EP::ObjectIncorrectLabel);
+        chk_bad_obj("STRING", "!", EP::ObjectInvalidBase64);
+        chk_bad_obj("STRING", "/w==", EP::ObjectInvalidData); // 0xff
+    }
+}
