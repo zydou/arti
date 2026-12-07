@@ -26,6 +26,8 @@
 //! the specific implementation for `MultiplicitySelector<Option<_>>` or `..Vec<_>`,
 //! or, failing that, derefs and finds the blanket impl `SingletonMultiplicitySelector<T>`.
 //!
+//! ## Different kinds of element
+//!
 //! For Arguments we have [`ArgumentSetMethods`],
 //! and for Objects, [`ObjectSetMethods`],
 //! which work similarly.
@@ -35,6 +37,29 @@
 //! Type inference is particularly difficult during parsing, since we need the type
 //! information to flow from the field type, which is the *destination*
 //! to which a value is going to be stored.)
+//!
+//! ## Levels of specialisation; involvement of `IfThorough`
+//!
+//! [`IfThorough`] has impls for various `MultiplicitySelector` too.
+//!
+//! Notably, for `&'_ MultiplicitySelector<IfThorough<Item>>`.
+//! We need this because the deref to `SingletonMultiplicitySelector`
+//! isn't useful because `IfThorough` isn't (and shouldn't be) `ItemValueParseable`.
+//! We can't impl for `SingletonMultiplicitySelector<IfThorough<T>>` because that
+//! overlaps with the blanket impl on `SingletonMultiplicitySelector<T>`, here.
+//! Rust's
+//! [dispatch rules](https://doc.rust-lang.org/stable/reference/expressions/method-call-expr.html)
+//! try autoref before deref, so we look for `IfThorough` before falling back to singleton.
+//!
+//! So for Items and Objects, we have three levels of specialisation:
+//!
+//!  1. Collections:
+//!     - `MultiplicitySelector<Collection<T>>`
+//!     - `MultiplicitySelector<IfThorough<T>>`
+//!  2. `IfThorough` of a singleton
+//!     - `&'_ MultiplicitySelector<IfThorough<T>>`
+//!  3. Just a singleton
+//!     - `SingletonMultiplicitySelevtor`
 
 use super::*;
 use crate::types::RetainedOrderVec;
