@@ -252,8 +252,6 @@ impl<R: Runtime> ChanMgr<R> {
             if #[cfg(feature = "relay")] {
                 let builder = if let Some(auth_material) = &config.auth_material {
                     builder::ChanBuilder::new_relay(runtime.clone(), transport, auth_material.clone(), config.my_addrs, None)?
-                        .with_bandwidth_pools(config.bw_pools)
-                        .with_io_observer(config.io_observer)
                         .allow_any_addrs(config.allow_any_addrs)
                 } else {
                     // Yes, clients can have the "relay" feature enabled (unit tests).
