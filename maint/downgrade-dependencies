@@ -23,7 +23,6 @@ set -euo pipefail
 $CARGO +nightly update -Z minimal-versions
 $CARGO update \
       -p crc32fast \
-      -p zeroize_derive:1.3.2 \
       -p filetime \
       -p tap:1.0.0
 
