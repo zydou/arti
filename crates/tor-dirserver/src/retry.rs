@@ -246,9 +246,7 @@ mod test {
 
         // We should not get anything if we are in the past, for whatever reason.
         assert_eq!(
-            with(prev_now, &|_| unreachable!())
-                .await
-                .unwrap_err(),
+            with(prev_now, &|_| unreachable!()).await.unwrap_err(),
             NotReadyYet { ready_at: now }
         );
 
@@ -259,18 +257,11 @@ mod test {
 
         // Now, if the inner fails, we should get a new value in the subsequent
         // run.
-        with(now, &|i| Err(i))
-            .await
-            .unwrap()
-            .unwrap_err();
+        with(now, &|i| Err(i)).await.unwrap().unwrap_err();
 
         // We let it fail again because then, both values should no longer be
         // reachable afterwards, as we have never advanced now.
-        let cur1 =
-            with(now, &|i| Err(i))
-            .await
-            .unwrap()
-            .unwrap_err();
+        let cur1 = with(now, &|i| Err(i)).await.unwrap().unwrap_err();
         assert_ne!(cur, cur1);
 
         // Now, we should get a NotReady in any case for now.
@@ -295,10 +286,7 @@ mod test {
         let mut with = get_with!(set, rng);
 
         for _ in 0..1000 {
-            with(now, &|i| Err(i))
-                .await
-                .unwrap()
-                .unwrap_err();
+            with(now, &|i| Err(i)).await.unwrap().unwrap_err();
             let ready_at = match with(now, &|i| Err(i)).await {
                 Err(NotReadyYet { ready_at }) => ready_at,
                 x => panic!("want NotReadyYet, got {x:?}"),
@@ -313,10 +301,7 @@ mod test {
         // Now, if we succeed once and fail again ...
         let original_now = now;
         with(now, &|i| Ok(i)).await.unwrap().unwrap();
-        with(now, &|i| Err(i))
-            .await
-            .unwrap()
-            .unwrap_err();
+        with(now, &|i| Err(i)).await.unwrap().unwrap_err();
         let ready_at = match with(now, &|i| Err(i)).await {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
