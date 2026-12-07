@@ -131,16 +131,22 @@ pub trait MultiplicityMethods<'f>: Copy + Sized {
     }
 }
 
-impl<T> MultiplicitySelector<Vec<T>> {
-    /// Return the appropriate implementor of `MultiplicityMethods`
-    ///
-    /// This is an inherent method so that it doesn't need the `EncodeOrd` bounds:
-    /// that way if `EncodeOrd` is not implemented, we get a message about that,
-    /// rather than a complaint that `ItemValueEncodable` isn't impl for `Vec<T>`.
-    pub fn selector(self) -> DeterminedMultiplicitySelector<Vec<T>> {
-        DeterminedMultiplicitySelector::default()
+/// Implements a `selector` method on a container type `$C<T>`
+///
+/// This is an inherent method so that it doesn't need the `EncodeOrd` bounds:
+/// that way if `EncodeOrd` is not implemented, we get a message about that,
+/// rather than a complaint that `ItemValueEncodable` isn't impl for `Vec<T>`.
+macro_rules! determine_container_selector { { $( $C:ident )* } => { $(
+    impl<T> MultiplicitySelector<$C<T>> {
+        /// Return the appropriate implementor of `MultiplicityMethods`
+        pub fn selector(self) -> DeterminedMultiplicitySelector<$C<T>> {
+            DeterminedMultiplicitySelector::default()
+        }
     }
-}
+)* } }
+
+determine_container_selector! { Vec; }
+
 impl<'f, T: EncodeOrd + 'f> MultiplicityMethods<'f> for DeterminedMultiplicitySelector<Vec<T>> {
     type Each = T;
     type Field = Vec<T>;
