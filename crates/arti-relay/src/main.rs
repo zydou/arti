@@ -307,23 +307,21 @@ fn start_relay(
         }
     }
 
-    {
-        let runtime = init_runtime().context("Failed to initialize the runtime")?;
+    let runtime = init_runtime().context("Failed to initialize the runtime")?;
 
-        // Configure tor-log-ratelim early before we begin logging.
-        tor_log_ratelim::install_runtime(runtime.clone())
-            .context("Failed to initialize tor-log-ratelim")?;
+    // Configure tor-log-ratelim early before we begin logging.
+    tor_log_ratelim::install_runtime(runtime.clone())
+        .context("Failed to initialize tor-log-ratelim")?;
 
-        let path_resolver = base_resolver();
-        let relay =
-            InertTorRelay::new(config, path_resolver).context("Failed to initialize the relay")?;
+    let path_resolver = base_resolver();
+    let relay =
+        InertTorRelay::new(config, path_resolver).context("Failed to initialize the relay")?;
 
-        match mainloop(&runtime, run_relay(runtime.clone(), relay))? {
-            MainloopStatus::Finished(Err(e)) => Err(e),
-            MainloopStatus::CtrlC => {
-                info!("Received a ctrl-c; stopping the relay");
-                Ok(())
-            }
+    match mainloop(&runtime, run_relay(runtime.clone(), relay))? {
+        MainloopStatus::Finished(Err(e)) => Err(e),
+        MainloopStatus::CtrlC => {
+            info!("Received a ctrl-c; stopping the relay");
+            Ok(())
         }
     }
 }
