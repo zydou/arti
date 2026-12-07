@@ -56,6 +56,7 @@
 mod database;
 mod http;
 pub mod mirror;
+pub mod retry;
 mod types;
 
 #[cfg(test)]
