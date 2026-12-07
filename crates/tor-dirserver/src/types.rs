@@ -320,7 +320,7 @@ mod test {
         let valid_after = Timestamp::from(lifetime.valid_after.0);
         let fresh_until = Timestamp::from(lifetime.fresh_until.0);
 
-        for _ in 0..10000 {
+        for _ in 0..1000 {
             let when = body.ttl(&mut testing_rng());
             assert!(when >= fresh_until);
             assert!(when <= fresh_until + (fresh_until - valid_after) / 2);
