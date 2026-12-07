@@ -198,6 +198,14 @@ mod test {
     use tor_basic_utils::test_rng::testing_rng;
     use web_time_compat::InstantExt;
 
+    macro_rules! get_with {
+        ($set:ident, $rng:ident) => {
+            |now, f: &dyn Fn(i32) -> Result<i32, i32>| {
+                $set.with(now, $rng, |i| f(*i))
+            }
+        };
+    }
+
     /// Tests whether RetrySet picks the proper value, i.e. the one with the
     /// smallest ready_at iff now >= ready_at.
     #[test]
@@ -207,44 +215,45 @@ mod test {
         let rng = &mut testing_rng();
         let mut set = RetrySet::new([1, 2].into_iter(), now, rng).unwrap();
 
+        let mut with = get_with!(set, rng);
         // Executing this at now should yield the best result.
-        let cur = set.with(now, rng, |i| Ok::<_, ()>(*i)).unwrap().unwrap();
+        let cur = with(now, &|i| Ok(i)).unwrap().unwrap();
 
         // We should not get anything if we are in the past, for whatever reason.
         assert_eq!(
-            set.with::<_, _, (), ()>(prev_now, rng, |_| unreachable!())
+            with(prev_now, &|_| unreachable!())
                 .unwrap_err(),
             NotReadyYet { ready_at: now }
         );
 
         // Because the previous inner run succeeded, calling with() again should
         // return the same.
-        let cur1 = set.with(now, rng, |i| Ok::<_, ()>(*i)).unwrap().unwrap();
+        let cur1 = with(now, &|i| Ok(i)).unwrap().unwrap();
         assert_eq!(cur, cur1);
 
         // Now, if the inner fails, we should get a new value in the subsequent
         // run.
-        set.with(now, rng, |_| Err::<(), _>(()))
+        with(now, &|i| Err(i))
             .unwrap()
             .unwrap_err();
 
         // We let it fail again because then, both values should no longer be
         // reachable afterwards, as we have never advanced now.
-        let cur1 = set
-            .with(now, rng, |i| Err::<(), _>(*i))
+        let cur1 =
+            with(now, &|i| Err(i))
             .unwrap()
             .unwrap_err();
         assert_ne!(cur, cur1);
 
         // Now, we should get a NotReady in any case for now.
-        let err = match set.with::<_, _, (), ()>(now, rng, |_| unreachable!()) {
+        let err = match with(now, &|_| unreachable!()) {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
         };
 
         // If we set now to the next possible ready_at, it should work again.
         let now = err;
-        set.with(now, rng, |i| Ok::<_, ()>(*i)).unwrap().unwrap();
+        with(now, &|i| Ok(i)).unwrap().unwrap();
     }
 
     /// Tests whether RetrySet properly resets RetryDelay in the success case.
@@ -255,11 +264,13 @@ mod test {
         let rng = &mut testing_rng();
         let mut set = RetrySet::new([1].into_iter(), now, rng).unwrap();
 
+        let mut with = get_with!(set, rng);
+
         for _ in 0..1000 {
-            set.with(now, rng, |_| Err::<(), _>(()))
+            with(now, &|i| Err(i))
                 .unwrap()
                 .unwrap_err();
-            let ready_at = match set.with(now, rng, |_| Err::<(), _>(())) {
+            let ready_at = match with(now, &|i| Err(i)) {
                 Err(NotReadyYet { ready_at }) => ready_at,
                 x => panic!("want NotReadyYet, got {x:?}"),
             };
@@ -272,11 +283,11 @@ mod test {
 
         // Now, if we succeed once and fail again ...
         let original_now = now;
-        set.with(now, rng, |_| Ok::<_, ()>(())).unwrap().unwrap();
-        set.with(now, rng, |_| Err::<(), _>(()))
+        with(now, &|i| Ok(i)).unwrap().unwrap();
+        with(now, &|i| Err(i))
             .unwrap()
             .unwrap_err();
-        let ready_at = match set.with(now, rng, |_| Err::<(), _>(())) {
+        let ready_at = match with(now, &|i| Err(i)) {
             Err(NotReadyYet { ready_at }) => ready_at,
             x => panic!("want NotReadyYet, got {x:?}"),
         };
