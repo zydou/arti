@@ -80,6 +80,7 @@ mod client;
 mod config;
 mod keys;
 mod relay;
+mod runtime;
 mod stream;
 mod subcommands;
 mod tasks;
@@ -96,8 +97,8 @@ use tor_basic_utils::iter_join;
 use tor_bin_common::process::file_limit;
 use tor_error::warn_report;
 use tor_rtcompat::SpawnExt;
+use tor_rtcompat::ToplevelRuntime;
 use tor_rtcompat::tokio::TokioRustlsRuntime;
-use tor_rtcompat::{Runtime, ToplevelRuntime};
 use tracing::{debug, info, trace, warn};
 use tracing_subscriber::filter::EnvFilter;
 use tracing_subscriber::layer::Layer as _;
@@ -364,8 +365,8 @@ fn mainloop<T: Send + 'static>(
 /// Run the relay.
 ///
 /// This blocks until the relay stops.
-async fn run_relay<R: Runtime>(
-    runtime: R,
+async fn run_relay(
+    runtime: TokioRustlsRuntime,
     inert_relay: InertTorRelay,
 ) -> anyhow::Result<void::Void> {
     let relay = inert_relay
@@ -380,7 +381,7 @@ async fn run_relay<R: Runtime>(
 /// Initialize a runtime.
 ///
 /// Any cli commands that need a runtime should call this so that we use a consistent runtime.
-fn init_runtime() -> std::io::Result<impl ToplevelRuntime> {
+fn init_runtime() -> std::io::Result<TokioRustlsRuntime> {
     // Use the tokio runtime from tor_rtcompat unless we later find a reason to use tokio directly.
     // See https://gitlab.torproject.org/tpo/core/arti/-/work_items/1744.
     // Relays must use rustls as native-tls doesn't support
