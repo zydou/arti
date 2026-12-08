@@ -145,11 +145,19 @@ async fn connect_ip<R: Runtime>(
     // torspec:
     // > Flags 1 through 3 are ignored if ADDRESS is an IP address.
 
-    // Apply the exit policy filter.
-    if !exit_policy_allows(addr) {
-        trace!("Rejecting incoming stream due to the exit policy");
-        return Err(EndReason::EXITPOLICY);
-    }
+    // Perform filtering that's common between here and `connect_hostname()`.
+    // If the address gets filtered out, this will return an `Err`.
+    let addrs = filter_addrs_common([addr.ip()], addr.port())?;
+
+    // We provided one address, so we take the one address.
+    let addr = match addrs.first() {
+        Some(x) => SocketAddr::new(*x, addr.port()),
+        None => {
+            let bug = internal!("filter_addrs_common() should have returned at least one item");
+            trace_report!(bug, "Could not filter address for BEGIN message");
+            return Err(EndReason::INTERNAL);
+        }
+    };
 
     // TODO(relay): We need to check if the IP is in the consensus
     // to prevent exit streams from reentering the Tor network.
