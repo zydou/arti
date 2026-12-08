@@ -8,6 +8,7 @@ use std::sync::{Arc, Weak};
 use anyhow::Context;
 use hickory_net::runtime::TokioRuntimeProvider;
 use hickory_resolver::{Resolver, ResolverBuilder};
+use serde::Serialize;
 use tokio::task::JoinSet;
 #[cfg(unix)]
 use tracing::warn;
@@ -23,17 +24,19 @@ use tor_dircommon::authority::AuthorityContacts;
 use tor_dircommon::config::{DirTolerance, DownloadScheduleConfig};
 use tor_dirmgr::{DirMgrConfig, DirPlugin};
 use tor_dirserver::mirror::{DirMirror, DirMirrorWithBackend};
-use tor_keymgr::{ArtiNativeKeystore, KeyMgr, KeyMgrBuilder};
+use tor_keymgr::{ArtiNativeKeystore, KeyMgr, KeyMgrBuilder, KeystoreSelector};
 use tor_memquota::MemoryQuotaTracker;
 use tor_netdir::params::NetParameters;
 use tor_persist::state_dir::StateDirectory;
 use tor_persist::{FsStateMgr, StateMgr};
 use tor_proto::relay::{CircuitIncomingStreamReceiver, CreateRequestHandler};
+use tor_relay_crypto::pk::{RelayIdentityKeypair, RelayIdentityRsaKeypair};
 use tor_relay_stats::bwhist::BwHistory;
 use tor_rtcompat::{DynTimeProvider, NetStreamProvider, Runtime};
 
 use crate::client::RelayClient;
 use crate::config::{DnsConfig, TorRelayConfig};
+use crate::keys::{RelayIdentityKeypairSpecifier, RelayIdentityRsaKeypairSpecifier};
 use crate::stream::RequestFilter;
 use crate::stream::dns::resolver::DnsResolverReactor;
 use crate::tasks::channel::build_circ_net_params;
@@ -48,6 +51,15 @@ use tor_proto::client::stream::DataStream;
 // TODO(relay): Should this be here? I wonder if we should have a file solely holding
 // these magic constant for the relay or getting it from tor-proto?
 const BW_MIN_GRANT: u64 = 514;
+
+/// The relay identity fingerprints.
+#[derive(Serialize)]
+pub(crate) struct IdentityFingerprints {
+    /// Ed25519 identity, in unpadded base64. None if not found.
+    pub(crate) ed25519: Option<String>,
+    /// RSA identity, in uppercase hex. None if not found.
+    pub(crate) rsa: Option<String>,
+}
 
 /// An initialized but unbootstrapped relay.
 ///
@@ -159,6 +171,46 @@ impl InertTorRelay {
             .context("Failed to generate keys")?;
 
         TorRelay::init(runtime, self, init_key_material).await
+    }
+
+    /// Generate the Ed25519 and RSA identity keys.
+    ///
+    /// Existing keys are only replaced if `overwrite` is set.
+    pub(crate) fn generate_identity(&self, overwrite: bool) -> anyhow::Result<()> {
+        let ed_spec = RelayIdentityKeypairSpecifier::new();
+        let rsa_spec = RelayIdentityRsaKeypairSpecifier::new();
+
+        let mut rng = tor_llcrypto::rng::CautiousRng;
+        let selector = KeystoreSelector::default();
+        self.keymgr
+            .generate::<RelayIdentityKeypair>(&ed_spec, selector, &mut rng, overwrite)
+            .context("Failed to generate the Ed25519 identity key")?;
+        self.keymgr
+            .generate::<RelayIdentityRsaKeypair>(&rsa_spec, selector, &mut rng, overwrite)
+            .context("Failed to generate the RSA identity key")?;
+
+        Ok(())
+    }
+
+    /// Get the fingerprint of each identity key that exists.
+    pub(crate) fn identity_fingerprints(&self) -> anyhow::Result<IdentityFingerprints> {
+        let ed_kp = self
+            .keymgr
+            .get::<RelayIdentityKeypair>(&RelayIdentityKeypairSpecifier::new())?;
+        let rsa_kp = self
+            .keymgr
+            .get::<RelayIdentityRsaKeypair>(&RelayIdentityRsaKeypairSpecifier::new())?;
+
+        Ok(IdentityFingerprints {
+            ed25519: ed_kp.map(|kp| kp.to_ed25519_id().to_string()),
+            rsa: rsa_kp.map(|kp| {
+                kp.to_rsa_identity()
+                    .as_bytes()
+                    .iter()
+                    .map(|b| format!("{b:02X}"))
+                    .collect()
+            }),
+        })
     }
 
     /// Create the [key manager](KeyMgr).
