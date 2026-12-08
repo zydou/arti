@@ -38,7 +38,7 @@ use crate::types::descriptor::*;
 use crate::types::family::{HappyFamilyIds, LegacyFamily};
 use crate::types::policy::*;
 use crate::types::version::TorVersion;
-use crate::types::{EmbeddedCert, misc::*};
+use crate::types::{EmbeddedCert, IfThorough, misc::*};
 use crate::util::PeekableIterator;
 use crate::{
     AllowAnnotations, Error, KeywordEncodable, NetdocErrorKind as EK, NormalItemArgument, Result,
@@ -218,8 +218,7 @@ pub struct RouterDesc {
     /// `family` --- Group relays for the purpose of path selection.
     ///
     /// <https://spec.torproject.org/dir-spec/server-descriptor-format.html#item:family>
-    #[deftly(netdoc(default(skip)))]
-    pub family: Intern<LegacyFamily>,
+    pub family: IfThorough<Option<Intern<LegacyFamily>>>,
 
     /// `family-cert` --- Prove membership in a relay family.
     ///
@@ -1299,7 +1298,7 @@ impl RouterDesc {
             ipv6_policy: ipv6_policy.intern(),
             overload_general: Default::default(),
             contact: Default::default(),
-            family: Default::default(),
+            family: IfThorough::Ignored,
             family_cert: embedded_family_certs.into(),
             caches_extra_info: is_extrainfo_cache,
             extra_info_digest: Default::default(),
