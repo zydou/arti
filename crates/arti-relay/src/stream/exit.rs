@@ -3,12 +3,14 @@
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr};
 use std::num::NonZero;
+use std::sync::Arc;
 use std::time::Duration;
 
 use either::Either;
 use futures::io::BufReader;
 use tor_cell::relaycell::msg::{BeginAddr, BeginFlags, Connected, End, EndReason};
 use tor_error::{internal, trace_report, warn_report};
+use tor_netdir::NetDirProvider;
 use tor_proto::stream::{IncomingStream, IncomingStreamRequest};
 use tor_rtcompat::SleepProviderExt as _;
 use tor_rtcompat::{NetStreamProvider, Runtime, TimeoutError};
@@ -25,6 +27,7 @@ pub(super) async fn handle_begin<R: Runtime>(
     runtime: R,
     incoming: IncomingStream,
     resolver: DnsResolver,
+    _netdir_provider: Arc<dyn NetDirProvider>,
 ) -> anyhow::Result<()> {
     let connect_options = Default::default();
 
