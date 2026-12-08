@@ -745,6 +745,12 @@ pub struct NetParameters {
     /// when making decisions about which relays belong to the same family.
     pub use_family_ids: BoundedInt32<0,1> = (1)
         from "use-family-ids",
+
+    /// If true, the Exit relays allow connections that are exiting the network to re-enter.
+    /// If false, any exit connections going to a relay ORPort or an authority ORPort and DirPort
+    /// is denied and the stream is terminated.
+    pub allow_network_reentry: BoundedInt32<0,1> = (0)
+        from "allow-network-reentry",
 }
 
 }
