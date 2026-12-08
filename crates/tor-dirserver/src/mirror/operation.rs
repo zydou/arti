@@ -60,9 +60,10 @@ use crate::{
     database::{
         self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, DatabaseError, DescriptorMeta,
         Sha1, Sha256, Timestamp,
-    }, types::{
-        FlavoredConsensusBody, FlavoredConsensusUnverified, FlavoredDescriptor, FlavoredDescriptorMd,
-        FlavoredDescriptorPlain,
+    },
+    types::{
+        FlavoredConsensusBody, FlavoredConsensusUnverified, FlavoredDescriptor,
+        FlavoredDescriptorMd, FlavoredDescriptorPlain,
     },
 };
 

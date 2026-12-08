@@ -53,10 +53,13 @@ use tor_netdoc::{
     parse2::{self, NetdocParseable, NetdocParseableUnverified, ParseInput, SignaturesData},
 };
 
-use crate::{database::{
-    self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, Sha1, Sha3_256, Sha256, sql,
-    store_insert,
-}, types::FlavoredConsensusBody};
+use crate::{
+    database::{
+        self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, Sha1, Sha3_256, Sha256, sql,
+        store_insert,
+    },
+    types::FlavoredConsensusBody,
+};
 
 /// Plain unverified consensus.
 type Plain = plain::NetworkStatusUnverified;
