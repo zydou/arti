@@ -54,7 +54,7 @@ define_derive_deftly! {
 //   - consider whether we should preserve file permissions
 //   - see the comment about leftover `.tmp` files in `write`, below
 //   - fix the locking problem (see the two TODO locking/hang)
-//   - consider whether to keep the unconditional setting of retain_unknown_values in parse2
+//   - consider whether to keep the unconditional setting of maximally_faithful in parse2
 #[derive(Debug, Clone)]
 pub(super) enum FilenameOrStdio {
     /// Filename
@@ -288,7 +288,13 @@ impl EntireInput {
 
     /// Return a `parse2::ParseInput` for this input file
     pub(crate) fn netdoc_parse2(&self) -> parse2::ParseInput {
-        parse2::ParseInput::new(&**self, self.description()).retain_unknown_values()
+        // We do need Unknown::Retained.  We may not need IfThorough, since consensus
+        // construction always generates its output field-by-field, so shouldn't produce
+        // invalid data (at least, not data that our own tor-netdoc considers invalid).
+        // Consensus calculation ought never to need to see an IfThorough for a being-
+        // removed item, since presumably we stop using it as an input to the consensus
+        // fairly early.  Nevertheless, maximally_faithful is sound and future-proof.
+        parse2::ParseInput::new(&**self, self.description()).maximally_faithful()
     }
 }
 
