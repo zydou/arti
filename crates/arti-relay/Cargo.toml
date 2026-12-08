@@ -134,7 +134,7 @@ tor-keymgr = { path = "../tor-keymgr", version = "0.49.0", features = ["keymgr",
 tor-llcrypto = { path = "../tor-llcrypto", version = "0.49.0" }
 tor-log-ratelim = { path = "../tor-log-ratelim", version = "0.49.0" }
 tor-memquota = { version = "0.49.0", path = "../tor-memquota" }
-tor-netdir = { path = "../tor-netdir", version = "0.49.0" }
+tor-netdir = { path = "../tor-netdir", version = "0.49.0", features = ["relay"] }
 tor-netdoc = { path = "../tor-netdoc", version = "0.49.0" }
 tor-persist = { path = "../tor-persist", version = "0.49.0", features = ["state-dir"] }
 tor-proto = { path = "../tor-proto", version = "0.49.0", features = ["tokio"] }

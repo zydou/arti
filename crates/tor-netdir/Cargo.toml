@@ -16,7 +16,7 @@ all-features = true
 [features]
 default = []
 
-experimental = ["experimental-api", "testing", "geoip"]
+experimental = ["experimental-api", "testing", "geoip", "relay"]
 
 # Enable experimental APIs that are not yet officially supported.
 #
@@ -34,6 +34,7 @@ hs-common = [
     "tor-linkspec/verbatim",
 ]
 geoip = ["tor-geoip", "__is_experimental"]
+relay = []
 
 # Enable testing-only APIs.  APIs under this feature are not
 # covered by semver.
