@@ -294,6 +294,7 @@ fn start_relay(
     } {
         cfg_if! {
             if #[cfg(feature = "metrics")] {
+                // TODO(relay): The metrics listener is not under our rate limited runtime.
                 metrics_exporter_prometheus::PrometheusBuilder::new()
                     .with_http_listener(listen)
                     .install()

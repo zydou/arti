@@ -747,6 +747,8 @@ impl BandwidthRefillers {
 
 /// Build the hickory resolver, configuring it using
 /// the settings from our [`DnsConfig`].
+//
+// TODO(relay): The hickory resolver is not under our rate limited runtime.
 fn build_hickory_resolver(
     config: &TorRelayConfig,
 ) -> anyhow::Result<Resolver<TokioRuntimeProvider>> {
