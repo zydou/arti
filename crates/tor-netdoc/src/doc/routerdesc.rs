@@ -1436,11 +1436,13 @@ mod test {
 
     use crate::{
         encode::{NetdocEncodable, NetdocEncoder},
-        parse2::{self, NetdocParseableUnverified, ParseInput},
-        test_support::{raw_find_item_rhs, raw_item_count},
+        parse2::{self, NetdocParseableUnverified, ParseInput, ParseOptions},
+        test_support::{raw_find_item_rhs, raw_item_count, regsub},
+        testdata2,
     };
     use tor_basic_utils::test_rng::testing_rng;
     use tor_checkable::TimeValidityError;
+    use tor_error::ErrorReport as _;
     use tor_llcrypto::pk::{curve25519, ed25519::Ed25519PublicKey, rsa};
 
     use super::*;
@@ -1971,5 +1973,91 @@ mod test {
 
         negative_rd.verify(negative_rd.published.0);
         positive_rd.verify(positive_rd.published.0);
+    }
+
+    // Test that phasing out of `family` items in routerdescs is working correctly.
+    // This test case proves that using `IfThorough` in a real netdoc works.
+    // This may be otiose, given that `IfThorough` has comprehensive unit tests,
+    // so we maybe don't need to add a test case like this for future removed elements,
+    // if they are simple.
+    //
+    // TODO DIRAUTH also this test case does not drive the parser through the
+    // real top-level entrypoints in arti-client, arti-relay, and arti-dirauth.
+    // The default behaviour is correct everywhere except arti-dirauth, where we
+    // really ought to have some tests that prove routerdesc parsing is thorough.
+    // But the dirauth code that parses routerdescs doesn't exist yet.
+    #[test]
+    #[cfg(feature = "retain-unknown")]
+    fn legacy_family_ifthorough() {
+        use crate::parse2::ErrorProblem as EP;
+
+        let desc = testdata2::CACHED_DESCRIPTORS_NEW
+            .split("\nrouter ")
+            .next()
+            .unwrap();
+
+        // Check that `family_lines` yields def_exp with default parsing,
+        // and `faith_exp` with maximally_faithful parsing.
+        let chk = |family_lines: &_, def_exp, faith_exp| {
+            let mut desc = desc.to_owned();
+            regsub(&mut desc, "^family .*\n", "");
+            regsub(&mut desc, "^published", format!("{family_lines}published"));
+            eprintln!("==== 8<- ====\n{desc}\n==== ->8 ====");
+
+            let chk_way = |exp, options_f: fn(&mut _)| {
+                let mut input = ParseInput::new(&desc, "<(modified) desc>");
+                options_f(input.options_mut());
+                let got = parse2::parse_netdoc(&input)
+                    .map(|_: RouterDescUnverified| ())
+                    .map_err(|e| {
+                        eprintln!("{e:?} {}", e.report());
+                        let l = desc.split('\n').nth(e.lno - 1).unwrap();
+                        assert!(l.starts_with("family"), "{l:?}");
+                        e.problem
+                    });
+                assert_eq!(got, exp);
+            };
+
+            chk_way(def_exp, |_| {});
+            chk_way(faith_exp, ParseOptions::set_maximally_faithful);
+        };
+
+        // CASE: routerdesc without family line parses both ways
+        chk(
+            //
+            "",
+            Ok(()),
+            Ok(()),
+        );
+
+        let good_old_family_line = concat!(
+            "family $303509AB910EF207B7438C27435C4A2FD579F1B1",
+            " $56927E61B51E6F363FB55498150A6DDFCF7077F2\n"
+        );
+
+        // CASE: good old family line is always accepted
+        chk(
+            //
+            good_old_family_line,
+            Ok(()),
+            Ok(()),
+        );
+
+        // CASE: duplicate family line is rejected iff thorough
+        chk(
+            &[good_old_family_line; 2].into_iter().collect::<String>(),
+            Ok(()),
+            Err(EP::ItemRepeated),
+        );
+
+        // CASE: family line with bad argument is rejected iff thorough
+        chk(
+            "family \\$GARBAGE\n",
+            Ok(()),
+            Err(EP::InvalidArgument {
+                field: "0",
+                column: 8,
+            }),
+        );
     }
 }
