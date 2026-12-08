@@ -56,5 +56,8 @@ assert_matches = "1.5.0"
 hex-literal = "1.1"
 tempfile = "3.27"
 
+[target.wasm32-unknown-unknown.dependencies]
+getrandom = { version = "0.4.3", features = ["wasm_js"] }
+
 [package.metadata.docs.rs]
 all-features = true

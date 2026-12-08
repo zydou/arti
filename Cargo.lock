@@ -8773,6 +8773,7 @@ dependencies = [
  "derive_more",
  "fs-mistrust",
  "fslock-guard",
+ "getrandom 0.4.3",
  "hex-literal",
  "rand 0.10.4",
  "safelog",
