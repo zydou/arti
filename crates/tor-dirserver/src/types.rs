@@ -44,6 +44,8 @@ pub(crate) trait FlavoredConsensusBody: Clone {
         let fresh_until = Timestamp::from(lifetime.fresh_until.0);
         let valid_until = Timestamp::from(lifetime.valid_until.0);
 
+        // TODO DIRMIRROR: Who should enforce this?
+        // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2786
         assert!(valid_after < fresh_until);
         assert!(fresh_until < valid_until);
 
