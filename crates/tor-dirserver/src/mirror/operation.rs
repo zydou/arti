@@ -293,16 +293,37 @@ struct ConsensusBoundData<T: FlavoredConsensusUnverified> {
     /// want to store it on disk.
     futile: Box<FutileDescriptors>,
 
-    // XXX: Move ttl here.
+    /// The point in time when this struct was created.
+    ///
+    /// We are using this to have an anchor for calculating the time to live
+    /// in the case we have never been able to bootstrap a consensus in the
+    /// first place.
+    ///
+    /// Right now, this is a [`Timestamp`] instead of an Instant because it
+    /// is used for a purpose similar to [`ConsensusMeta::serve_until`] which is
+    /// also of the same type.
+    creation_time: Timestamp,
 }
 
 impl<T: FlavoredConsensusUnverified> ConsensusBoundData<T> {
     /// Creates a new ConsensusBoundData from a timestamp.
-    fn new(_now: Timestamp) -> ConsensusBoundData<T> {
-        // XXX: Utilize now.
+    fn new(now: Timestamp) -> ConsensusBoundData<T> {
         ConsensusBoundData {
             consensus: ActiveConsensus::None,
             futile: Default::default(),
+            creation_time: now,
+        }
+    }
+
+    /// Returns the time until the current consensus shall be served.
+    ///
+    /// Intercepts from either [`ConsensusMeta::serve_until`] or
+    /// [`ConsensusBoundData::creation_time`] + [`UNVERIFIED_TTL`].
+    fn ttl(&self) -> Timestamp {
+        match &self.consensus {
+            ActiveConsensus::None | ActiveConsensus::Unverified { .. } =>
+                self.creation_time + UNVERIFIED_TTL,
+            ActiveConsensus::Verified { consensus } => consensus.serve_until,
         }
     }
 }
@@ -328,6 +349,7 @@ enum ActiveConsensus<T: FlavoredConsensusUnverified> {
         ///
         /// Useful to have in order to not stuck forever in a verification
         /// loop, i.e. due to unavailable authentication certificates, etc.
+        // XXX: Replace with .ttl().
         ttl: Timestamp,
     },
 
@@ -1610,6 +1632,7 @@ mod test {
             ttl: Timestamp::from(testdata2::valid_system_time()) + UNVERIFIED_TTL,
         },
             futile: Default::default(),
+            creation_time: testdata2::valid_system_time().into(),
         };
         let mut engine = static_engine();
 
@@ -1752,6 +1775,7 @@ mod test {
             ttl: now + UNVERIFIED_TTL,
         },
             futile: Default::default(),
+            creation_time: now,
         };
 
         // Clean all consensus related tables.
