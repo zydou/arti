@@ -40,8 +40,19 @@ use std::result::Result as StdResult;
 use std::sync::Arc;
 use std::task::Poll;
 
-/// Placeholder for our custom control message type.
-type CtrlMsg = ();
+use oneshot_fused_workaround as oneshot;
+
+/// A custom control message type for the `Forward` impl.
+pub(crate) enum CtrlMsg {
+    /// This relay circuit was extended by another hop.
+    ExtendCircuit {
+        /// The outbound channel.
+        outbound: Outbound,
+        /// Channel for signaling when the reactor is done handling
+        /// this control message.
+        done_tx: oneshot::Sender<()>,
+    },
+}
 
 /// Placeholder for our custom control command type.
 type CtrlCmd = ();
@@ -107,7 +118,7 @@ pub(crate) struct ExtendResult {
 }
 
 /// The outbound view of a relay circuit.
-struct Outbound {
+pub(crate) struct Outbound {
     /// The circuit identifier on the outbound Tor channel.
     circ_id: CircId,
     /// The outbound Tor channel.
@@ -231,6 +242,21 @@ impl Forward {
             extended2,
             outbound_chan_rx,
         }))
+    }
+
+    /// Extend this relay circuit by another hop,
+    /// using the specified [`Outbound`] channel.
+    fn extend_circuit(&mut self, outbound: Outbound, done_tx: oneshot::Sender<()>) {
+        debug_assert!(matches!(self.extend_status, ExtendStatus::Pending));
+        self.extend_status = ExtendStatus::Extended(outbound);
+
+        debug!(
+            circ_uniq_id = %self.unique_id,
+            backward_circ_id = %self.circ_id,
+            "Extended circuit to the next hop"
+        );
+
+        let _ = done_tx.send(());
     }
 
     /// Handle a RELAY or RELAY_EARLY cell.
@@ -424,8 +450,12 @@ impl ControlHandler for Forward {
     }
 
     fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError> {
-        let () = msg;
-        Ok(())
+        match msg {
+            CtrlMsg::ExtendCircuit { outbound, done_tx } => {
+                self.extend_circuit(outbound, done_tx);
+                Ok(())
+            }
+        }
     }
 }
 
