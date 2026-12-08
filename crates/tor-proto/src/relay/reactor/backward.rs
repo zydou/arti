@@ -34,8 +34,16 @@ pub(crate) struct Backward {
 
 impl Backward {
     /// Create a new [`Backward`].
-    pub(crate) fn new(circ_id: CircId, uniq_id: UniqId, crypto_in: Box<dyn InboundRelayLayer + Send>) -> Self {
-        Self { circ_id, uniq_id, crypto_in }
+    pub(crate) fn new(
+        circ_id: CircId,
+        uniq_id: UniqId,
+        crypto_in: Box<dyn InboundRelayLayer + Send>,
+    ) -> Self {
+        Self {
+            circ_id,
+            uniq_id,
+            crypto_in,
+        }
     }
 }
 
