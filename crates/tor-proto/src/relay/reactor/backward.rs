@@ -1,8 +1,8 @@
 //! A relay's view of the backward (towards the client) state of a circuit.
 
-use crate::circuit::UniqId;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::encrypt::EncryptingReactorInner;
+use crate::circuit::{CircuitRxReceiver, UniqId};
 use crate::crypto::cell::{InboundRelayLayer, RelayCellBody};
 use crate::relay::RelayCircChanMsg;
 use crate::util::err::ReactorError;
@@ -30,6 +30,13 @@ pub(crate) struct Backward {
     circ_id: CircId,
     /// The cryptographic state for this circuit for client-bound cells.
     crypto_in: Box<dyn InboundRelayLayer + Send>,
+    /// The reading end of the outbound Tor channel, if we are not the last hop.
+    ///
+    /// Yields cells moving from the exit towards the client.
+    //
+    // XXX initialize this when the circuit is extended,
+    // and poll it from the main loop of the reactor
+    outbound_chan_rx: Option<CircuitRxReceiver>,
 }
 
 impl Backward {
@@ -43,6 +50,7 @@ impl Backward {
             circ_id,
             uniq_id,
             crypto_in,
+            outbound_chan_rx: None,
         }
     }
 }

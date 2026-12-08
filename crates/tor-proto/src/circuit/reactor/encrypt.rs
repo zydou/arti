@@ -77,10 +77,6 @@ pub(super) struct EncryptingReactor<E: EncryptingReactorInner> {
     /// This enables us to customize the behavior of the reactor,
     /// depending on whether we are a client or a relay.
     inner: E,
-    /// The reading end of the outbound Tor channel, if we are not the last hop.
-    ///
-    /// Yields cells moving from the exit towards the client, if we are a middle relay.
-    outbound_chan_rx: Option<CircuitRxReceiver>,
     /// The per-hop state, shared with the decrypting reactor.
     ///
     /// The encrypting reactor acquires a read lock to this whenever it needs to
@@ -226,7 +222,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
         Self {
             time_provider: DynTimeProvider::new(runtime),
-            outbound_chan_rx: None,
             channel,
             inner,
             shared,
@@ -333,27 +328,11 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         // NOTE: in practice, clients and exits won't have an outbound Tor channel,
         // so for them this will be a no-op.
         poll_all.push(async {
-            let event = if let Some(outbound_chan_rx) = self.outbound_chan_rx.as_mut() {
-                // Forward channel unexpectedly closed, we should close too
-                match outbound_chan_rx.next().await {
-                    Some(msg) => {
-                        // TODO(relay): This assumes cells travel in the backward direction.
-                        self.metrics.backward_cell_read();
-                        match msg.try_into() {
-                            Err(e) => CircuitEvent::ProtoViolation(e),
-                            Ok(cell) => CircuitEvent::Cell(cell),
-                        }
-                    }
-                    None => {
-                        // The decrypting reactor has crashed, so we have to shut down.
-                        CircuitEvent::ReactorShutdown
-                    }
-                }
-            } else {
-                future::pending().await
-            };
-
-            Some(event)
+            // XXX TODO poll the outbound_chan_rx from the Backward impl
+            // This will involve using the new
+            // EncryptingReactorInner::await_inner_events() function
+            // (which abstracts away the relay-specific impl).
+            None
         });
 
         let poll_all = async move {
@@ -683,15 +662,11 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 extended2,
                 outbound_chan_rx,
             } => {
-                self.outbound_chan_rx = Some(outbound_chan_rx);
-                let msg = AnyRelayMsgOuter::new(None, extended2.into());
-                self.send_relay_msg(hop, msg).await?;
-
-                debug!(
-                    circ_uniq_id = %self.unique_id,
-                    backward_circ_id = %self.circ_id,
-                    "Extended circuit to the next hop"
-                );
+                // XXX remove the HandleCircuitExtended variant,
+                // it doesn't belong here (the logic that was
+                // previously here was relay-specific,
+                // so we need to push it in the Forward/Backward
+                // impls of the relay reactor)
             }
         }
 
