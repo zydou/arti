@@ -34,7 +34,7 @@
 //! for good support of inference in the derive macro.
 //! Type inference is particularly difficult during parsing, since we need the type
 //! information to flow from the field type, which is the *destination*
-//!  to which a value is going to be stored.)
+//! to which a value is going to be stored.)
 
 use super::*;
 use crate::types::RetainedOrderVec;
@@ -86,11 +86,12 @@ struct DebugHelper(
 ///
 /// ```
 /// use tor_netdoc::parse2::multiplicity::{MultiplicitySelector, ItemSetMethods as _};
+/// let parse_options = tor_netdoc::parse2::ParseOptions::default();
 ///
 /// let selector = MultiplicitySelector::<Vec<i32>>::default();
 /// let mut accum = None;
-/// selector.accumulate(&mut accum, 12).unwrap();
-/// let out = selector.finish(accum, "item-set").unwrap();
+/// selector.accumulate(&parse_options, &mut accum, 12).unwrap();
+/// let out = selector.finish(&parse_options, accum, "item-set").unwrap();
 ///
 /// assert_eq!(out, [12]);
 /// ```
@@ -110,10 +111,15 @@ pub trait ItemSetMethods: Copy + Sized {
     /// Can we accumulate another item ?
     ///
     /// Can be used to help predict whether `accumulate` will throw.
-    fn can_accumulate(self, acc: &Option<Self::Field>) -> Result<(), EP>;
+    fn can_accumulate(self, opts: &ParseOptions, acc: Option<&Self::Field>) -> Result<(), EP>;
 
     /// Accumulate one value into the accumulator.
-    fn accumulate(self, acc: &mut Option<Self::Field>, one: Self::Each) -> Result<(), EP>;
+    fn accumulate(
+        self,
+        opts: &ParseOptions,
+        acc: &mut Option<Self::Field>,
+        one: Self::Each,
+    ) -> Result<(), EP>;
 
     /// Multiplicity representation for `#[deftly(netdoc(debug))]` output, core
     ///
@@ -142,6 +148,7 @@ pub trait ItemSetMethods: Copy + Sized {
     /// Resolve the accumulator into the output.
     fn finish(
         self,
+        opt: &ParseOptions,
         acc: Option<Self::Field>,
         item_keyword: &'static str,
     ) -> Result<Self::Field, EP>;
@@ -165,11 +172,11 @@ pub trait ItemSetMethods: Copy + Sized {
     /// `finish` for if the contained type is a wsub-document
     ///
     /// Obtain the sub-document's intro keyword from its `doctype_for_error`.
-    fn finish_subdoc(self, acc: Option<Self::Field>) -> Result<Self::Field, EP>
+    fn finish_subdoc(self, opts: &ParseOptions, acc: Option<Self::Field>) -> Result<Self::Field, EP>
     where
         Self::Each: NetdocParseable,
     {
-        self.finish(acc, Self::Each::doctype_for_error())
+        self.finish(opts, acc, Self::Each::doctype_for_error())
     }
 
     /// Check that the element type is an Item
@@ -205,14 +212,19 @@ impl<T> ItemSetMethods for MultiplicitySelector<Vec<T>> {
     type Each = T;
     type Field = Vec<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _acc: &Option<Vec<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, _acc: Option<&Vec<T>>) -> Result<(), EP> {
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<Vec<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(self, _: &ParseOptions, acc: &mut Option<Vec<T>>, item: T) -> Result<(), EP> {
         acc.get_or_insert_default().push(item);
         Ok(())
     }
-    fn finish(self, acc: Option<Vec<T>>, _keyword: &'static str) -> Result<Vec<T>, EP> {
+    fn finish(
+        self,
+        _: &ParseOptions,
+        acc: Option<Vec<T>>,
+        _keyword: &'static str,
+    ) -> Result<Vec<T>, EP> {
         Ok(acc.unwrap_or_default())
     }
     fn debug_core(self) -> &'static str {
@@ -223,15 +235,25 @@ impl<T> ItemSetMethods for MultiplicitySelector<RetainedOrderVec<T>> {
     type Each = T;
     type Field = RetainedOrderVec<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _acc: &Option<RetainedOrderVec<T>>) -> Result<(), EP> {
+    fn can_accumulate(
+        self,
+        _: &ParseOptions,
+        _acc: Option<&RetainedOrderVec<T>>,
+    ) -> Result<(), EP> {
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<RetainedOrderVec<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(
+        self,
+        _: &ParseOptions,
+        acc: &mut Option<RetainedOrderVec<T>>,
+        item: T,
+    ) -> Result<(), EP> {
         acc.get_or_insert_default().0.push(item);
         Ok(())
     }
     fn finish(
         self,
+        _: &ParseOptions,
         acc: Option<RetainedOrderVec<T>>,
         _keyword: &'static str,
     ) -> Result<RetainedOrderVec<T>, EP> {
@@ -245,16 +267,26 @@ impl<T: Ord> ItemSetMethods for MultiplicitySelector<BTreeSet<T>> {
     type Each = T;
     type Field = BTreeSet<T>;
     // We always have None, or Some(nonempty)
-    fn can_accumulate(self, _acc: &Option<BTreeSet<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, _acc: Option<&BTreeSet<T>>) -> Result<(), EP> {
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<BTreeSet<T>>, item: T) -> Result<(), EP> {
+    fn accumulate(
+        self,
+        _: &ParseOptions,
+        acc: &mut Option<BTreeSet<T>>,
+        item: T,
+    ) -> Result<(), EP> {
         if !acc.get_or_insert_default().insert(item) {
             return Err(EP::ItemRepeated);
         }
         Ok(())
     }
-    fn finish(self, acc: Option<BTreeSet<T>>, _keyword: &'static str) -> Result<BTreeSet<T>, EP> {
+    fn finish(
+        self,
+        _: &ParseOptions,
+        acc: Option<BTreeSet<T>>,
+        _keyword: &'static str,
+    ) -> Result<BTreeSet<T>, EP> {
         Ok(acc.unwrap_or_default())
     }
     fn debug_core(self) -> &'static str {
@@ -265,19 +297,29 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
     type Each = T;
     type Field = Option<T>;
     // We always have None, or Some(Some(_))
-    fn can_accumulate(self, acc: &Option<Option<T>>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, acc: Option<&Option<T>>) -> Result<(), EP> {
         if acc.is_some() {
             Err(EP::ItemRepeated)?;
         }
         Ok(())
     }
     // We always have None, or Some(Some(_))
-    fn accumulate(self, acc: &mut Option<Option<T>>, item: T) -> Result<(), EP> {
-        self.can_accumulate(acc)?;
+    fn accumulate(
+        self,
+        opts: &ParseOptions,
+        acc: &mut Option<Option<T>>,
+        item: T,
+    ) -> Result<(), EP> {
+        self.can_accumulate(opts, acc.as_ref())?;
         *acc = Some(Some(item));
         Ok(())
     }
-    fn finish(self, acc: Option<Option<T>>, _keyword: &'static str) -> Result<Option<T>, EP> {
+    fn finish(
+        self,
+        _: &ParseOptions,
+        acc: Option<Option<T>>,
+        _keyword: &'static str,
+    ) -> Result<Option<T>, EP> {
         Ok(acc.flatten())
     }
     fn debug_core(self) -> &'static str {
@@ -287,18 +329,18 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
 impl<T> ItemSetMethods for &'_ MultiplicitySelector<T> {
     type Each = T;
     type Field = T;
-    fn can_accumulate(self, acc: &Option<T>) -> Result<(), EP> {
+    fn can_accumulate(self, _: &ParseOptions, acc: Option<&T>) -> Result<(), EP> {
         if acc.is_some() {
             Err(EP::ItemRepeated)?;
         }
         Ok(())
     }
-    fn accumulate(self, acc: &mut Option<T>, item: T) -> Result<(), EP> {
-        self.can_accumulate(acc)?;
+    fn accumulate(self, opts: &ParseOptions, acc: &mut Option<T>, item: T) -> Result<(), EP> {
+        self.can_accumulate(opts, acc.as_ref())?;
         *acc = Some(item);
         Ok(())
     }
-    fn finish(self, acc: Option<T>, keyword: &'static str) -> Result<T, EP> {
+    fn finish(self, _: &ParseOptions, acc: Option<T>, keyword: &'static str) -> Result<T, EP> {
         acc.ok_or(EP::MissingItem { keyword })
     }
     fn debug_core(self) -> &'static str {
@@ -457,7 +499,8 @@ impl<T> ArgumentSetMethods for &MultiplicitySelector<T> {
 ///
 /// ```
 /// use tor_netdoc::parse2::multiplicity::{MultiplicitySelector, ObjectSetMethods as _};
-/// use tor_netdoc::parse2::{ItemStream, ParseInput};
+/// use tor_netdoc::parse2::{ItemStream, ParseInput, ErrorProblem as EP};
+/// let parse_options = tor_netdoc::parse2::ParseOptions::default();
 /// let doc = "intro-item\n-----BEGIN OBJECT-----\naGVsbG8=\n-----END OBJECT-----\n";
 /// let input = ParseInput::new(doc, "<literal>");
 /// let mut items = ItemStream::new(&input);
@@ -465,10 +508,10 @@ impl<T> ArgumentSetMethods for &MultiplicitySelector<T> {
 ///
 /// let selector = MultiplicitySelector::<Option<String>>::default();
 /// let obj = item.object().map(|obj| {
-///     let data = obj.decode_data().unwrap();
-///     String::from_utf8(data)
-/// }).transpose().unwrap();
-/// let obj = selector.resolve_option(obj).unwrap();
+///     let data = obj.decode_data()?;
+///     String::from_utf8(data).map_err(|_: std::string::FromUtf8Error| EP::ObjectInvalidData)
+/// }).transpose();
+/// let obj = selector.resolve_option(&parse_options, obj).unwrap();
 /// assert_eq!(obj, Some("hello".to_owned()));
 /// ```
 pub trait ObjectSetMethods: Copy + Sized {
@@ -482,8 +525,16 @@ pub trait ObjectSetMethods: Copy + Sized {
     /// The output type: the type of the field in the Item struct.
     type Field: Sized;
 
-    /// Parse zero or more argument(s) into `Self::Field`.
-    fn resolve_option(self, found: Option<Self::Each>) -> Result<Self::Field, EP>;
+    /// Resolve an optional object into `Self::Field`.
+    ///
+    /// The attempt at parsing the object (both base64 parsing, and actual data parsing)
+    /// is in `found`.  Normally an `Err` should be propagated, but some wrapper types
+    /// may wish to handle errors differently.
+    fn resolve_option(
+        self,
+        _: &ParseOptions,
+        found: Result<Option<Self::Each>, EP>,
+    ) -> Result<Self::Field, EP>;
 
     /// Multiplicity representation for `#[deftly(netdoc(debug))]` output, core
     ///
@@ -517,8 +568,12 @@ pub trait ObjectSetMethods: Copy + Sized {
 impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
     type Field = Option<T>;
     type Each = T;
-    fn resolve_option(self, found: Option<Self::Each>) -> Result<Self::Field, EP> {
-        Ok(found)
+    fn resolve_option(
+        self,
+        _: &ParseOptions,
+        found: Result<Option<Self::Each>, EP>,
+    ) -> Result<Self::Field, EP> {
+        found
     }
     fn debug_core(self) -> &'static str {
         "Option<_>"
@@ -527,8 +582,12 @@ impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
 impl<T> ObjectSetMethods for &MultiplicitySelector<T> {
     type Field = T;
     type Each = T;
-    fn resolve_option(self, found: Option<Self::Each>) -> Result<Self::Field, EP> {
-        found.ok_or(EP::MissingObject)
+    fn resolve_option(
+        self,
+        _: &ParseOptions,
+        found: Result<Option<Self::Each>, EP>,
+    ) -> Result<Self::Field, EP> {
+        found?.ok_or(EP::MissingObject)
     }
     fn debug_core(self) -> &'static str {
         "1"

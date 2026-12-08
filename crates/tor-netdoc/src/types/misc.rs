@@ -623,6 +623,7 @@ mod ignored_impl {
     use super::*;
 
     use crate::parse2::ErrorProblem as EP;
+    use crate::parse2::ParseOptions;
     use ArgumentError as AE;
 
     /// Part of a network document, that isn't actually there.
@@ -799,13 +800,23 @@ mod ignored_impl {
     impl ItemSetMethods for P2MultiplicitySelector<NotPresent> {
         type Each = NotPresentEachValue;
         type Field = NotPresent;
-        fn can_accumulate(self, _acc: &Option<NotPresent>) -> Result<(), EP> {
+        fn can_accumulate(self, _: &ParseOptions, _acc: Option<&NotPresent>) -> Result<(), EP> {
             Ok(())
         }
-        fn accumulate(self, _: &mut Option<NotPresent>, _: NotPresentEachValue) -> Result<(), EP> {
+        fn accumulate(
+            self,
+            _: &ParseOptions,
+            _: &mut Option<NotPresent>,
+            _: NotPresentEachValue,
+        ) -> Result<(), EP> {
             Ok(())
         }
-        fn finish(self, _acc: Option<NotPresent>, _: &'static str) -> Result<NotPresent, EP> {
+        fn finish(
+            self,
+            _: &ParseOptions,
+            _acc: Option<NotPresent>,
+            _: &'static str,
+        ) -> Result<NotPresent, EP> {
             Ok(NotPresent)
         }
         fn debug_core(self) -> &'static str {
@@ -858,7 +869,12 @@ mod ignored_impl {
     impl ObjectSetMethods for P2MultiplicitySelector<NotPresent> {
         type Field = NotPresent;
         type Each = NotPresentEachValue;
-        fn resolve_option(self, _found: Option<NotPresentEachValue>) -> Result<NotPresent, EP> {
+        fn resolve_option(
+            self,
+            _: &ParseOptions,
+            found: Result<Option<NotPresentEachValue>, EP>,
+        ) -> Result<NotPresent, EP> {
+            found?;
             Ok(NotPresent)
         }
         fn debug_core(self) -> &'static str {
@@ -916,7 +932,12 @@ mod ignored_impl {
     impl ObjectSetMethods for P2MultiplicitySelector<Ignored> {
         type Field = Ignored;
         type Each = Ignored;
-        fn resolve_option(self, _found: Option<Ignored>) -> Result<Ignored, EP> {
+        fn resolve_option(
+            self,
+            _: &ParseOptions,
+            // ignore data parsing errors too
+            _found: Result<Option<Ignored>, EP>,
+        ) -> Result<Ignored, EP> {
             Ok(Ignored)
         }
         fn debug_core(self) -> &'static str {

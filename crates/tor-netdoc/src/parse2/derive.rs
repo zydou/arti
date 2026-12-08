@@ -207,7 +207,7 @@ define_derive_deftly_module! {
     // Accumulates `item` (which must be `ItemSetMethods::Each`) into `$F_ACCUMULATE_VAR`
     ${define ACCUMULATE_ITEM_VALUE { {
         dtrace!($"accumulating $fname", $F_SELECTOR.item_set_debug());
-        $F_SELECTOR.${paste_spanned $fname accumulate}($F_ACCUMULATE_VAR, item)?;
+        $F_SELECTOR.${paste_spanned $fname accumulate}(parse_options, $F_ACCUMULATE_VAR, item)?;
     } }}
 
     // Handle a nonstructural field, parsing and accumulating its value
@@ -274,7 +274,11 @@ define_derive_deftly_module! {
             ${select1
               F_INTRO {}
               any(F_NORMAL, F_SIGNATURE) {
-                  let $fpatname = $F_SELECTOR.finish($fpatname, $F_KEYWORD_REPORT)?;
+                  let $fpatname = $F_SELECTOR.finish(
+                      parse_options,
+                      $fpatname,
+                      $F_KEYWORD_REPORT,
+                  )?;
               }
               F_FLATTEN {
                   let $fpatname = <$ftype as NetdocParseableFields>::finish(
@@ -283,7 +287,7 @@ define_derive_deftly_module! {
                   )?;
               }
               F_SUBDOC {
-                  let $fpatname = $F_SELECTOR.finish_subdoc($fpatname)?;
+                  let $fpatname = $F_SELECTOR.finish_subdoc(parse_options, $fpatname)?;
               }
               F_SKIP {
                   #[allow(non_snake_case)]
@@ -373,6 +377,9 @@ define_derive_deftly_module! {
             use $P::*;
             $DEFINE_DTRACE
             $FIELD_ORDERING_CHECK
+
+            #[allow(unused_variables)]
+            let parse_options = input.parse_options();
 
             //----- prepare item set selectors for every field -----
             $ITEM_SET_SELECTORS
@@ -471,7 +478,7 @@ define_derive_deftly_module! {
                     break;
                 };
 
-                $F_SELECTOR.can_accumulate(&mut $fpatname)?;
+                $F_SELECTOR.can_accumulate(parse_options, $fpatname.as_ref())?;
 
                 dtrace!("is this subdoc", kw);
                 let item = NetdocParseable::from_items(input, inner_stop);
@@ -829,6 +836,9 @@ define_derive_deftly! {
             use $P::*;
             $DEFINE_DTRACE
 
+            #[allow(unused_variables)]
+            let parse_options = input.parse_options();
+
             //----- prepare item set selectors for every field -----
             $ITEM_SET_SELECTORS
             $CHECK_FIELD_TYPES_PARSEABLE
@@ -923,6 +933,9 @@ define_derive_deftly! {
             $ITEM_SET_SELECTORS
             $CHECK_FIELD_TYPES_PARSEABLE
 
+            #[allow(unused_variables)]
+            let parse_options = item.parse_options();
+
             #[allow(unused_variables)] // If there are no fields, this is unused
             let kw = item.keyword();
 
@@ -945,6 +958,9 @@ define_derive_deftly! {
             #[allow(unused_imports)] // false positives in some situations
             use $P::*;
             $DEFINE_DTRACE
+
+            #[allow(unused_variables)]
+            let parse_options = items.parse_options();
 
             dtrace!("finish, resolving");
 
@@ -1307,6 +1323,9 @@ define_derive_deftly! {
             #[allow(unused_imports)] // false positive when macro is used with prelude in scope
             use $P::*;
 
+            #[allow(unused_variables)]
+            let parse_options = input.parse_options();
+
             $DEFINE_DTRACE
 
             dtrace!(
@@ -1370,8 +1389,8 @@ define_derive_deftly! {
                           selector.${paste_spanned $fname check_object_parseable}();
                           ItemObjectParseable::from_bytes(&data)
                       }}
-                  }).transpose()?;
-                  selector.resolve_option(object)?
+                  }).transpose();
+                  selector.resolve_option(parse_options, object)?
               } }
               F_REST { {
                   dtrace!($"field $fname, rest", args.clone().into_remaining());
