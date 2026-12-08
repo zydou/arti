@@ -19,6 +19,7 @@ use crate::parse2::{
     NetdocParseable, NetdocParseableFields, NetdocParseableUnverified as _, ParseInput,
     parse_netdoc, parse_netdoc_multiple_with_offsets,
 };
+use crate::types::IfThorough;
 use derive_deftly::Deftly;
 use itertools::chain;
 use std::any::{Any, TypeId};
@@ -139,7 +140,8 @@ pub fn parse_testcase_from_netdoc<T: NetdocParseableFields>(input_doc: &str) -> 
 
 /// Parse `text` as document type `D`, for use in testing
 ///
-/// Parses with retain unknown values enabled, iff the corresponding cargo feature is enabled.
+/// Parses with retain unknown values enabled, iff the corresponding cargo feature is enabled;
+/// always parses with thorough parsing.
 ///
 /// Memoises the parsing (so, leaking the parsed document),
 /// so that we don't reparse these documents once for each test case that uses them.
@@ -163,7 +165,9 @@ where
     let key = (text, TypeId::of::<D>());
 
     let map_entry = memo.get_or_insert_default().entry(key).or_insert_with(|| {
-        let input = ParseInput::new(text, "<test document>");
+        let mut input = ParseInput::new(text, "<test document>");
+
+        input.options_mut().if_thorough = IfThorough::Retained(());
 
         #[cfg(feature = "retain-unknown")]
         let input = input.retain_unknown_values();
