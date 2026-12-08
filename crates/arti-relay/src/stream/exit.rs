@@ -223,28 +223,16 @@ async fn connect_hostname<R: Runtime>(
         true
     });
 
-    // Collect to check the length before we apply the exit policy.
+    // Collect to check the length.
     let answers: LookupAnswers<IpAddr> = answers.collect();
     if answers.is_empty() {
         trace!("Rejecting incoming stream since the domain resolution had no usable IP answers");
         return Err(EndReason::RESOLVEFAILED);
     }
 
-    // Apply the exit policy filter.
-    let answers = answers
-        .into_iter()
-        .filter(|ip| exit_policy_allows(SocketAddr::new(*ip, port)));
-
-    // TODO(relay): We need to reject IPs that are in the consensus
-    // to prevent exit streams from reentering the Tor network.
-    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2841
-
-    // Collect so that we can sort them.
-    let mut answers: LookupAnswers<IpAddr> = answers.collect();
-    if answers.is_empty() {
-        trace!("Rejecting incoming stream due to the exit policy");
-        return Err(EndReason::EXITPOLICY);
-    }
+    // Perform other filtering that's common between here and `connect_ip()`.
+    // If all addresses get filtered out, this will return an `Err`.
+    let mut answers = filter_addrs_common(answers, port)?;
 
     // torspec:
     // > 3 -- IPv6 preferred. If there are both IPv4 and IPv6 addresses,
@@ -305,8 +293,25 @@ fn filter_addrs_common(
     addrs: LookupAnswers<IpAddr>,
     port: u16,
 ) -> Result<LookupAnswers<IpAddr>, EndReason> {
-    // XXX
-    todo!()
+    let answers = addrs;
+
+    // Apply the exit policy filter.
+    let answers = answers
+        .into_iter()
+        .filter(|ip| exit_policy_allows(SocketAddr::new(*ip, port)));
+
+    // TODO(relay): We need to reject IPs that are in the consensus
+    // to prevent exit streams from reentering the Tor network.
+    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2841
+
+    // Collect so that we can sort them.
+    let mut answers: LookupAnswers<IpAddr> = answers.collect();
+    if answers.is_empty() {
+        trace!("Rejecting incoming stream due to the exit policy");
+        return Err(EndReason::EXITPOLICY);
+    }
+
+    Ok(answers)
 }
 
 /// Does our exit policy allow the given address?
