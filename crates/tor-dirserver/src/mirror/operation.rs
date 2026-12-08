@@ -105,7 +105,7 @@ enum ExecError {
     /// The surrounding error context provides more information about the
     /// requested document.
     #[error("incorrect number of documents received: want={want}, have={have}")]
-    IncorrectQuantityReceived {
+    MultipleNetdocsReceived {
         /// Number of netdocs we expect.
         want: usize,
         /// Number of netdocs we got instead.
@@ -161,7 +161,7 @@ impl ExecError {
         match &self {
             Self::TcpConnect(..)
             | Self::Request(..)
-            | Self::IncorrectQuantityReceived { .. }
+            | Self::MultipleNetdocsReceived { .. }
             | Self::UnparseableNetdocReceived { .. }
             | Self::InvalidNetdocReceived { .. }
             | Self::NoRequestedDocumentsReturned => Ok(()),
@@ -490,7 +490,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
         // Check for the correct number of results.
         if consensus.len() != 1 {
-            Err(ExecError::IncorrectQuantityReceived {
+            Err(ExecError::MultipleNetdocsReceived {
                 want: 1,
                 have: consensus.len(),
             })?;
