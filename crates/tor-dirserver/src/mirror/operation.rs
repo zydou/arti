@@ -286,7 +286,13 @@ struct ConsensusBoundData<T: FlavoredConsensusUnverified> {
     /// The consensus we are currently serving.
     consensus: ActiveConsensus<T>,
 
-    // XXX: Move futile here.
+    /// Descriptors we refuse to further download.
+    ///
+    /// Right now, this state gets cleaned, everytime we restart or obtain
+    /// a new consensus.  This is probably okay, as we most likely do not
+    /// want to store it on disk.
+    futile: Box<FutileDescriptors>,
+
     // XXX: Move ttl here.
 }
 
@@ -294,7 +300,10 @@ impl<T: FlavoredConsensusUnverified> ConsensusBoundData<T> {
     /// Creates a new ConsensusBoundData from a timestamp.
     fn new(_now: Timestamp) -> ConsensusBoundData<T> {
         // XXX: Utilize now.
-        ConsensusBoundData { consensus: ActiveConsensus::None }
+        ConsensusBoundData {
+            consensus: ActiveConsensus::None,
+            futile: Default::default(),
+        }
     }
 }
 
@@ -334,13 +343,6 @@ enum ActiveConsensus<T: FlavoredConsensusUnverified> {
         /// work correctly, relying on them feels rather wrong, as they were
         /// not made to be pure.
         consensus: ConsensusMeta<T>,
-
-        /// Descriptors we refuse to further download.
-        ///
-        /// Right now, this state gets cleaned, everytime we restart or obtain
-        /// a new consensus.  This is probably okay, as we most likely do not
-        /// want to store it on disk.
-        futile: Box<FutileDescriptors>,
     },
 }
 
@@ -403,7 +405,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             // State::LoadConsensus.  Depending on this, we download the missing
             // network documents (descriptors) from a directory authority, if
             // any.
-            ActiveConsensus::Verified { consensus, futile } => {
+            ActiveConsensus::Verified { consensus } => {
                 // See if there are any missing descriptors that are not Refused
                 // yet.  It is important to not exclude the NotFound descriptors
                 // here because they may be available at a different authority.
@@ -424,8 +426,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                 // errors, we should do something about it, as in macros and/or
                 // traits.
                 let (missing_routers, missing_micros) = (
-                    consensus.missing_routers(tx, futile.routers.refused(), Some(1))?,
-                    consensus.missing_micros(tx, futile.micros.refused(), Some(1))?,
+                    consensus.missing_routers(tx, data.futile.routers.refused(), Some(1))?,
+                    consensus.missing_micros(tx, data.futile.micros.refused(), Some(1))?,
                 );
 
                 if consensus.serve_until <= now {
@@ -519,9 +521,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // leaves too much room for wrong/weird behavior.
         let consensus = db::read_tx(pool, |tx| self.recent_consensus(tx, now))??
             .ok_or_else(|| internal!("database externally modified?"))?;
-        let futile = Box::new(FutileDescriptors::default());
 
-        data.consensus = ActiveConsensus::Verified { consensus, futile };
+        data.consensus = ActiveConsensus::Verified { consensus };
         Ok(())
     }
 
@@ -778,12 +779,13 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         endpoint: &DownloadAuthority,
         now: Timestamp,
     ) -> Result<(), ExecError> {
-        let (meta, futile) = match &mut data.consensus {
+        let meta = match &mut data.consensus {
             ActiveConsensus::Verified {
-                consensus, futile, ..
-            } => (consensus, futile),
+                consensus,
+            } => consensus,
             _ => Err(ExecError::Bug(internal!("data not verified")))?,
         };
+        let futile = &mut data.futile;
 
         // Obtain the missing descriptors.
         let descriptors = db::read_tx(pool, |tx| D::query(tx, meta, futile, endpoint))??;
@@ -1606,7 +1608,8 @@ mod test {
             .unwrap(),
             raw: testdata2::current_consensus_ns().2.to_owned(),
             ttl: Timestamp::from(testdata2::valid_system_time()) + UNVERIFIED_TTL,
-        }
+        },
+            futile: Default::default(),
         };
         let mut engine = static_engine();
 
@@ -1747,7 +1750,8 @@ mod test {
             consensus: unverified.clone(),
             raw: testdata2::current_consensus_ns().2.to_string(),
             ttl: now + UNVERIFIED_TTL,
-        }
+        },
+            futile: Default::default(),
         };
 
         // Clean all consensus related tables.
@@ -1855,14 +1859,13 @@ mod test {
 
         // Afterwards, the queue for missing descriptors should be empty
         // as well as futile.
-        let (meta, futile) = match &data.consensus {
+        let meta = match &data.consensus {
             ActiveConsensus::Verified {
                 consensus: meta,
-                futile,
-                ..
-            } => (*meta, futile.clone()),
+            } => *meta,
             _ => panic!(),
         };
+        let futile = data.futile.clone();
         let missing = db::read_tx(&pool, |tx| D::query(tx, &meta, &futile, &[endpoint]))
             .unwrap()
             .unwrap();
@@ -1891,10 +1894,7 @@ mod test {
         let missing = db::read_tx(&pool, |tx| D::query(tx, &meta, &futile, &[endpoint]))
             .unwrap()
             .unwrap();
-        let futile = match &data.consensus {
-            ActiveConsensus::Verified { futile, .. } => futile,
-            _ => panic!(),
-        };
+        let futile = &data.futile;
         assert!(!missing.is_empty());
         assert_eq!(
             missing,
