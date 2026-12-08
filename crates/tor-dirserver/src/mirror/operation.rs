@@ -99,15 +99,13 @@ enum ExecError {
     #[error("dirclient error: {0}")]
     Request(Box<tor_dirclient::RequestFailedError>),
 
-    /// Incorrect number of documents received.  May happen if we request one
+    /// More than one document received.  May happen if we request one
     /// consensus but end up obtaining two.
     ///
     /// The surrounding error context provides more information about the
     /// requested document.
-    #[error("incorrect number of documents received: want={want}, have={have}")]
+    #[error("received multiple (n={have}) netdocs but expecting only one")]
     MultipleNetdocsReceived {
-        /// Number of netdocs we expect.
-        want: usize,
         /// Number of netdocs we got instead.
         have: usize,
     },
@@ -491,7 +489,6 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // Check for the correct number of results.
         if consensus.len() != 1 {
             Err(ExecError::MultipleNetdocsReceived {
-                want: 1,
                 have: consensus.len(),
             })?;
         }
