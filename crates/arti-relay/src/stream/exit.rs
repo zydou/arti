@@ -345,7 +345,14 @@ fn filter_addrs_common(
     // it must have been verified by dirauths to be a working Tor port.
     // Otherwise malicious relay operators could add arbitary addresses to the
     // server descriptor and cause exit relays to reject connections to those addresses.
-    let addrs = addrs.filter(|ip| !netdir.is_known_network_entrypoint(SocketAddr::new(*ip, port)));
+    let allow_network_reentry: bool = netdir.params().allow_network_reentry.into();
+    let addrs = addrs.filter(|ip| {
+        if allow_network_reentry {
+            true
+        } else {
+            !netdir.is_known_network_entrypoint(SocketAddr::new(*ip, port))
+        }
+    });
 
     // Collect so that we can check the length.
     let addrs: LookupAnswers<IpAddr> = addrs.collect();
