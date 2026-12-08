@@ -266,8 +266,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         const PER_LOOP_EVENT_COUNT: usize = 3;
 
         // A collection of futures we plan to drive concurrently.
-        let mut poll_all =
-            PollAll::<PER_LOOP_EVENT_COUNT, Option<CircuitEvent>>::new();
+        let mut poll_all = PollAll::<PER_LOOP_EVENT_COUNT, Option<CircuitEvent>>::new();
 
         // Flush the backward Tor channel sink, and check it for readiness
         //
@@ -328,7 +327,12 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         // NOTE: in practice, clients and exits won't have an outbound Tor channel,
         // so for them this will be a no-op.
         poll_all.push(async {
-            Some(CircuitEvent::Cell(self.inner.await_inner_events().await.expect("XXX error handling")))
+            Some(CircuitEvent::Cell(
+                self.inner
+                    .await_inner_events()
+                    .await
+                    .expect("XXX error handling"),
+            ))
         });
 
         let poll_all = async move {
@@ -601,17 +605,14 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     }
 
     /// Handle a circuit event.
-    async fn handle_event(
-        &mut self,
-        event: CircuitEvent,
-    ) -> StdResult<(), ReactorError> {
+    async fn handle_event(&mut self, event: CircuitEvent) -> StdResult<(), ReactorError> {
         use CircuitEvent::*;
 
         match event {
             Cell(cell) => {
                 self.send_chan_msg(cell, None).await?;
                 Ok(())
-            },
+            }
             Send(msg) => {
                 let ReadyStreamMsg {
                     hop,
