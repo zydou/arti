@@ -253,9 +253,9 @@ async fn connect_hostname<R: Runtime>(
     let addr = match answers.first() {
         Some(ip) => ip,
         None => {
-            let bug = internal!("we checked above before sorting that the list is non-empty");
+            let bug = internal!("filter_addrs_common() should have returned at least one item");
             trace_report!(bug, "No address answers for BEGIN hostname lookup");
-            return Err(EndReason::RESOLVEFAILED);
+            return Err(EndReason::INTERNAL);
         }
     };
 
@@ -288,30 +288,35 @@ async fn tcp_connect<R: Runtime>(
 ///
 /// This contains the common filtering code between both hostname and IP-based BEGINs.
 ///
-/// This should always return at least one address.
+/// If at least one item is provided in `addrs`,
+/// then this should always return at least one address.
 fn filter_addrs_common(
-    addrs: LookupAnswers<IpAddr>,
+    addrs: impl IntoIterator<IntoIter: ExactSizeIterator, Item = IpAddr>,
     port: u16,
 ) -> Result<LookupAnswers<IpAddr>, EndReason> {
-    let answers = addrs;
+    let addrs = addrs.into_iter();
+
+    if addrs.len() == 0 {
+        // If it's empty, we don't want to incorrectly return one of the errors below.
+        return Ok(Default::default());
+    }
 
     // Apply the exit policy filter.
-    let answers = answers
-        .into_iter()
+    let addrs = addrs
         .filter(|ip| exit_policy_allows(SocketAddr::new(*ip, port)));
 
     // TODO(relay): We need to reject IPs that are in the consensus
     // to prevent exit streams from reentering the Tor network.
     // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2841
 
-    // Collect so that we can sort them.
-    let mut answers: LookupAnswers<IpAddr> = answers.collect();
-    if answers.is_empty() {
+    // Collect so that we can check the length.
+    let addrs: LookupAnswers<IpAddr> = addrs.collect();
+    if addrs.is_empty() {
         trace!("Rejecting incoming stream due to the exit policy");
         return Err(EndReason::EXITPOLICY);
     }
 
-    Ok(answers)
+    Ok(addrs)
 }
 
 /// Does our exit policy allow the given address?
