@@ -1,7 +1,27 @@
 //! Iterator helpers for Arti.
 
+use extend::ext;
+
 /// Iterator extension trait to implement a counting filter.
-pub trait IteratorExt: Iterator {
+#[ext(name = IteratorExt)]
+pub impl<I: Iterator> I {
+    /// Filter items using a fallible predicate
+    ///
+    /// Returns an iterator of `Result`.
+    //
+    // TODO promote this to itertools or std?  It would want a concrete iterator type.
+    fn try_filter<'r, F, E>(self, mut f: F) -> impl Iterator<Item = Result<I::Item, E>> + 'r
+    where
+        I: 'r,
+        F: FnMut(&I::Item) -> Result<bool, E> + 'r,
+    {
+        self.filter_map(move |item| match f(&item) {
+            Ok(false) => None,
+            Ok(true) => Some(Ok(item)),
+            Err(e) => Some(Err(e)),
+        })
+    }
+
     /// Return an iterator that contains every member of this iterator, and
     /// which records its progress in `count`.
     ///
@@ -33,7 +53,7 @@ pub trait IteratorExt: Iterator {
     fn filter_cnt<P>(self, count: &mut FilterCount, pred: P) -> CountingFilter<'_, P, Self>
     where
         Self: Sized,
-        P: FnMut(&Self::Item) -> bool,
+        P: FnMut(&I::Item) -> bool,
     {
         *count = FilterCount::default();
         CountingFilter {
@@ -44,7 +64,52 @@ pub trait IteratorExt: Iterator {
     }
 }
 
-impl<I> IteratorExt for I where I: Iterator {}
+/// Extension trait on iterators of `(Option<_>, Option<_>)`
+#[ext(name = IteratorExtFlattenUnzip)]
+pub impl<AI, BI, I> I
+where
+    I: Iterator<Item = (AI, BI)>,
+    AI: IntoIterator,
+    BI: IntoIterator,
+{
+    /// Flatten iterator yielding tuples, each of two iterators into two collections.
+    ///
+    /// Takes an iterator yielding
+    /// `(<impl IntoIterator<Item = A>>, impl Iterator<Item = B>)`
+    /// and collects the
+    /// yielded values into a tuple of the two collections, of `A` and `B` respectively.
+    ///
+    /// ### Example
+    ///
+    /// Can be used for a map/filter/collect into two collections,
+    /// by first mapping to `(Option<A>, Option<B>)`:
+    ///
+    /// ```
+    /// use tor_basic_utils::iter::IteratorExtFlattenUnzip;
+    ///
+    /// let (all, evens) = (0..5)
+    ///     .into_iter()
+    ///     .map(|n| (Some(n), ((n % 2) == 0).then_some(n)))
+    ///     .flatten_unzip::<Vec<_>, Vec<_>>();
+    ///
+    /// assert_eq!(all, [0, 1, 2, 3, 4]);
+    /// assert_eq!(evens, [0, 2, 4]);
+    //
+    // TODO promote this to itertools or std?  It would want generalisation over tuple sizes.
+    fn flatten_unzip<AC, BC>(self) -> (AC, BC)
+    where
+        AC: Default + Extend<AI::Item>,
+        BC: Default + Extend<BI::Item>,
+    {
+        let mut ac = AC::default();
+        let mut bc = BC::default();
+        for (ao, bo) in self {
+            ac.extend(ao);
+            bc.extend(bo);
+        }
+        (ac, bc)
+    }
+}
 
 /// A record of how many items a [`CountingFilter`] returned by
 /// [`IteratorExt::filter_cnt`] accepted and rejected.
@@ -170,6 +235,41 @@ mod test {
     #![allow(clippy::string_slice)] // See arti#2571
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
     use super::*;
+    use itertools::Itertools;
+
+    #[test]
+    fn try_filter() {
+        #[derive(Debug, PartialEq)]
+        struct DivByZero;
+
+        fn divides_ten(n: i32) -> Result<bool, DivByZero> {
+            let rem = 10_i32.checked_rem(n).ok_or(DivByZero)?;
+            Ok(rem == 0)
+        }
+
+        let outputs = (0..10)
+            .into_iter()
+            .try_filter(|n| divides_ten(*n))
+            .collect_vec();
+        assert_eq!(outputs, [Err(DivByZero), Ok(1), Ok(2), Ok(5),]);
+    }
+
+    #[test]
+    fn flatten_unzip() {
+        let (threes, fives): (String, Vec<_>) = (0..10)
+            .into_iter()
+            .map(|n| {
+                (
+                    //
+                    "ab"[0..n % 3].chars(),
+                    (n % 5 == 0).then_some(n),
+                )
+            })
+            .flatten_unzip();
+
+        assert_eq!(threes, "aabaabaab");
+        assert_eq!(fives, [0, 5]);
+    }
 
     #[test]
     fn counting_filter() {
