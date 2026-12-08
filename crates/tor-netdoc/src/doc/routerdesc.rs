@@ -856,11 +856,6 @@ impl RouterDesc {
         .chain(self.or_address.iter().copied())
     }
 
-    /// Return the declared family of this descriptor.
-    pub fn family(&self) -> Intern<LegacyFamily> {
-        Intern::clone(&self.family)
-    }
-
     /// Return the authenticated family IDs of this descriptor.
     pub fn family_ids(&self) -> HappyFamilyIds {
         HappyFamilyIds::from_iter(
@@ -1151,23 +1146,6 @@ impl RouterDesc {
             }
         }
 
-        // Family
-        let family = {
-            let mut family = body
-                .maybe(FAMILY)
-                .parse_args_as_str::<LegacyFamily>()?
-                .unwrap_or_else(LegacyFamily::new);
-            if !family.is_empty() {
-                // If this family is nonempty, we add our own RSA id to it, on
-                // the theory that doing so will improve the odds of having a
-                // canonical family shared by all of the members of this family.
-                // If the family is empty, there's no point in adding our own ID
-                // to it, and doing so would only waste memory.
-                family.push(rsa_identity);
-            }
-            family.intern()
-        };
-
         // Family ids (for "happy families")
         //
         // Unfortunately we have to store this as a tuple of KeyUnknownCert and
@@ -1321,7 +1299,7 @@ impl RouterDesc {
             ipv6_policy: ipv6_policy.intern(),
             overload_general: Default::default(),
             contact: Default::default(),
-            family,
+            family: Default::default(),
             family_cert: embedded_family_certs.into(),
             caches_extra_info: is_extrainfo_cache,
             extra_info_digest: Default::default(),
@@ -1485,7 +1463,6 @@ mod test {
 
     #[test]
     fn parse_arbitrary() -> Result<()> {
-        use std::str::FromStr;
         use tor_checkable::{SelfSigned, TimeBound};
         let rd = RouterDesc::parse(TESTDATA)?
             .check_signature()?
@@ -1495,14 +1472,6 @@ mod test {
         assert_eq!(rd.router.orport, 443);
         assert_eq!(rd.router.dirport, 0);
         assert_eq!(rd.uptime, Some(1036923));
-        assert_eq!(
-            rd.family.as_ref(),
-            &LegacyFamily::from_str(
-                "$303509ab910ef207b7438c27435c4a2fd579f1b1 \
-                 $56927e61b51e6f363fb55498150a6ddfcf7077f2"
-            )
-            .unwrap()
-        );
 
         assert_eq!(
             rd.rsa_identity().to_string(),
