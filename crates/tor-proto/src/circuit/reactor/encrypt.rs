@@ -36,13 +36,8 @@ use std::pin::Pin;
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex};
 
-use crate::circuit::CircuitRxReceiver;
-
 #[cfg(feature = "circ-padding")]
 use crate::circuit::padding::{CircPaddingDisposition, padding_disposition};
-
-#[cfg(feature = "relay")]
-use tor_cell::relaycell::msg::Extended2;
 
 /// The "backward" circuit reactor of a relay.
 ///
@@ -647,18 +642,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 self.handle_sendme(hop, sendme).await?;
                 return Ok(());
             }
-            #[cfg(feature = "relay")]
-            HandleCircuitExtended {
-                hop,
-                extended2,
-                outbound_chan_rx,
-            } => {
-                // XXX remove the HandleCircuitExtended variant,
-                // it doesn't belong here (the logic that was
-                // previously here was relay-specific,
-                // so we need to push it in the Forward/Backward
-                // impls of the relay reactor)
-            }
         }
 
         Ok(())
@@ -883,29 +866,6 @@ pub(crate) enum EncryptingReactorCmd {
         hop: Option<HopNum>,
         /// The message to send.
         msg: AnyRelayMsgOuter,
-    },
-    /// This relay circuit was extended by another hop.
-    ///
-    /// This causes the reactor send the `extended2` message on its inbound channel,
-    /// and start reading from `outbound_chan_rx` in the main loop.
-    //
-    ///
-    // TODO: I wish we didn't need to expose this relay-specific variant
-    // in the generic reactor but we have no choice: abstracting it away
-    // means either introducing a mutex between the relay-side decrypting/encrypting
-    // handlers, or yet another mpsc between them.
-    #[cfg(feature = "relay")]
-    HandleCircuitExtended {
-        /// The hop to encode the message for.
-        ///
-        /// In practice, this is always None, because only relays use this.
-        hop: Option<HopNum>,
-        /// The cell to send to the specified hop,
-        extended2: Extended2,
-        /// The reading end of the outbound Tor channel, if we are not the last hop.
-        ///
-        /// Yields cells moving from the exit towards the client, if we are a middle relay.
-        outbound_chan_rx: CircuitRxReceiver,
     },
 }
 

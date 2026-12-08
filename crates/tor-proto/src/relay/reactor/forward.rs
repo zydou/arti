@@ -13,7 +13,6 @@ use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::decrypt::{DecodedRelayCell, DecryptingReactorInner};
-use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
 use crate::relay::{RelayCirc, RelayCircChanMsg};
@@ -213,27 +212,6 @@ impl Forward {
                 Err(Error::CircProto("got two EXTEND2 in a row?!".into()).into())
             }
         }
-    }
-
-    /// Handle the outcome of handling an EXTEND2.
-    fn handle_extend_result(
-        &mut self,
-        res: StdResult<ExtendResult, ReactorError>,
-    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
-        let ExtendResult {
-            extended2,
-            outbound,
-            outbound_chan_rx,
-        } = res?;
-
-        debug_assert!(matches!(self.extend_status, ExtendStatus::Pending));
-        self.extend_status = ExtendStatus::Extended(outbound);
-
-        Ok(Some(EncryptingReactorCmd::HandleCircuitExtended {
-            hop: None,
-            extended2,
-            outbound_chan_rx,
-        }))
     }
 
     /// Extend this relay circuit by another hop,
