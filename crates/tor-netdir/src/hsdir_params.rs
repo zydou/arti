@@ -63,6 +63,16 @@ const VOTING_PERIODS_IN_OFFSET: u32 = 12;
 const VOTING_PERIODS_IN_SRV_ROUND: u32 = 24;
 
 impl HsDirParams {
+    /// Construct an `HsDirParams` for the given time period, for testing only.
+    ///
+    /// The shared-random value and SRV lifespan are filled in with the
+    /// deterministic "disaster" fallback values; only `time_period` is
+    /// meaningful for callers that compare time periods.
+    #[cfg(feature = "testing")]
+    pub fn for_testing(period: TimePeriod) -> Self {
+        disaster_params(period)
+    }
+
     /// Return the time period for which these parameters are valid.
     ///
     /// The `hs_blind_id` for an onion service changes every time period: when
