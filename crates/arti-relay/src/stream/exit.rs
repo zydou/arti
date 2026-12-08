@@ -296,6 +296,19 @@ async fn tcp_connect<R: Runtime>(
     }
 }
 
+/// Filter the addresses.
+///
+/// This contains the common filtering code between both hostname and IP-based BEGINs.
+///
+/// This should always return at least one address.
+fn filter_addrs_common(
+    addrs: LookupAnswers<IpAddr>,
+    port: u16,
+) -> Result<LookupAnswers<IpAddr>, EndReason> {
+    // XXX
+    todo!()
+}
+
 /// Does our exit policy allow the given address?
 //
 // TODO: Later we will probably have some sort of exit policy object,
