@@ -58,7 +58,6 @@ use educe::Educe;
 use flate2::write::{DeflateEncoder, GzEncoder};
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
-use rand::Rng;
 use rusqlite::{
     OptionalExtension, ToSql, Transaction, TransactionBehavior, named_params, params,
     types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, Value, ValueRef},
@@ -625,16 +624,19 @@ impl<T: FlavoredConsensusUnverified> ConsensusMeta<T> {
     /// This method *DOES NOT* compute any consensus diffs but populates
     /// associated meta tables such as `consensus_descriptor_member`
     /// and `consensus_authority_voter` properly.
-    pub(crate) fn insert<I, R>(
+    ///
+    /// `serve_until` must be in valid bounds or a fatal [`DatabaseError`] will
+    /// be returned.  It is strongly recommended to only obtain this value from
+    /// [`FlavoredConsensusBody::choose_ttl()`]!
+    pub(crate) fn insert<I>(
         tx: &Transaction<'_>,
         encodings: I,
         (body, sigs): (&T::Body, &T::Signatures),
+        serve_until: Timestamp,
         data: &str,
-        rng: &mut R,
     ) -> Result<ConsensusMeta<T>, DatabaseError>
     where
         I: Iterator<Item = ContentEncoding>,
-        R: Rng,
     {
         // Insert a consensus into the consensus meta table.
         //
@@ -706,7 +708,7 @@ impl<T: FlavoredConsensusUnverified> ConsensusMeta<T> {
             valid_after: lifetime.valid_after.0.into(),
             fresh_until: lifetime.fresh_until.0.into(),
             valid_until: lifetime.valid_until.0.into(),
-            serve_until: body.choose_ttl(rng),
+            serve_until,
             flavor: Default::default(),
         };
         cons_stmt.execute(named_params! {
@@ -1611,8 +1613,8 @@ mod test {
             &tx,
             iter::once(ContentEncoding::Identity),
             (&body, &sigs),
+            body.choose_ttl(&mut testing_rng()),
             data,
-            &mut testing_rng(),
         )
         .unwrap();
 

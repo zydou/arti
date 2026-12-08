@@ -60,9 +60,8 @@ use crate::{
     database::{
         self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, DatabaseError, DescriptorMeta,
         Sha1, Sha256, Timestamp,
-    },
-    types::{
-        FlavoredConsensusUnverified, FlavoredDescriptor, FlavoredDescriptorMd,
+    }, types::{
+        FlavoredConsensusBody, FlavoredConsensusUnverified, FlavoredDescriptor, FlavoredDescriptorMd,
         FlavoredDescriptorPlain,
     },
 };
@@ -652,8 +651,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                 tx,
                 self.encodings.iter().copied(),
                 (&verified, &sigs),
+                verified.choose_ttl(rng),
                 &raw,
-                rng,
             )?;
             Ok::<_, OperationError>(())
         })?
