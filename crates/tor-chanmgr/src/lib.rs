@@ -274,7 +274,7 @@ impl<R: Runtime> ChanMgr<R> {
         if let Some(ref proxy) = config.cfg.outbound_proxy {
             if !proxy.is_loopback() {
                 tracing::warn!(
-                    proxy_addr = %proxy,
+                    proxy_addr = %proxy.without_credentials(),
                     "outbound_proxy is configured to a non-loopback address; \
                      this may expose Tor traffic to an untrusted intermediate"
                 );
