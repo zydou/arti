@@ -216,11 +216,13 @@ impl RollingHistory {
         self.daily.record(slot, rates);
     }
 
-    /// Return the highest rates of the daily history at `now_slot`.
+    /// Return the observed bandwidth in bytes per second at `now_slot`.
     ///
-    /// See [`RollingDailyBw::max_rates`].
-    fn max_rates(&self, now_slot: u64, min_observed_slots: u64) -> ReadWrite<u64> {
-        self.daily.max_rates(now_slot, min_observed_slots)
+    /// See [`RollingDailyBw::max_rates`] for `min_observed_slots`.
+    fn observed(&self, now_slot: u64, min_observed_slots: u64) -> u64 {
+        // Taking the minimum is defined in dir-spec.
+        // https://spec.torproject.org/dir-spec/server-descriptor-format.html#item:bandwidth.
+        self.daily.max_rates(now_slot, min_observed_slots).min()
     }
 }
 
@@ -239,6 +241,29 @@ struct ObservedBw {
     bytes: ReadWrite<AtomicU64>,
     /// The rolling windows and the daily history.
     history: Mutex<RollingHistory>,
+    /// The metrics we report.
+    #[cfg(feature = "metrics")]
+    metrics: ObservedBwMetrics,
+}
+
+/// The metrics of an [`ObservedBw`].
+#[cfg(feature = "metrics")]
+#[derive(Debug)]
+struct ObservedBwMetrics {
+    /// The observed bandwidth in bytes per second.
+    observed: metrics::Gauge,
+}
+
+#[cfg(feature = "metrics")]
+impl Default for ObservedBwMetrics {
+    fn default() -> Self {
+        Self {
+            observed: metrics::gauge!(
+                description: "Observed bandwidth of the relay in bytes per second",
+                "arti_relay_stats_observed_bw_bytes_per_second",
+            ),
+        }
+    }
 }
 
 impl ObservedBw {
@@ -271,10 +296,7 @@ impl ObservedBw {
 
         // Number of slots in that duration.
         let min_observed_slots = Self::slot_from_secs(min_observation.as_secs());
-        let max_rates = history.max_rates(now_slot, min_observed_slots);
-        // Taking the minimum is defined in dir-spec.
-        // https://spec.torproject.org/dir-spec/server-descriptor-format.html#item:bandwidth.
-        max_rates.min()
+        history.observed(now_slot, min_observed_slots)
     }
 
     /// Maybe advance to the slot of `elapsed_secs` if we are not in it yet.
@@ -318,6 +340,13 @@ impl ObservedBw {
         };
         history.push(current_slot, bytes);
         self.current_slot.store(now_slot, Ordering::Relaxed);
+
+        // Report the latest observed bandwidth value that we have regardless of the min
+        // observation so it always report the value from the latest state.
+        #[cfg(feature = "metrics")]
+        self.metrics
+            .observed
+            .set(history.observed(now_slot, 0) as f64);
     }
 }
 

@@ -6,6 +6,7 @@
 pub(crate) mod channel;
 pub(crate) mod crypto;
 pub(crate) mod descriptor;
+pub(crate) mod heartbeat;
 pub(crate) mod listeners;
 
 pub(crate) use channel::ChannelHouseKeepingTask;

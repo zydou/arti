@@ -8530,6 +8530,7 @@ dependencies = [
 name = "tor-relay-stats"
 version = "0.49.0"
 dependencies = [
+ "metrics",
  "tor-async-utils",
  "tor-rtcompat",
  "tor-rtmock",
