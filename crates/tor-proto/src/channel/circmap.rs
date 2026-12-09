@@ -11,14 +11,12 @@ use tor_cell::chancell::CircId;
 use tor_cell::chancell::msg::DestroyReason;
 
 use crate::circuit::celltypes::CreateResponse;
-use crate::client::circuit::halfcirc::HalfCirc;
 
 use oneshot_fused_workaround as oneshot;
 
 use rand::Rng;
 use rand::distr::Distribution;
 use std::collections::{HashMap, hash_map::Entry};
-use std::ops::{Deref, DerefMut};
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
@@ -121,49 +119,6 @@ pub(super) enum CircEnt {
         /// A padding controller we should use when reporting flushed cells.
         padding_ctrl: PaddingController,
     },
-
-    /// A circuit where we have sent a DESTROY, but the other end might
-    /// not have gotten a DESTROY yet.
-    DestroySent(HalfCirc),
-}
-
-/// An "smart pointer" that wraps an exclusive reference
-/// of a `CircEnt`.
-///
-/// When being dropped, this object updates the open or opening entries
-/// counter of the `CircMap`.
-pub(super) struct MutCircEnt<'a> {
-    /// An exclusive reference to the `CircEnt`.
-    value: &'a mut CircEnt,
-    /// An exclusive reference to the open or opening
-    ///  entries counter.
-    open_count: &'a mut usize,
-    /// True if the entry was open or opening when borrowed.
-    was_open: bool,
-}
-
-impl<'a> Drop for MutCircEnt<'a> {
-    fn drop(&mut self) {
-        let is_open = !matches!(self.value, CircEnt::DestroySent(_));
-        match (self.was_open, is_open) {
-            (false, true) => *self.open_count = self.open_count.saturating_add(1),
-            (true, false) => *self.open_count = self.open_count.saturating_sub(1),
-            (_, _) => (),
-        };
-    }
-}
-
-impl<'a> Deref for MutCircEnt<'a> {
-    type Target = CircEnt;
-    fn deref(&self) -> &Self::Target {
-        self.value
-    }
-}
-
-impl<'a> DerefMut for MutCircEnt<'a> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.value
-    }
 }
 
 /// A map from circuit IDs to circuit entries. Each channel has one.
@@ -172,8 +127,6 @@ pub(super) struct CircMap {
     m: HashMap<CircId, CircEnt>,
     /// Rule for allocating new circuit IDs.
     range: CircIdRange,
-    /// Number of open or opening entry in this map.
-    open_count: usize,
 }
 
 impl CircMap {
@@ -182,7 +135,6 @@ impl CircMap {
         CircMap {
             m: HashMap::new(),
             range: idrange,
-            open_count: 0,
         }
     }
 
@@ -213,7 +165,6 @@ impl CircMap {
             let ent = self.m.entry(id);
             if let Entry::Vacant(_) = &ent {
                 ent.or_insert(circ_ent);
-                self.open_count += 1;
                 return Ok(id);
             }
         }
@@ -245,7 +196,6 @@ impl CircMap {
 
         if let Entry::Vacant(ent) = self.m.entry(circ_id) {
             ent.insert(circ_ent);
-            self.open_count += 1;
             Ok(())
         } else {
             Err(DestroyReason::NONE)
@@ -260,31 +210,16 @@ impl CircMap {
     }
 
     /// Return the entry for `id` in this map, if any.
-    pub(super) fn get_mut(&mut self, id: CircId) -> Option<MutCircEnt> {
-        let open_count = &mut self.open_count;
-        self.m.get_mut(&id).map(move |ent| MutCircEnt {
-            open_count,
-            was_open: !matches!(ent, CircEnt::DestroySent(_)),
-            value: ent,
-        })
+    pub(super) fn get_mut(&mut self, id: CircId) -> Option<&mut CircEnt> {
+        self.m.get_mut(&id)
     }
 
     /// Returns `true` if the circuit with the specified `id`
     /// is open or opening.
     ///
-    /// Returns `false` if the circuit is not in the circuit map,
-    /// or if we have already sent a DESTROY on it.
+    /// Returns `false` if the circuit is not in the circuit map.
     pub(super) fn is_open(&self, id: CircId) -> bool {
-        let Some(entry) = self.m.get(&id) else {
-            return false;
-        };
-
-        match entry {
-            CircEnt::Opening { .. } | CircEnt::OpenOrigin { .. } => true,
-            #[cfg(feature = "relay")]
-            CircEnt::OpenRelay { .. } => true,
-            CircEnt::DestroySent(..) => false,
-        }
+        self.m.contains_key(&id)
     }
 
     /// Inform the relevant circuit's padding subsystem that a given cell has been flushed.
@@ -294,7 +229,7 @@ impl CircMap {
             Some(CircEnt::OpenOrigin { padding_ctrl, .. }) => padding_ctrl,
             #[cfg(feature = "relay")]
             Some(CircEnt::OpenRelay { padding_ctrl, .. }) => padding_ctrl,
-            Some(CircEnt::DestroySent(..)) | None => return,
+            None => return,
         };
         padding_ctrl.flushed_relay_cell(info);
     }
@@ -336,31 +271,14 @@ impl CircMap {
         }
     }
 
-    /// Called when we have sent a DESTROY on a circuit.  Configures
-    /// a "HalfCirc" object to track how many cells we get on this
-    /// circuit, and to prevent us from reusing it immediately.
-    pub(super) fn destroy_sent(&mut self, id: CircId, hc: HalfCirc) {
-        if let Some(replaced) = self.m.insert(id, CircEnt::DestroySent(hc)) {
-            if !matches!(replaced, CircEnt::DestroySent(_)) {
-                // replaced an Open/Opening entry with DestroySent
-                self.open_count = self.open_count.saturating_sub(1);
-            }
-        }
-    }
-
     /// Extract the value from this map with 'id' if any
     pub(super) fn remove(&mut self, id: CircId) -> Option<CircEnt> {
-        self.m.remove(&id).map(|removed| {
-            if !matches!(removed, CircEnt::DestroySent(_)) {
-                self.open_count = self.open_count.saturating_sub(1);
-            }
-            removed
-        })
+        self.m.remove(&id)
     }
 
     /// Return the total number of open and opening entries in the map
     pub(super) fn open_ent_count(&self) -> usize {
-        self.open_count
+        self.m.len()
     }
 }
 
@@ -432,10 +350,6 @@ mod test {
             assert!(map_low.get_mut(ids_low[0]).is_some());
             map_low.remove(ids_low[0]);
             assert!(map_low.get_mut(ids_low[0]).is_none());
-            assert_eq!(127, map_low.open_ent_count());
-
-            // Test DestroySent doesn't count
-            map_low.destroy_sent(CircId::new(256).unwrap(), HalfCirc::new(1));
             assert_eq!(127, map_low.open_ent_count());
 
             // Test advance_from_opening.
