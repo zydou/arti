@@ -1973,4 +1973,45 @@ mod test {
         )
         .await;
     }
+
+    /// Checks whether our ad-hoc parser can properly decide whether unparseable
+    /// descriptors should be refused (our fault) or not.
+    #[test]
+    fn rd_refused() {
+        fn assert_invalid_rd(s: &str) {
+            parse2::parse_netdoc::<RouterDescUnverified>(&ParseInput::new(s, "")).unwrap_err();
+        }
+
+        let (_, original_sigs, original) = testdata2::current_router_descs().remove(0);
+        let original_sha1 = Sha1(original_sigs.hashes.sha1.unwrap());
+
+        let mut invalid_body = String::new();
+        let mut invalid_body_sha1 = None;
+        for line in original.split_inclusive("\n") {
+            invalid_body.push_str(line);
+            if line.starts_with("fingerprint ") {
+                invalid_body.push_str("fingerprint this is invalid\n");
+            }
+            if line == "router-signature\n" {
+                invalid_body_sha1 = Some(Sha1::digest(invalid_body.as_bytes()));
+            }
+        }
+        assert_invalid_rd(&invalid_body);
+        let invalid_body_sha1 = invalid_body_sha1.unwrap();
+
+        let invalid_sig = original + "router-signature invalid\n";
+        assert_invalid_rd(&invalid_sig);
+
+        // The parser will fail and if the digest matches, we should refuse.
+        let downloads = DescriptorDownloads::from_missing(iter::once(invalid_body_sha1));
+        assert_eq!(RdRefused::check(&invalid_body, &downloads), Some(RdRefused(invalid_body_sha1)));
+
+        // If we don't have the digest, we will not refuse.
+        let downloads = DescriptorDownloads::from_missing(iter::empty());
+        assert_eq!(RdRefused::check(&invalid_body, &downloads), None);
+
+        // If the digest matches but the body is valid, we will not refuse.
+        let downloads = DescriptorDownloads::from_missing(iter::once(original_sha1));
+        assert_eq!(RdRefused::check(&invalid_sig, &downloads), None);
+    }
 }
