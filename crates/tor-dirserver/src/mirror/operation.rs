@@ -47,7 +47,7 @@ use tor_netdoc::{
         authcert::{AuthCert, AuthCertKeyIds, AuthCertUnverified},
         microdesc::Microdesc,
         netstatus::{ConsensusFlavor, ConsensusVerifiabilityError},
-        routerdesc::RouterDescUnverified,
+        routerdesc::{RouterDescUnverified, RouterDescUnverifiedParsedBody},
     },
     parse2::{
         self, NetdocParseable, NetdocParseableUnverified, ParseError, ParseInput, VerifyFailed,
@@ -1174,24 +1174,14 @@ impl<T: FlavoredConsensusUnverified> DescriptorDownloader<T> for RdDownloader {
             let raw = raw.to_string();
 
             let Ok(unverified) = unverified else {
-                // TODO DIRMIRROR: Handle parser failures as potentially futile.
-                //
-                // This is going to be a big can of worms, because in the case
-                // of a parser failure, we must check whether the part between
-                // "router" and "router-signature" matches the digest of a
-                // requested descriptor, while checking that the body and
-                // signature parts of the document alone parse just fine.
-                //
-                // body_ok && signature_ok => the parser has not failed, unreachable
-                // body_ok && !signature_ok => not futile
-                // !body_ok && signature_ok => futile
-                // !body_ok && !signature_ok => futile
-                //
-                // (with ok meaning that the parser suceeded, no statement
-                // of cryptographic validity is being made here)
-                //
-                // The `RoutereDescUnverifiedParsedBody as NetdocParseable`
-                // pattern may be useful for this check.
+                // If the parser has failed, we try to parse the body part of
+                // the descriptor and compute the digest over the covered part
+                // of the input.  Depending on this, either mark the descriptor
+                // as refused or leave it untouched.
+                let refused = RdRefused::check(&raw, &downloads);
+                if let Some(RdRefused(sha1)) = refused {
+                    downloads.insert(sha1, DescriptorDownloadResult::Refused);
+                }
                 continue;
             };
 
@@ -1246,6 +1236,61 @@ impl<T: FlavoredConsensusUnverified> DescriptorDownloader<T> for RdDownloader {
             debug_assert!(matches!(prev, Some(DescriptorDownloadResult::NotFound)));
         }
         downloads
+    }
+}
+
+/// Helper struct for [`RdDownloader`] obtaining and wrapping the SHA-1 of a
+/// router descriptor if the parser has failed.
+#[derive(Debug, PartialEq, Eq)]
+struct RdRefused(Sha1);
+
+impl RdRefused {
+    /// Checks whether the unparseable router descriptor should be marked as
+    /// refused.
+    ///
+    /// A router descriptor should be marked as refused iff:
+    /// 1. The digest from the intro item up until the signature was part of our
+    ///    original request and we have so far not processed a descriptor with
+    ///    the same digest.
+    /// 2. Parsing from the intro item up until the router-signature keyword
+    ///    fails as well.
+    ///
+    /// The first requirement guarantees us that we are at least interested in
+    /// the descriptor and the second requirement guarantees us that the
+    /// parsing error must be our fault, given that the authorities accept the
+    /// descriptor.
+    fn check(
+        raw: &str,
+        downloads: &DescriptorDownloads<Sha1, FlavoredDescriptorPlain>,
+    ) -> Option<RdRefused> {
+        // Ugly hack but we don't really have a different choice
+        // if the parser has failed.  We do this in a closure
+        // returning an Option.  Any error in terms of unfound items
+        // or out of bounds will lead to an early exit and the
+        // descriptor not being marked as refused.
+
+        // +1 because we don't want to munch the first \n.
+        let router_sig = raw.find("\nrouter-signature\n")? + 1;
+
+        // raw_body != covered_body because the latter contains
+        // the signature keyword line.
+        let raw_body = raw.get(..router_sig)?;
+        let covered_body = raw.get(..router_sig + "router-signature\n".len())?;
+
+        // The digest over the covered body should yield a value that matches
+        // with one in our request.
+        let sha1 = Sha1::digest(covered_body.as_bytes());
+        matches!(
+            downloads.get(&sha1),
+            Some(DescriptorDownloadResult::NotFound)
+        )
+        .then_some(())?;
+
+        // Parsing raw_body must fail.
+        parse2::parse_netdoc::<RouterDescUnverifiedParsedBody>(&ParseInput::new(raw_body, ""))
+            .err()?;
+
+        Some(RdRefused(sha1))
     }
 }
 
