@@ -33,11 +33,13 @@ use tor_persist::{FsStateMgr, StateMgr};
 use tor_proto::relay::{CircuitIncomingStreamReceiver, CreateRequestHandler};
 use tor_relay_crypto::pk::{RelayIdentityKeypair, RelayIdentityRsaKeypair};
 use tor_relay_stats::bwhist::BwHistory;
+use tor_rtcompat::tokio::TokioRustlsRuntime;
 use tor_rtcompat::{DynTimeProvider, NetStreamProvider, Runtime};
 
 use crate::client::RelayClient;
-use crate::config::{DnsConfig, TorRelayConfig};
+use crate::config::{BandwidthConfig, DnsConfig, TorRelayConfig};
 use crate::keys::{RelayIdentityKeypairSpecifier, RelayIdentityRsaKeypairSpecifier};
+use crate::runtime;
 use crate::stream::RequestFilter;
 use crate::stream::dns::resolver::DnsResolverReactor;
 use crate::tasks::channel::build_circ_net_params;
@@ -166,12 +168,28 @@ impl InertTorRelay {
     }
 
     /// Connect the [`InertTorRelay`] to the Tor network.
-    pub(crate) async fn init<R: Runtime>(self, runtime: R) -> anyhow::Result<TorRelay<R>> {
+    pub(crate) async fn init(
+        self,
+        runtime: TokioRustlsRuntime,
+    ) -> anyhow::Result<TorRelay<runtime::RelayRuntime<TokioRustlsRuntime>>> {
         // Attempt to generate any missing keys/cert from the KeyMgr.
         let init_key_material = crate::tasks::crypto::init_keys(&runtime, &self.keymgr)
             .context("Failed to generate keys")?;
 
-        TorRelay::init(runtime, self, init_key_material).await
+        // The global bandwidth pools and their refillers, if rate limited.
+        let (bw_pools, bw_refillers) = build_bw_pools(&self.config.relay.bandwidth).unzip();
+        // The bandwidth history is told about the bytes of all rate limited streams.
+        let bw_history = Arc::new(BwHistory::new(DynTimeProvider::new(runtime.clone())));
+
+        // Wrap our runtime into our rate limited one so every TCP streams become
+        // globally rate limited with our bandwidth pool.
+        //
+        // Note that any other libraries using the `TokioRustlsRuntime` without using
+        // this `RelayRuntime` will NOT have rate limited TCP connections nor
+        // contribution to the observed bandwidth.
+        let runtime = runtime::new_relay_runtime(&runtime, bw_pools, Arc::clone(&bw_history) as _);
+
+        TorRelay::init(runtime, self, init_key_material, bw_refillers, bw_history).await
     }
 
     /// Generate the Ed25519 and RSA identity keys.
@@ -317,41 +335,18 @@ impl<R: Runtime> TorRelay<R> {
         runtime: R,
         inert: InertTorRelay,
         init_key_material: InitKeyMaterial,
+        bw_refillers: Option<BandwidthRefillers>,
+        bw_history: Arc<BwHistory>,
     ) -> anyhow::Result<Self> {
         let memquota = MemoryQuotaTracker::new(&runtime, inert.config.system.memory.clone())
             .context("Failed to initialize memquota tracker")?;
 
         // Init the channel manager.
-        let mut config = ChanMgrConfig::new(inert.config.channel.clone())
+        let config = ChanMgrConfig::new(inert.config.channel.clone())
             .with_my_addrs(inert.config.relay.advertise.all_addr())
             .allow_any_addrs(inert.config.relay.testing.allow_channels_to_all_addrs)
             .with_auth_material(Arc::new(init_key_material.chan_auth_keys));
 
-        // Global bandwidth rate limiting with one pool per direction. This is what C-tor
-        // does as sharing a bw pool with both directions is usually not a great idea
-        // because clogging one side then clogs the other side creating all sorts of side
-        // channel possibilities or DoS vector.
-        let bw = &inert.config.relay.bandwidth;
-        let bw_refillers = if let (Some(rate), Some(burst)) = (bw.rate, bw.burst) {
-            info!("Bandwidth rate limit per direction: rate {rate}/s, burst {burst}");
-            let rate = u64::try_from(*rate).expect("bw rate to u64");
-            let burst = u64::try_from(*burst).expect("bw burst to u64");
-            let burst = NonZero::new(burst).expect("bw burst is zero");
-            let (read_pool, read_refiller) = BandwidthPool::new(burst, BW_MIN_GRANT);
-            let (write_pool, write_refiller) = BandwidthPool::new(burst, BW_MIN_GRANT);
-            config = config.with_bandwidth_pools(read_pool, write_pool);
-            Some(BandwidthRefillers {
-                read: read_refiller,
-                write: write_refiller,
-                rate,
-            })
-        } else {
-            info!("No bandwidth rate limit configured, bandwidth is unlimited");
-            None
-        };
-        // The bandwidth history is told about the bytes of all channels.
-        let bw_history = Arc::new(BwHistory::new(DynTimeProvider::new(runtime.clone())));
-        config = config.with_io_observer(Arc::clone(&bw_history) as _);
         let chanmgr = Arc::new(
             ChanMgr::new(
                 runtime.clone(),
@@ -690,6 +685,38 @@ impl<R: Runtime> TorRelay<R> {
     }
 }
 
+/// Build the global bandwidth pools and their refillers from the `bw` config.
+///
+/// Return `None` if no bandwidth rate limit is configured.
+fn build_bw_pools(bw: &BandwidthConfig) -> Option<(runtime::BandwidthPools, BandwidthRefillers)> {
+    let (Some(rate), Some(burst)) = (bw.rate, bw.burst) else {
+        info!("No bandwidth rate limit configured, bandwidth is unlimited");
+        return None;
+    };
+    info!("Bandwidth rate limit per direction: rate {rate}/s, burst {burst}");
+    let rate = u64::try_from(*rate).expect("bw rate to u64");
+    let burst = u64::try_from(*burst).expect("bw burst to u64");
+    let burst = NonZero::new(burst).expect("bw burst is zero");
+
+    // Global bandwidth rate limiting with one pool per direction. This is what C-tor
+    // does as sharing a bw pool with both directions is usually not a great idea
+    // because clogging one side then clogs the other side creating all sorts of side
+    // channel possibilities or DoS vector.
+    let (read_pool, read_refiller) = BandwidthPool::new(burst, BW_MIN_GRANT);
+    let (write_pool, write_refiller) = BandwidthPool::new(burst, BW_MIN_GRANT);
+    Some((
+        runtime::BandwidthPools {
+            read: read_pool,
+            write: write_pool,
+        },
+        BandwidthRefillers {
+            read: read_refiller,
+            write: write_refiller,
+            rate,
+        },
+    ))
+}
+
 /// Refillers of the global read and write bandwidth pools.
 struct BandwidthRefillers {
     /// Refiller of the read pool.
@@ -720,6 +747,8 @@ impl BandwidthRefillers {
 
 /// Build the hickory resolver, configuring it using
 /// the settings from our [`DnsConfig`].
+//
+// TODO(relay): The hickory resolver is not under our rate limited runtime.
 fn build_hickory_resolver(
     config: &TorRelayConfig,
 ) -> anyhow::Result<Resolver<TokioRuntimeProvider>> {
