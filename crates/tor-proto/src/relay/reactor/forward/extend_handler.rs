@@ -16,13 +16,14 @@ use tor_cell::relaycell::msg::{Extend2, Extended2};
 use tor_error::{debug_report, into_internal, warn_report};
 use tor_linkspec::decode::Strictness;
 use tor_linkspec::{HasRelayIds, OwnedChanTarget, OwnedChanTargetBuilder};
-use tor_rtcompat::{Runtime, SpawnExt as _};
+use tor_rtcompat::{Runtime, SleepProviderExt as _, SpawnExt as _, TimeoutError};
 
 use futures::SinkExt as _;
 use tracing::{debug, trace};
 
 use std::result::Result as StdResult;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Helper for handling EXTEND2 cells.
 pub(super) struct ExtendRequestHandler {
@@ -114,10 +115,12 @@ impl ExtendRequestHandler {
 
         let chan_provider = Arc::clone(&self.chan_provider);
         let memquota = self.memquota.clone();
+        let rt = runtime.clone();
 
         runtime
             .spawn(async move {
                 let res = Self::extend_circuit(
+                    rt,
                     self.unique_id,
                     self.circ_id,
                     extend2,
@@ -174,7 +177,8 @@ impl ExtendRequestHandler {
     ///
     /// Note: this gets spawned in a background task from
     /// [`Self::handle_extend2`] so as not to block the reactor main loop.
-    async fn extend_circuit(
+    async fn extend_circuit<R: Runtime>(
+        runtime: R,
         unique_id: UniqId,
         inbound_circ_id: CircId,
         extend2: Extend2,
@@ -229,17 +233,35 @@ impl ExtendRequestHandler {
 
         outbound_chan_tx.send((cell, None)).await?;
 
-        // TODO(relay): we need a timeout here, otherwise we might end up waiting forever
-        // for the CREATED2 to arrive.
-        //
-        // There is some complexity here, see
-        // https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/3648#note_3340125
-        let response = createdreceiver.await.map_err(|_| {
-            // This can happen under "normal" circumstances,
-            // if the outbound channel reactor shuts down abruptly
-            // (for example, if the peer closes the connection).
-            ReactorError::Shutdown
-        })?;
+        /// The amount of time to wait for the CREATED2 to arrive.
+        const CREATED2_TIMEOUT: Duration = Duration::from_secs(30);
+
+        let response = runtime.timeout(CREATED2_TIMEOUT, createdreceiver).await;
+
+        let response = match response {
+            Ok(res) => {
+                res.map_err(|_| {
+                    // The sending end of this MPSC channel was closed
+                    // (i.e. the channel reactor has shut down).
+                    //
+                    // This can happen under "normal" circumstances,
+                    // if the outbound channel reactor shuts down abruptly
+                    // (for example, if the peer closes the connection).
+                    ReactorError::Shutdown
+                })?
+            }
+            Err(TimeoutError) => {
+                debug!(
+                    circ_uniq_id = %unique_id,
+                    forward_circ_id = %circ_id,
+                    "Timed out while waiting for CREATED2"
+                );
+
+                // Remove the pending circuit from the Channel's CircMap:
+                let _ = channel.close_circuit(circ_id);
+                return Err(ReactorError::Shutdown);
+            }
+        };
 
         trace!(
             circ_uniq_id = %unique_id,
