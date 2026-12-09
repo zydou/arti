@@ -8,7 +8,6 @@
 
 use super::circmap::{CircEnt, CircMap};
 use crate::circuit::CircuitRxSender;
-use crate::client::circuit::halfcirc::HalfCirc;
 use crate::client::circuit::padding::{
     PaddingController, PaddingEvent, PaddingEventStream, SendPadding, StartBlocking,
 };
@@ -656,7 +655,7 @@ impl<R: Runtime> Reactor<R> {
             return Err(Error::ChanProto("Relay cell without circuit ID".into()));
         };
 
-        let Some(mut ent) = self.circs.get_mut(circid) else {
+        let Some(ent) = self.circs.get_mut(circid) else {
             trace!(channel_id = %self, "Relay cell for nonexistent circuit {}", circid);
             // Silently drop the RELAY cell, as per the spec:
             //
@@ -669,11 +668,10 @@ impl<R: Runtime> Reactor<R> {
             return Ok(());
         };
 
-        match &mut *ent {
+        match ent {
             CircEnt::OpenOrigin { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
                 if s.send(msg).await.is_err() {
-                    drop(ent);
                     // The circuit's receiver went away, so we should destroy the circuit.
                     self.outbound_destroy_circ(circid).await?;
                 }
@@ -683,7 +681,6 @@ impl<R: Runtime> Reactor<R> {
             CircEnt::OpenRelay { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
                 if s.send(msg).await.is_err() {
-                    drop(ent);
                     // The circuit's receiver went away, so we should destroy the circuit.
                     // We send a DESTROY on our own channel, and the circuit reactor should have
                     // taken care of sending a DESTROY on the other channel.
@@ -694,7 +691,6 @@ impl<R: Runtime> Reactor<R> {
             CircEnt::Opening { .. } => Err(Error::ChanProto(
                 "Relay cell on pending circuit before CREATED* received".into(),
             )),
-            CircEnt::DestroySent(hc) => hc.receive_cell(),
         }
     }
 
@@ -876,8 +872,6 @@ impl<R: Runtime> Reactor<R> {
                 trace!(channel_id = %self, "Passing destroy to open relay circuit {}", circid);
                 send_destroy(cell_sender, msg).await
             }
-            // We've sent a destroy; we can leave this circuit removed.
-            Some(CircEnt::DestroySent(_)) => Ok(()),
             // Got a DESTROY cell for a circuit we don't have.
             None => {
                 trace!(channel_id = %self, "Destroy for nonexistent circuit {}", circid);
@@ -911,9 +905,7 @@ impl<R: Runtime> Reactor<R> {
         trace!(channel_id = %self, "Circuit {} is gone; sending DESTROY", id);
         // Remove the circuit's entry from the map: nothing more
         // can be done with it.
-        // TODO: It would be great to have a tighter upper bound for
-        // the number of relay cells we'll receive.
-        self.circs.destroy_sent(id, HalfCirc::new(3000));
+        self.circs.remove(id);
         self.update_disused_since();
         let destroy = Destroy::new(DestroyReason::NONE).into();
         let cell = AnyChanCell::new(Some(id), destroy);
@@ -1136,7 +1128,7 @@ pub(crate) mod test {
 
             reactor.run_once().await.unwrap();
             let ent = reactor.circs.get_mut(id);
-            assert!(matches!(*ent.unwrap(), CircEnt::DestroySent(_)));
+            assert!(ent.is_none());
             let cell = output.next().await.unwrap();
             assert_eq!(cell.circid(), Some(id));
             assert!(matches!(cell.msg(), AnyChanMsg::Destroy(_)));
@@ -1196,7 +1188,7 @@ pub(crate) mod test {
 
             // But the next run if the reactor will make the circuit get closed.
             let ent = reactor.circs.get_mut(id);
-            assert!(matches!(*ent.unwrap(), CircEnt::DestroySent(_)));
+            assert!(ent.is_none());
         });
     }
 
@@ -1260,10 +1252,6 @@ pub(crate) mod test {
                     },
                 );
 
-                reactor.circs.put_unchecked(
-                    CircId::new(23).unwrap(),
-                    CircEnt::DestroySent(HalfCirc::new(25)),
-                );
                 (rcv2, rcv3)
             };
 
@@ -1295,29 +1283,6 @@ pub(crate) mod test {
                 .await
                 .unwrap();
             reactor.run_once().await.unwrap();
-
-            // It's fine to get a relay cell on a DestroySent channel: that happens
-            // when the other side hasn't noticed the Destroy yet.
-
-            // We can do this 25 more times according to our setup:
-            for _ in 0..25 {
-                input
-                    .send(Ok(AnyChanCell::new(CircId::new(23), relaycell.clone())))
-                    .await
-                    .unwrap();
-                reactor.run_once().await.unwrap(); // should be fine.
-            }
-
-            // This one will fail.
-            input
-                .send(Ok(AnyChanCell::new(CircId::new(23), relaycell.clone())))
-                .await
-                .unwrap();
-            let e = reactor.run_once().await.unwrap_err().unwrap_err();
-            assert_eq!(
-                format!("{}", e),
-                "Channel protocol violation: Too many cells received on destroyed circuit"
-            );
         });
     }
 
@@ -1353,10 +1318,6 @@ pub(crate) mod test {
                     },
                 );
 
-                reactor.circs.put_unchecked(
-                    CircId::new(23).unwrap(),
-                    CircEnt::DestroySent(HalfCirc::new(25)),
-                );
                 (rcv1, rcv3)
             };
 
@@ -1378,13 +1339,6 @@ pub(crate) mod test {
             reactor.run_once().await.unwrap();
             let msg = circ_stream_13.next().await.unwrap();
             assert!(matches!(msg, AnyChanMsg::Destroy(_)));
-
-            // Destroying a DestroySent circuit is fine.
-            input
-                .send(Ok(AnyChanCell::new(CircId::new(23), destroycell.clone())))
-                .await
-                .unwrap();
-            reactor.run_once().await.unwrap();
 
             // Destroying a nonexistent circuit is not an error (the DESTROY is dropped).
             input
