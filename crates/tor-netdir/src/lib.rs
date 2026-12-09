@@ -98,7 +98,6 @@ use typed_index_collections::{TiSlice, TiVec};
 #[cfg(feature = "hs-common")]
 use {
     itertools::Itertools,
-    std::collections::HashSet,
     std::result::Result as StdResult,
     tor_error::{Bug, internal},
     tor_hscrypto::{pk::HsBlindId, time::TimePeriod},
@@ -120,6 +119,12 @@ use tor_geoip::{CountryCode, GeoipDb, HasCountryCode};
 
 #[cfg(feature = "hs-common")]
 pub use hsdir_params::HsDirParams;
+
+#[cfg(feature = "relay")]
+use {std::net::SocketAddr, std::num::NonZero};
+
+#[cfg(any(feature = "relay", feature = "hs-common"))]
+use std::collections::HashSet;
 
 /// Index into the consensus relays
 ///
@@ -428,6 +433,19 @@ pub struct NetDir {
     /// This is constructed at the same time as the NetDir object, so it
     /// can be immutable.
     rsidx_by_rsa: Arc<HashMap<RsaIdentity, RouterStatusIdx>>,
+    /// A set of addresses that should be used for a relay's "disallow network reentry" defense.
+    ///
+    /// This is intended for quickly checking if a stream
+    /// should be denied due to this "disallow network reentry" defense.
+    ///
+    /// Currently these addresses are:
+    ///
+    /// > any exit connections going to a relay ORPort or an authority ORPort and DirPort
+    ///
+    /// Note that relays can listen on multiple addresses/ports,
+    /// and multiple relays could in theory listen on the same IP+port.
+    #[cfg(feature = "relay")]
+    network_entry_addrs: HashSet<SocketAddr>,
 
     /// Hash ring(s) describing the onion service directory.
     ///
@@ -920,6 +938,33 @@ impl PartialNetDir {
             .map(|(rsidx, rs)| (*rs.rsa_identity(), rsidx))
             .collect();
 
+        // torspec says that this should be:
+        //
+        // > a relay ORPort or an authority ORPort and DirPort
+        #[cfg(feature = "relay")]
+        let network_entry_addrs = consensus
+            .c_relays()
+            .iter()
+            .flat_map(|rs| {
+                // All OR port addresses for the relay.
+                let or_addrs = rs.addrs();
+
+                // All dir port addresses for the relay.
+                // We don't really know what full dir addresses the relay is listening on,
+                // so we guess that it listens on the dir port on every IP address that it's also
+                // listening on an OR port for.
+                let dir_addrs = rs.addrs().filter_map(|addr| {
+                    NonZero::new(rs.r.dir_port).map(|port| SocketAddr::new(addr.ip(), port.get()))
+                });
+
+                // Currently only dirauths have dir ports set in the consensus,
+                // so we can exclude all dir port addresses because they will all be for dirauths.
+                // As far as I can tell, we don't actually have a way here of knowing if a relay
+                // is a dirauth or not.
+                or_addrs.chain(dir_addrs)
+            })
+            .collect();
+
         #[cfg(feature = "geoip")]
         let country_codes = if let Some(db) = geoip_db {
             consensus
@@ -953,6 +998,8 @@ impl PartialNetDir {
             rsidx_by_missing,
             rsidx_by_rsa: Arc::new(rsidx_by_rsa),
             rsidx_by_ed: HashMap::with_capacity(n_relays),
+            #[cfg(feature = "relay")]
+            network_entry_addrs,
             #[cfg(feature = "hs-common")]
             hsdir_rings,
             weights,
@@ -1193,6 +1240,13 @@ impl NetDir {
     #[cfg_attr(not(feature = "hs-common"), allow(dead_code))]
     pub(crate) fn md_by_rsidx(&self, rsidx: RouterStatusIdx) -> Option<&MicrodescAndHash> {
         self.mds.get(rsidx)?.as_deref()
+    }
+
+    /// Returns `true` if we know that the address is a known entrypoint into the network
+    /// and should be denied by an exit relay's "disallow network reentry" defense.
+    #[cfg(feature = "relay")]
+    pub fn is_known_network_entrypoint(&self, addr: SocketAddr) -> bool {
+        self.network_entry_addrs.contains(&addr)
     }
 
     /// Return a relay matching a given identity, if we have a

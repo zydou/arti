@@ -4,9 +4,12 @@ mod directory;
 pub(crate) mod dns;
 mod exit;
 
+use std::sync::Arc;
+
 use dns::resolver::DnsResolver;
 
 use tor_error::warn_report;
+use tor_netdir::NetDirProvider;
 use tor_proto::circuit::{CircHopSyncView, UniqId};
 use tor_proto::relay::CircuitIncomingStreamReceiver;
 use tor_proto::stream::{
@@ -48,17 +51,20 @@ pub(crate) async fn handle_incoming_streams<R: Runtime>(
     begin_dir_tx: mpsc::Sender<tor_proto::Result<DataStream>>,
     mut stream_rx: CircuitIncomingStreamReceiver,
     resolver: DnsResolver,
+    netdir_provider: Arc<dyn NetDirProvider>,
 ) -> anyhow::Result<void::Void> {
     while let Some((circ_uniq_id, stream)) = stream_rx.next().await {
         // Each circuit gets its own stream-handling task
         let rt = runtime.clone();
         let begin_dir_tx = begin_dir_tx.clone();
+        let netdir_provider = Arc::clone(&netdir_provider);
         runtime.spawn(handle_circuit_incoming_streams(
             rt,
             circ_uniq_id,
             stream,
             begin_dir_tx,
             resolver.clone(),
+            netdir_provider,
         ))?;
     }
 
@@ -73,6 +79,7 @@ async fn handle_circuit_incoming_streams<R: Runtime>(
     mut stream: impl Stream<Item = IncomingStream> + Unpin,
     begin_dir_tx: mpsc::Sender<tor_proto::Result<DataStream>>,
     resolver: DnsResolver,
+    netdir_provider: Arc<dyn NetDirProvider>,
 ) {
     while let Some(tor_stream) = stream.next().await {
         let begin_dir_tx = begin_dir_tx.clone();
@@ -80,11 +87,12 @@ async fn handle_circuit_incoming_streams<R: Runtime>(
         let resolver = resolver.clone();
         // Spawn a new task for each individual stream
         let runtime_clone = runtime.clone();
+        let netdir_provider = Arc::clone(&netdir_provider);
         if let Err(e) = runtime.spawn(async move {
             let res = match tor_stream.request() {
                 IncomingStreamRequest::Begin(_) => {
                     debug!(%circ_uniq_id, stream_id = %tor_stream.stream_id(), "Incoming BEGIN stream request");
-                    exit::handle_begin(runtime_clone, tor_stream, resolver.clone()).await
+                    exit::handle_begin(runtime_clone, tor_stream, resolver.clone(), netdir_provider).await
                 }
                 IncomingStreamRequest::BeginDir(_) => {
                     debug!(%circ_uniq_id, stream_id = %tor_stream.stream_id(), "Incoming BEGIN_DIR stream request");

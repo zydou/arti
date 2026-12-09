@@ -575,17 +575,20 @@ impl<R: Runtime> TorRelay<R> {
             Err(anyhow::anyhow!("DNS reactor exited"))
         });
 
-        let runtime = self.runtime.clone();
         // Listen for new Tor streams
-        task_handles.spawn(
+        task_handles.spawn({
+            let runtime = self.runtime.clone();
+            let dir_provider = Arc::clone(self.client.dirmgr());
+
             // TODO: Should we give all tasks a `start` method?
             crate::stream::handle_incoming_streams(
                 runtime,
                 begin_dir_tx,
                 self.circuit_stream_rx,
                 resolver,
-            ),
-        );
+                dir_provider as Arc<_>,
+            )
+        });
 
         // Channel used to ask the descriptor publisher to rebuild and re-publish the descriptor.
         let (desc_command_tx, desc_command_rx) = crate::tasks::descriptor::new_command_channel();

@@ -3,12 +3,14 @@
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr};
 use std::num::NonZero;
+use std::sync::Arc;
 use std::time::Duration;
 
 use either::Either;
 use futures::io::BufReader;
 use tor_cell::relaycell::msg::{BeginAddr, BeginFlags, Connected, End, EndReason};
 use tor_error::{internal, trace_report, warn_report};
+use tor_netdir::{NetDir, NetDirProvider, Timeliness};
 use tor_proto::stream::{IncomingStream, IncomingStreamRequest};
 use tor_rtcompat::SleepProviderExt as _;
 use tor_rtcompat::{NetStreamProvider, Runtime, TimeoutError};
@@ -25,6 +27,7 @@ pub(super) async fn handle_begin<R: Runtime>(
     runtime: R,
     incoming: IncomingStream,
     resolver: DnsResolver,
+    netdir_provider: Arc<dyn NetDirProvider>,
 ) -> anyhow::Result<()> {
     let connect_options = Default::default();
 
@@ -63,12 +66,29 @@ pub(super) async fn handle_begin<R: Runtime>(
         }
     };
 
+    let netdir = match netdir_provider.netdir(Timeliness::Timely) {
+        Ok(x) => x,
+        Err(e) => {
+            // This could maybe happen if we haven't finished bootstrapping,
+            // or if we became unable to download new consensus documents.
+            // It seems better to fail closed than fail open,
+            // unless we find a reason to behave otherwise.
+            const MSG: &str =
+                "Rejecting incoming stream because we can't get the network directory";
+            trace_report!(e, "{MSG}");
+            incoming
+                .reject(End::new_with_reason(EndReason::INTERNAL))
+                .await?;
+            return Ok(());
+        }
+    };
+
     // A future for everything we want to include within the timeout.
     // Returns the TCP stream, and on error returns the END reason.
     let exit_stream_fut = match addr {
         BeginAddr::Ip(addr) => {
             let addr = SocketAddr::new(addr, port.get());
-            let fut = connect_ip(&runtime, addr, flags, &connect_options);
+            let fut = connect_ip(&runtime, addr, flags, &netdir, &connect_options);
             Either::Left(fut)
         }
         BeginAddr::Hostname(ref addr) => {
@@ -77,6 +97,7 @@ pub(super) async fn handle_begin<R: Runtime>(
                 addr.as_ref(),
                 port,
                 flags,
+                &netdir,
                 resolver,
                 &connect_options,
             );
@@ -138,6 +159,7 @@ async fn connect_ip<R: Runtime>(
     runtime: &R,
     addr: SocketAddr,
     _flags: BeginFlags,
+    netdir: &NetDir,
     connect_options: &<R as NetStreamProvider<SocketAddr>>::ConnectOptions,
 ) -> Result<<R as NetStreamProvider<SocketAddr>>::Stream, EndReason> {
     // We ignore the `IPV4_NOT_OKAY`, `IPV6_OKAY`, and `IPV6_PREFERRED` flags.
@@ -145,11 +167,19 @@ async fn connect_ip<R: Runtime>(
     // torspec:
     // > Flags 1 through 3 are ignored if ADDRESS is an IP address.
 
-    // Apply the exit policy filter.
-    if !exit_policy_allows(addr) {
-        trace!("Rejecting incoming stream due to the exit policy");
-        return Err(EndReason::EXITPOLICY);
-    }
+    // Perform filtering that's common between here and `connect_hostname()`.
+    // If the address gets filtered out, this will return an `Err`.
+    let addrs = filter_addrs_common([addr.ip()], addr.port(), netdir)?;
+
+    // We provided one address, so we take the one address.
+    let addr = match addrs.first() {
+        Some(x) => SocketAddr::new(*x, addr.port()),
+        None => {
+            let bug = internal!("filter_addrs_common() should have returned at least one item");
+            trace_report!(bug, "Could not filter address for BEGIN message");
+            return Err(EndReason::INTERNAL);
+        }
+    };
 
     // TODO(relay): We need to check if the IP is in the consensus
     // to prevent exit streams from reentering the Tor network.
@@ -165,6 +195,7 @@ async fn connect_hostname<R: Runtime>(
     hostname: &[u8],
     port: NonZero<u16>,
     flags: BeginFlags,
+    netdir: &NetDir,
     mut resolver: DnsResolver,
     connect_options: &<R as NetStreamProvider<SocketAddr>>::ConnectOptions,
 ) -> Result<<R as NetStreamProvider<SocketAddr>>::Stream, EndReason> {
@@ -223,28 +254,16 @@ async fn connect_hostname<R: Runtime>(
         true
     });
 
-    // Collect to check the length before we apply the exit policy.
+    // Collect to check the length.
     let answers: LookupAnswers<IpAddr> = answers.collect();
     if answers.is_empty() {
         trace!("Rejecting incoming stream since the domain resolution had no usable IP answers");
         return Err(EndReason::RESOLVEFAILED);
     }
 
-    // Apply the exit policy filter.
-    let answers = answers
-        .into_iter()
-        .filter(|ip| exit_policy_allows(SocketAddr::new(*ip, port)));
-
-    // TODO(relay): We need to reject IPs that are in the consensus
-    // to prevent exit streams from reentering the Tor network.
-    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2841
-
-    // Collect so that we can sort them.
-    let mut answers: LookupAnswers<IpAddr> = answers.collect();
-    if answers.is_empty() {
-        trace!("Rejecting incoming stream due to the exit policy");
-        return Err(EndReason::EXITPOLICY);
-    }
+    // Perform other filtering that's common between here and `connect_ip()`.
+    // If all addresses get filtered out, this will return an `Err`.
+    let mut answers = filter_addrs_common(answers, port, netdir)?;
 
     // torspec:
     // > 3 -- IPv6 preferred. If there are both IPv4 and IPv6 addresses,
@@ -265,9 +284,9 @@ async fn connect_hostname<R: Runtime>(
     let addr = match answers.first() {
         Some(ip) => ip,
         None => {
-            let bug = internal!("we checked above before sorting that the list is non-empty");
+            let bug = internal!("filter_addrs_common() should have returned at least one item");
             trace_report!(bug, "No address answers for BEGIN hostname lookup");
-            return Err(EndReason::RESOLVEFAILED);
+            return Err(EndReason::INTERNAL);
         }
     };
 
@@ -294,6 +313,71 @@ async fn tcp_connect<R: Runtime>(
             Err(reason)
         }
     }
+}
+
+/// Filter the addresses.
+///
+/// This contains the common filtering code between both hostname and IP-based BEGINs.
+///
+/// If at least one item is provided in `addrs`,
+/// then this should always return at least one address.
+fn filter_addrs_common(
+    addrs: impl IntoIterator<IntoIter: ExactSizeIterator, Item = IpAddr>,
+    port: u16,
+    netdir: &NetDir,
+) -> Result<LookupAnswers<IpAddr>, EndReason> {
+    let addrs = addrs.into_iter();
+
+    if addrs.len() == 0 {
+        // If it's empty, we don't want to incorrectly return one of the errors below.
+        return Ok(Default::default());
+    }
+
+    // Remove any addresses that would re-enter the Tor network.
+    //
+    // This is a "best effort" defense.
+    // Since this only inspects the current network directory,
+    // if a relay drops out of the consensus briefly but is still running,
+    // that relay can be abused to build a Tor-over-Tor circuit,
+    // defeating this defense.
+    //
+    // TODO(relay): To mitigate this,
+    // we might want to also remember relays and their addresses from older consensuses.
+    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2588
+    //
+    // We assume that if an OR address/port is in the consensus,
+    // it must have been verified by dirauths to be a working Tor port.
+    // Otherwise malicious relay operators could add arbitary addresses to the
+    // server descriptor and cause exit relays to reject connections to those addresses.
+    let allow_network_reentry: bool = netdir.params().allow_network_reentry.into();
+    let addrs = addrs.filter(|ip| {
+        if allow_network_reentry {
+            true
+        } else {
+            !netdir.is_known_network_entrypoint(SocketAddr::new(*ip, port))
+        }
+    });
+
+    // Collect so that we can check the length.
+    let addrs: LookupAnswers<IpAddr> = addrs.collect();
+    if addrs.is_empty() {
+        trace!("Rejecting incoming stream due to network re-entry");
+        return Err(EndReason::TORPROTOCOL);
+    }
+
+    // Apply the exit policy filter.
+    let addrs = addrs
+        .into_iter()
+        .filter(|ip| exit_policy_allows(SocketAddr::new(*ip, port)));
+
+    // Collect so that we can check the length.
+    let addrs: LookupAnswers<IpAddr> = addrs.collect();
+    if addrs.is_empty() {
+        trace!("Rejecting incoming stream due to the exit policy");
+        return Err(EndReason::EXITPOLICY);
+    }
+
+    Ok(addrs)
 }
 
 /// Does our exit policy allow the given address?
