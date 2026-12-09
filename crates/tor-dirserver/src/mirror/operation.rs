@@ -488,7 +488,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
         let res = match state {
             State::LoadConsensus => self.load_consensus(pool, data, now),
-            State::FetchConsensus => self.fetch_consensus(data, endpoint, now).await,
+            State::FetchConsensus => self.fetch_consensus(data, endpoint).await,
             State::AuthCerts => self.auth_certs(pool, data, endpoint, now).await,
             State::StoreConsensus => self.store_consensus(pool, data, now, rng),
             State::Descriptors => self.descriptors(pool, data, endpoint, now).await,
@@ -532,7 +532,6 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         &self,
         data: &mut ConsensusBoundData<T>,
         endpoint: &DownloadAuthority,
-        now: Timestamp,
     ) -> Result<(), ExecError> {
         // Obtain the consensus.
         let (raw, consensus) = self
@@ -1576,7 +1575,7 @@ mod test {
         });
 
         engine
-            .fetch_consensus(&mut data, &[saddr], now)
+            .fetch_consensus(&mut data, &[saddr])
             .await
             .unwrap();
         assert_eq!(data.ttl(), now + UNVERIFIED_TTL);
