@@ -970,7 +970,7 @@ pub(crate) mod test {
             let handshake_type = HandshakeType::NTOR_V3;
             let extend2 = relaymsg::Extend2::new(linkspecs, handshake_type, vec![]).into();
             ctrl.send_fwd(None, extend2, Recognized::Yes, true).await;
-            rt.advance_until_stalled().await;
+            rt.progress_until_stalled().await;
 
             // The reactor handled the EXTEND2 and launched an outbound channel
             assert!(logs_contain(
@@ -1069,7 +1069,7 @@ pub(crate) mod test {
             let handshake_type = HandshakeType::NTOR_V3;
             let extend2 = relaymsg::Extend2::new(linkspecs, handshake_type, vec![]).into();
             ctrl.send_fwd(None, extend2, Recognized::Yes, true).await;
-            rt.advance_until_stalled().await;
+            rt.progress_until_stalled().await;
             let _circid = ctrl.do_create2_handshake(&rt, handshake_type).await;
             assert!(logs_contain("Extended circuit to the next hop"));
             assert!(ctrl.outbound_chan_launched());
@@ -1103,7 +1103,7 @@ pub(crate) mod test {
             let handshake_type = HandshakeType::NTOR_V3;
             let extend2 = relaymsg::Extend2::new(linkspecs, handshake_type, vec![]).into();
             ctrl.send_fwd(None, extend2, Recognized::Yes, true).await;
-            rt.advance_until_stalled().await;
+            rt.progress_until_stalled().await;
             let circid = ctrl.do_create2_handshake(&rt, handshake_type).await;
             assert!(logs_contain("Extended circuit to the next hop"));
             assert!(ctrl.outbound_chan_launched());
