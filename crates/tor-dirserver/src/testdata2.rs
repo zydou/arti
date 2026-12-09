@@ -39,6 +39,7 @@ use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::named_params;
 use strum::IntoEnumIterator;
+use tor_basic_utils::test_rng::testing_rng;
 use tor_checkable::TimeBound;
 use tor_dircommon::authority::{AuthorityContacts, AuthorityContactsBuilder};
 use tor_llcrypto::pk::rsa::RsaIdentity;
@@ -52,9 +53,12 @@ use tor_netdoc::{
     parse2::{self, NetdocParseable, NetdocParseableUnverified, ParseInput, SignaturesData},
 };
 
-use crate::database::{
-    self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, Sha1, Sha3_256, Sha256, sql,
-    store_insert,
+use crate::{
+    database::{
+        self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, Sha1, Sha3_256, Sha256, sql,
+        store_insert,
+    },
+    types::FlavoredConsensusBody,
 };
 
 /// Plain unverified consensus.
@@ -262,6 +266,7 @@ pub(crate) fn test_db() -> Pool<SqliteConnectionManager> {
         &tx,
         ContentEncoding::iter(),
         (&plain_body, &plain_sigs),
+        plain_body.choose_ttl(&mut testing_rng()),
         plain_data,
     )
     .unwrap();
@@ -299,6 +304,7 @@ pub(crate) fn test_db() -> Pool<SqliteConnectionManager> {
         &tx,
         iter::once(ContentEncoding::Identity),
         (&md_body, &md_sigs),
+        md_body.choose_ttl(&mut testing_rng()),
         md_data,
     )
     .unwrap();
