@@ -57,9 +57,6 @@ pub(crate) struct Backward {
     /// The reading end of the outbound Tor channel, if we are not the last hop.
     ///
     /// Yields cells moving from the exit towards the client.
-    //
-    // XXX initialize this when the circuit is extended,
-    // and poll it from the main loop of the reactor
     outbound_chan_rx: Option<CircuitRxReceiver>,
     /// The circuit metrics.
     metrics: Arc<CircuitMetrics>,
