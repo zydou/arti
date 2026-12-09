@@ -341,6 +341,10 @@ fn filter_addrs_common(
     // that relay can be abused to build a Tor-over-Tor circuit,
     // defeating this defense.
     //
+    // TODO(relay): To mitigate this,
+    // we might want to also remember relays and their addresses from older consensuses.
+    // https://gitlab.torproject.org/tpo/core/arti/-/work_items/2588
+    //
     // We assume that if an OR address/port is in the consensus,
     // it must have been verified by dirauths to be a working Tor port.
     // Otherwise malicious relay operators could add arbitary addresses to the
