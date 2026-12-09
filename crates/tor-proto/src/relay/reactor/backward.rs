@@ -148,9 +148,9 @@ impl EncryptingReactorInner for Backward {
         if let Some(outbound_chan_rx) = self.outbound_chan_rx.as_mut() {
             match outbound_chan_rx.next().await {
                 Some(msg) => {
+                    self.metrics.backward_cell_read();
                     let msg: RelayCircChanMsg = msg.try_into()?;
                     let cell = self.encrypt_clientbound_cell(self.uniq_id, self.circ_id, msg)?;
-                    self.metrics.backward_cell_read();
                     Ok(cell)
                 }
                 None => {
