@@ -344,13 +344,6 @@ enum ActiveConsensus<T: FlavoredConsensusUnverified> {
 
         /// The unparsed raw consensus we have.
         raw: String,
-
-        /// When to stop dealing with this consensus and download again.
-        ///
-        /// Useful to have in order to not stuck forever in a verification
-        /// loop, i.e. due to unavailable authentication certificates, etc.
-        // XXX: Replace with .ttl().
-        ttl: Timestamp,
     },
 
     /// We have downloaded and verified a consensus.
@@ -569,8 +562,6 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         };
         let raw = raw[start..end].to_string();
 
-        let ttl = now + UNVERIFIED_TTL;
-
         // TODO DIRMIRROR: Ideally, we should check here whether or not we
         // already have that consensus in the database and return a no progress
         // error if that is the case, so we handle consensus computation
@@ -580,7 +571,6 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         data.consensus = ActiveConsensus::Unverified {
             consensus,
             raw,
-            ttl,
         };
 
         Ok(())
@@ -1589,10 +1579,10 @@ mod test {
             .fetch_consensus(&mut data, &[saddr], now)
             .await
             .unwrap();
+        assert_eq!(data.ttl(), now + UNVERIFIED_TTL);
         match data.consensus {
-            ActiveConsensus::Unverified { raw, ttl, .. } => {
+            ActiveConsensus::Unverified { raw, .. } => {
                 assert_eq!(raw, testdata2::current_consensus_ns().2);
-                assert_eq!(ttl, now + UNVERIFIED_TTL);
             }
             _ => panic!("data is not unverified"),
         }
@@ -1613,7 +1603,6 @@ mod test {
             ))
             .unwrap(),
             raw: testdata2::current_consensus_ns().2.to_owned(),
-            ttl: Timestamp::from(testdata2::valid_system_time()) + UNVERIFIED_TTL,
         },
             futile: Default::default(),
             creation_time: testdata2::valid_system_time().into(),
@@ -1756,7 +1745,6 @@ mod test {
             consensus: ActiveConsensus::<Plain>::Unverified {
             consensus: unverified.clone(),
             raw: testdata2::current_consensus_ns().2.to_string(),
-            ttl: now + UNVERIFIED_TTL,
         },
             futile: Default::default(),
             creation_time: now,
