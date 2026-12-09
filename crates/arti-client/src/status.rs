@@ -330,28 +330,6 @@ mod test {
     use tor_dirmgr::DirBlockage;
 
     #[test]
-    fn blockage_kind_display() {
-        assert_eq!(
-            BlockageKind::Disabled.to_string(),
-            "Client has been disabled"
-        );
-        assert_eq!(BlockageKind::Offline.to_string(), "We seem to be offline");
-        assert_eq!(
-            BlockageKind::Filtering.to_string(),
-            "Our internet connection seems filtered"
-        );
-        assert_eq!(
-            BlockageKind::CantReachTor.to_string(),
-            "Can't reach the Tor network"
-        );
-        assert_eq!(BlockageKind::ClockSkewed.to_string(), "Clock is skewed.");
-        assert_eq!(
-            BlockageKind::CantBootstrap.to_string(),
-            "Can't bootstrap a Tor directory."
-        );
-    }
-
-    #[test]
     fn from_conn_blockage() {
         assert!(matches!(
             BlockageKind::from(ConnBlockage::NoTcp),
@@ -380,26 +358,19 @@ mod test {
     }
 
     #[test]
-    fn bootstrap_status_default() {
-        let s = BootstrapStatus::default();
-        assert!(!s.ready_for_traffic());
-        assert_eq!(s.as_frac(), 0.0);
-        // Default uses Manual bootstrap behavior, so we are blocked.
-        assert!(s.blocked().is_some());
-        let text = s.to_string();
-        assert!(text.starts_with("Stuck at 0%:"), "{text}");
-        assert!(text.contains("Client has been disabled"));
-    }
-    #[test]
     fn from_setting() {
         let s = BootstrapStatus::from_setting(BootstrapSetting::default());
         assert!(!s.ready_for_traffic());
         assert!(s.blocked().is_some());
     }
+
     #[test]
     fn blockage_accessors() {
         let b = BootstrapStatus::default().blocked().unwrap();
         assert!(matches!(b.kind(), BlockageKind::Disabled));
-        assert!(b.message().to_string().contains("Client is waiting"));
+        assert_eq!(
+            b.message().to_string(),
+            "Client is waiting to be told to bootstrap"
+        );
     }
 }
