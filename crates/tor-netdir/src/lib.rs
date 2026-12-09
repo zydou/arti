@@ -3118,24 +3118,10 @@ mod test {
             assert_eq!(unique.len(), relays.len());
         }
 
-        // TODO: come up with a test that checks that HsDirRing::ring_items_at() skips over the
-        // expected relays.
-        //
-        // For example, let's say we have the following hsdir ring:
-        //
-        //         A  -  B
-        //        /       \
-        //       F         C
-        //        \       /
-        //         E  -  D
-        //
-        // Let's also assume that:
-        //
-        //   * hsdir_spread_store = 3
-        //   * the ordering of the relays on the ring is [A, B, C, D, E, F]
-        //
-        // If we use relays [A, B, C] for replica 1, and hs_index(2) = E, then replica 2 _must_ get
-        // relays [E, F, D]. We should have a test that checks this.
+        // The skip-over-already-selected-relays and wrap-around behavior of
+        // HsDirRing::ring_items_at() (which this function relies on to avoid
+        // reusing a relay across replicas) is unit-tested directly in
+        // hsdir_ring.rs; see the `ring_items_at_*` tests there.
     }
 
     #[test]
