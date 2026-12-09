@@ -166,6 +166,9 @@ impl<T: Eq> RetrySet<T> {
     ///
     /// # })
     /// ```
+    // TODO if we promote RetrySet, consider overhauling its API so it works with sync
+    // too, or maybe use a guard, or something.
+    // https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4737#note_3509827
     pub async fn with<R, F, F2, U, E>(
         &mut self,
         now: Instant,
