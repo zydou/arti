@@ -30,6 +30,7 @@ use derive_deftly::Deftly;
 use futures::SinkExt;
 use futures::channel::mpsc;
 use futures::{FutureExt as _, StreamExt, future, select_biased};
+use smallvec::SmallVec;
 use tracing::trace;
 
 use std::pin::Pin;
@@ -410,7 +411,8 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         //
         // We need to rethink the strategy here (e.g. by flushing in parallel
         // with handle_event())
-        let events = events.into_iter().collect::<StdResult<Vec<_>, _>>()?;
+        let events: SmallVec<[_; PER_LOOP_EVENT_COUNT]> =
+            events.into_iter().collect::<StdResult<SmallVec<_>, _>>()?;
         for event in events.into_iter().flatten() {
             self.handle_event(event).await?;
         }
