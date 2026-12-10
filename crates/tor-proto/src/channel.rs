@@ -77,6 +77,7 @@ use crate::util::ts::AtomicOptTimestamp;
 use crate::{ClockSkew, client};
 use crate::{Error, Result};
 use cfg_if::cfg_if;
+use derive_deftly::Deftly;
 use reactor::BoxedChannelStreamOps;
 use safelog::{MaybeSensitive, sensitive as sv};
 use std::future::{Future, IntoFuture};
@@ -280,6 +281,8 @@ impl Canonicity {
 /// Note that in cases 1-3, the [`Channel`] object itself will still exist: it
 /// will just be unusable for most purposes.  Most operations on it will fail
 /// with an error.
+#[derive(Deftly)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct Channel {
     /// A channel used to send control messages to the Reactor.
     control: mpsc::UnboundedSender<CtrlMsg>,
