@@ -267,6 +267,7 @@ mod test {
     //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
     use super::*;
 
+    use std::collections::HashSet;
     use std::time::Duration;
 
     // mirrors C Tor src/test/test_hs_common.c:test_hs_indexes
@@ -311,5 +312,115 @@ mod test {
                 "db475361014a09965e7e5e4d4a25b8f8d4b8f16cb1d8a7e95eed50249cc1a2d5",
             );
         }
+    }
+
+    /// An [`HsDirIndex`] whose first byte is `b` and whose remaining bytes are 0.
+    ///
+    /// Since `HsDirIndex` is ordered lexicographically, a larger `b` means a
+    /// later position on the ring, which makes the ring order in these tests
+    /// easy to reason about.
+    fn idx(b: u8) -> HsDirIndex {
+        let mut bytes = [0_u8; 32];
+        bytes[0] = b;
+        HsDirIndex(bytes)
+    }
+
+    /// Build a test [`HsDirRing`] whose entries have the given `first_bytes` as
+    /// their [`HsDirIndex`], paired with `RouterStatusIdx(0, 1, 2, ...)` in order.
+    ///
+    /// `first_bytes` must be strictly ascending, so that the resulting ring is
+    /// sorted (as [`HsDirRing::compute`] would leave it).
+    fn test_ring(first_bytes: &[u8]) -> HsDirRing {
+        let time_period = TimePeriod::new(
+            Duration::from_secs(24 * 3600),
+            humantime::parse_rfc3339("1970-02-13T01:00:00Z").unwrap(),
+            Duration::from_secs(12 * 3600),
+        )
+        .unwrap();
+        let params = HsDirParams {
+            time_period,
+            shared_rand: [0x43; 32].into(),
+            srv_lifespan: time_period.range().unwrap(),
+        };
+        let ring = first_bytes
+            .iter()
+            .enumerate()
+            .map(|(i, &b)| (idx(b), RouterStatusIdx::from(i)))
+            .collect();
+        HsDirRing { params, ring }
+    }
+
+    /// Return the `RouterStatusIdx` values (as `usize`) that
+    /// [`HsDirRing::ring_items_at`] yields when started at position `start`.
+    fn walk(
+        ring: &HsDirRing,
+        start: u8,
+        spread: usize,
+        f: impl FnMut(&&(HsDirIndex, RouterStatusIdx)) -> bool,
+    ) -> Vec<usize> {
+        ring.ring_items_at(idx(start), spread, f)
+            .map(|(_hsdir_idx, rsidx)| usize::from(*rsidx))
+            .collect()
+    }
+
+    // Ring used by the tests below: six relays A..F at positions 10..60,
+    // whose RouterStatusIdx are 0..5 respectively.
+    //
+    //         A  -  B          positions: A=10 B=20 C=30
+    //        /       \                    D=40 E=50 F=60
+    //       F         C        rsidx:     A=0  B=1  C=2
+    //        \       /                    D=3  E=4  F=5
+    //         E  -  D
+
+    #[test]
+    fn ring_items_at_basic_walk() {
+        let ring = test_ring(&[10, 20, 30, 40, 50, 60]);
+        // Start strictly between A(10) and B(20): `find_pos` returns the
+        // insertion point, which is B. Spread 3 => B, C, D.
+        let got = walk(&ring, 15, 3, |_| true);
+        assert_eq!(got, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn ring_items_at_exact_match_start() {
+        let ring = test_ring(&[10, 20, 30, 40, 50, 60]);
+        // Start exactly on B(20): `find_pos` returns the found position (not an
+        // insertion point). Spread 3 => B, C, D, same as the strictly-between case.
+        let got = walk(&ring, 20, 3, |_| true);
+        assert_eq!(got, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn ring_items_at_wraps_around() {
+        let ring = test_ring(&[10, 20, 30, 40, 50, 60]);
+        // Start between E(50) and F(60): take F, then wrap around to A, B.
+        let got = walk(&ring, 55, 3, |_| true);
+        assert_eq!(got, vec![5, 0, 1]);
+    }
+
+    #[test]
+    fn ring_items_at_skips_filtered_relays() {
+        // The behavior the module-level TODO asked for: relays already chosen
+        // for a lower-numbered replica must be skipped over (rend-spec 2.2.3),
+        // wrapping around the ring if necessary. This mirrors the filter closure
+        // used by `NetDir::hs_dirs`.
+        let ring = test_ring(&[10, 20, 30, 40, 50, 60]);
+
+        // Pretend B, C, D were already selected for an earlier replica.
+        let used: HashSet<HsDirIndex> = [idx(20), idx(30), idx(40)].into_iter().collect();
+
+        // Start between A(10) and B(20) with spread 3. Walking forward we reach
+        // B, C, D (all filtered out), then E, F (kept), then wrap to A (kept).
+        let got = walk(&ring, 15, 3, |(hsdir_idx, _)| !used.contains(hsdir_idx));
+        assert_eq!(got, vec![4, 5, 0]);
+    }
+
+    #[test]
+    fn ring_items_at_yields_each_item_at_most_once() {
+        let ring = test_ring(&[10, 20, 30, 40, 50, 60]);
+        // Spread larger than the ring: every relay is yielded exactly once, in
+        // ring order starting at B and wrapping back around to A.
+        let got = walk(&ring, 15, 10, |_| true);
+        assert_eq!(got, vec![1, 2, 3, 4, 5, 0]);
     }
 }
