@@ -1245,6 +1245,9 @@ impl<T: FlavoredConsensusUnverified> DescriptorDownloader<T> for RdDownloader {
 
 /// Helper struct for [`RdDownloader`] obtaining and wrapping the SHA-1 of a
 /// router descriptor if the parser has failed.
+///
+/// Invariant: the SHA1 is of a routerdesc that we cannot parse,
+/// such that there is never any point us requesting that routerdesc.
 #[derive(Debug, PartialEq, Eq)]
 struct RdRefused(Sha1);
 
