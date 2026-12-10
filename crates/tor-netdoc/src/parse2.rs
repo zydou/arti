@@ -148,6 +148,11 @@ pub struct ParseOptions {
     #[educe(Default(expression = Unknown::new_discard()))]
     pub retain_unknown_values: Unknown<()>,
 
+    /// Parse thoroughly, including checking fields that are being phased out?
+    ///
+    /// See [`IfThorough`].
+    pub if_thorough: IfThorough<()>,
+
     // Like `#[non_exhaustive]`, but doesn't prevent use of struct display syntax with `..`
     #[doc(hidden)]
     _private_non_exhaustive: (),

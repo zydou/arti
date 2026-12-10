@@ -9,7 +9,7 @@
 //!
 //! # Explanation
 //!
-//! We use autoref specialisation to allow macros to dispatch to
+//! We use deref and autoref specialisation to allow macros to dispatch to
 //! trait impls for `Vec<T: ItemValueParseable>`, `Option<T>` etc.
 //! as well as simply unadorned `T`.
 //!
@@ -24,7 +24,9 @@
 //!
 //! When methods on `MultiplicitySelector` are called, the compiler finds
 //! the specific implementation for `MultiplicitySelector<Option<_>>` or `..Vec<_>`,
-//! or, failing that, derefs and finds the blanket impl on `&MultiplicitySelector<T>`.
+//! or, failing that, derefs and finds the blanket impl `SingletonMultiplicitySelector<T>`.
+//!
+//! ## Different kinds of element
 //!
 //! For Arguments we have [`ArgumentSetMethods`],
 //! and for Objects, [`ObjectSetMethods`],
@@ -35,6 +37,29 @@
 //! Type inference is particularly difficult during parsing, since we need the type
 //! information to flow from the field type, which is the *destination*
 //! to which a value is going to be stored.)
+//!
+//! ## Levels of specialisation; involvement of `IfThorough`
+//!
+//! [`IfThorough`] has impls for various `MultiplicitySelector` too.
+//!
+//! Notably, for `&'_ MultiplicitySelector<IfThorough<Item>>`.
+//! We need this because the deref to `SingletonMultiplicitySelector`
+//! isn't useful because `IfThorough` isn't (and shouldn't be) `ItemValueParseable`.
+//! We can't impl for `SingletonMultiplicitySelector<IfThorough<T>>` because that
+//! overlaps with the blanket impl on `SingletonMultiplicitySelector<T>`, here.
+//! Rust's
+//! [dispatch rules](https://doc.rust-lang.org/stable/reference/expressions/method-call-expr.html)
+//! try autoref before deref, so we look for `IfThorough` before falling back to singleton.
+//!
+//! So for Items and Objects, we have three levels of specialisation:
+//!
+//!  1. Collections:
+//!     - `MultiplicitySelector<Collection<T>>`
+//!     - `MultiplicitySelector<IfThorough<T>>`
+//!  2. `IfThorough` of a singleton
+//!     - `&'_ MultiplicitySelector<IfThorough<T>>`
+//!  3. Just a singleton
+//!     - `SingletonMultiplicitySelevtor`
 
 use super::*;
 use crate::types::RetainedOrderVec;
@@ -326,7 +351,24 @@ impl<T> ItemSetMethods for MultiplicitySelector<Option<T>> {
         "Option<_>"
     }
 }
-impl<T> ItemSetMethods for &'_ MultiplicitySelector<T> {
+
+/// Helper type: selector implementing multiplicity methods for "exactly-once"
+///
+/// **For use by macros**.
+///
+/// See the [module-level docs](multiplicity).
+#[derive(Educe)]
+#[educe(Clone, Copy, Default)]
+pub struct SingletonMultiplicitySelector<Field>(PhantomData<fn() -> Field>);
+
+impl<T> Deref for MultiplicitySelector<T> {
+    type Target = SingletonMultiplicitySelector<T>;
+    fn deref(&self) -> &Self::Target {
+        &SingletonMultiplicitySelector(PhantomData)
+    }
+}
+
+impl<T> ItemSetMethods for SingletonMultiplicitySelector<T> {
     type Each = T;
     type Field = T;
     fn can_accumulate(self, _: &ParseOptions, acc: Option<&T>) -> Result<(), EP> {
@@ -579,7 +621,7 @@ impl<T> ObjectSetMethods for MultiplicitySelector<Option<T>> {
         "Option<_>"
     }
 }
-impl<T> ObjectSetMethods for &MultiplicitySelector<T> {
+impl<T> ObjectSetMethods for SingletonMultiplicitySelector<T> {
     type Field = T;
     type Each = T;
     fn resolve_option(

@@ -9,14 +9,15 @@
 //!
 //! # Explanation
 //!
-//! We use autoref specialisation to allow macros to dispatch to
+//! We use deref specialisation, and inherent vs trait method dispatch,
+//! to allow macros to dispatch to
 //! trait impls for `Vec<T>`, `Option<T>` etc. as well as simply unadorned `T`.
 //!
 //! When methods on `MultiplicitySelector` are called, the compiler finds
 //! the specific implementation for `MultiplicitySelector<Option<_>>` or `..Vec<_>`,
-//! or, failing that, derefs and finds the blanket impl on `&MultiplicitySelector<T>`.
+//! or, failing that, derefs and finds the blanket impl on `SingletonMultiplicitySelector<T>`.
 //!
-//! For Objects, where only `T` and `Option<T>` are allowed,
+//! For Objects, where only `T` and `Option<T>` are allowed;
 //! we use `OptionalityMethods`.
 //!
 //! We implement traits on helper types `struct `[`MultiplicitySelector<Field>`],
@@ -38,9 +39,20 @@
 //! [`MultiplicitySelector::<Vec<_>>::default().selector()`](MultiplicitySelector::<Vec<T>>::selector)
 //! be an inherent method returning [`DeterminedMultiplicitySelector`].
 //!
-//! `SingletonMultiplicitySelector` is used explicitly in the derive when we
+//! `SingletonMultiplicitySelector` is also used explicitly in the derive when we
 //! know that we want to encode exactly one element:
 //! for example, a document's intro item cannot be repeated or omitted.
+//!
+//! Additionally, [`IfThorough`](crate::types::IfThorough)
+//! has impls of `MultiplicityMethods` for
+//! for `MultiplicitySelector<IfThorough<Collection<_>>>` and
+//! `&'_ MultiplicitySelector<IfThorough<T>>`,
+//! and `OptionalityMethods` for
+//! `MultiplicitySelector<IfThorough<Option<_>>>` and
+//! `&'_ MultiplicitySelector<IfThorough<T>>`.
+//! These get tried by the compiler before deref,
+//! due to Rust's
+//! [dispatch rules](https://doc.rust-lang.org/stable/reference/expressions/method-call-expr.html).
 
 use super::*;
 use crate::types::RetainedOrderVec;
@@ -131,16 +143,27 @@ pub trait MultiplicityMethods<'f>: Copy + Sized {
     }
 }
 
-impl<T> MultiplicitySelector<Vec<T>> {
-    /// Return the appropriate implementor of `MultiplicityMethods`
-    ///
-    /// This is an inherent method so that it doesn't need the `EncodeOrd` bounds:
-    /// that way if `EncodeOrd` is not implemented, we get a message about that,
-    /// rather than a complaint that `ItemValueEncodable` isn't impl for `Vec<T>`.
-    pub fn selector(self) -> DeterminedMultiplicitySelector<Vec<T>> {
-        DeterminedMultiplicitySelector::default()
+/// Implements a `selector` method on a container type `$C<T>`
+///
+/// This is an inherent method so that it doesn't need the `EncodeOrd` bounds:
+/// that way if `EncodeOrd` is not implemented, we get a message about that,
+/// rather than a complaint that `ItemValueEncodable` isn't impl for `Vec<T>`.
+///
+/// Strictly, this is *here* only necessary for `Vec`.  But we go via
+/// `DeterminedMultiplicitySelector` for every container type, so that all the container types
+/// can be dealt with uniformly by other wrapper/helper types, for example with
+/// `where DeterminedMultiplicitySelector<..>: MultiplicityMethods`.
+macro_rules! determine_container_selector { { $( $C:ident )* } => { $(
+    impl<T> MultiplicitySelector<$C<T>> {
+        /// Return the appropriate implementor of `MultiplicityMethods`
+        pub fn selector(self) -> DeterminedMultiplicitySelector<$C<T>> {
+            DeterminedMultiplicitySelector::default()
+        }
     }
-}
+)* } }
+
+determine_container_selector! { Vec RetainedOrderVec BTreeSet Option }
+
 impl<'f, T: EncodeOrd + 'f> MultiplicityMethods<'f> for DeterminedMultiplicitySelector<Vec<T>> {
     type Each = T;
     type Field = Vec<T>;
@@ -150,32 +173,31 @@ impl<'f, T: EncodeOrd + 'f> MultiplicityMethods<'f> for DeterminedMultiplicitySe
         v.into_iter()
     }
 }
-impl<'f, T: 'f> MultiplicityMethods<'f> for MultiplicitySelector<RetainedOrderVec<T>> {
+impl<'f, T: 'f> MultiplicityMethods<'f> for DeterminedMultiplicitySelector<RetainedOrderVec<T>> {
     type Each = T;
     type Field = RetainedOrderVec<T>;
     fn iter_ordered(self, f: &'f Self::Field) -> impl Iterator<Item = &'f Self::Each> {
         f.0.iter()
     }
 }
-impl<'f, T: 'f> MultiplicityMethods<'f> for MultiplicitySelector<BTreeSet<T>> {
+impl<'f, T: 'f> MultiplicityMethods<'f> for DeterminedMultiplicitySelector<BTreeSet<T>> {
     type Each = T;
     type Field = BTreeSet<T>;
     fn iter_ordered(self, f: &'f Self::Field) -> impl Iterator<Item = &'f Self::Each> {
         f.iter()
     }
 }
-impl<'f, T: 'f> MultiplicityMethods<'f> for MultiplicitySelector<Option<T>> {
+impl<'f, T: 'f> MultiplicityMethods<'f> for DeterminedMultiplicitySelector<Option<T>> {
     type Each = T;
     type Field = Option<T>;
     fn iter_ordered(self, f: &'f Self::Field) -> impl Iterator<Item = &'f Self::Each> + 'f {
         f.iter()
     }
 }
-impl<'f, T: 'f> MultiplicityMethods<'f> for &'_ MultiplicitySelector<T> {
-    type Each = T;
-    type Field = T;
-    fn iter_ordered(self, f: &'f Self::Field) -> impl Iterator<Item = &'f Self::Each> + 'f {
-        iter::once(f)
+impl<T> Deref for MultiplicitySelector<T> {
+    type Target = SingletonMultiplicitySelector<T>;
+    fn deref(&self) -> &SingletonMultiplicitySelector<T> {
+        &SingletonMultiplicitySelector(PhantomData)
     }
 }
 impl<'f, T: 'f> MultiplicityMethods<'f> for SingletonMultiplicitySelector<T> {
@@ -231,7 +253,7 @@ impl<T: 'static> OptionalityMethods for MultiplicitySelector<Option<T>> {
         f.as_ref()
     }
 }
-impl<T: 'static> OptionalityMethods for &'_ MultiplicitySelector<T> {
+impl<T: 'static> OptionalityMethods for SingletonMultiplicitySelector<T> {
     type Each = T;
     type Field = T;
     fn as_option<'f>(self, f: &'f Self::Field) -> Option<&'f Self::Each> {
