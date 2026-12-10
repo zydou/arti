@@ -2004,7 +2004,10 @@ mod test {
 
         // The parser will fail and if the digest matches, we should refuse.
         let downloads = DescriptorDownloads::from_missing(iter::once(invalid_body_sha1));
-        assert_eq!(RdRefused::check(&invalid_body, &downloads), Some(RdRefused(invalid_body_sha1)));
+        assert_eq!(
+            RdRefused::check(&invalid_body, &downloads),
+            Some(RdRefused(invalid_body_sha1))
+        );
 
         // If we don't have the digest, we will not refuse.
         let downloads = DescriptorDownloads::from_missing(iter::empty());
