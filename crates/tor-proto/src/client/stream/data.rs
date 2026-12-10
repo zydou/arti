@@ -2,10 +2,10 @@
 //! for byte-oriented communication.
 
 use crate::{Error, Result};
-use static_assertions::assert_impl_all;
 use tor_cell::relaycell::msg::EndReason;
 use tor_cell::relaycell::{RelayCellFormat, RelayCmd};
 
+use derive_deftly::Deftly;
 use futures::io::{AsyncRead, AsyncWrite};
 use futures::stream::StreamExt;
 use futures::task::{Context, Poll};
@@ -135,7 +135,8 @@ type RateConfigStream = futures::stream::Map<
 // Note that this type is re-exported as a part of the public API of
 // the `arti-client` crate.  Any changes to its API here in
 // `tor-proto` need to be reflected above.
-#[derive(Debug)]
+#[derive(Debug, Deftly)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct DataStream {
     /// Underlying writer for this stream
     w: DataWriter,
@@ -148,7 +149,6 @@ pub struct DataStream {
     #[cfg(feature = "stream-ctrl")]
     ctrl: Option<Arc<ClientDataStreamCtrl>>,
 }
-assert_impl_all! { DataStream: Send, Sync }
 
 /// An object used to control and monitor a data stream.
 ///

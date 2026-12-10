@@ -60,7 +60,8 @@ pub(crate) enum RelayCircChanMsg {
 }
 
 /// A handle for interacting with a relay circuit.
-#[derive(Debug)]
+#[derive(Debug, Deftly)]
+#[derive_deftly(tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct RelayCirc(pub(crate) CircReactorHandle<Forward, Backward>);
 
 impl RelayCirc {
