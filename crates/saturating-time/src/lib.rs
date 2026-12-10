@@ -53,7 +53,9 @@
     feature(time_systemtime_limits, time_saturating_systemtime)
 )]
 
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
+
+use web_time_compat::Instant;
 
 mod internal;
 
@@ -261,8 +263,10 @@ mod tests {
     use std::{
         fmt::Debug,
         ops::{Add, Sub},
-        time::{Instant, SystemTime},
+        time::SystemTime,
     };
+
+    use web_time_compat::Instant;
 
     /// Verifies the maximum and minimum values of [`SaturatingTime`] equal
     /// their pedant in [`internal::SaturatingTime`].

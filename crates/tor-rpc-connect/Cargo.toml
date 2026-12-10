@@ -58,3 +58,6 @@ tempfile = "3.27"
 
 [package.metadata.docs.rs]
 all-features = true
+
+[target.wasm32-unknown-unknown.dependencies]
+getrandom = { version = "0.4.3", features = ["wasm_js"] }
