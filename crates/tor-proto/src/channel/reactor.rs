@@ -671,8 +671,9 @@ impl<R: Runtime> Reactor<R> {
         match ent {
             CircEnt::OpenOrigin { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
-                if s.send(msg).await.is_err() {
-                    // The circuit's receiver went away, so we should destroy the circuit.
+                if s.try_send(msg).is_err() {
+                    // The circuit's queue is full or its receiver went away,
+                    // so we should destroy the circuit.
                     self.outbound_destroy_circ(circid).await?;
                 }
                 Ok(())
@@ -680,8 +681,9 @@ impl<R: Runtime> Reactor<R> {
             #[cfg(feature = "relay")]
             CircEnt::OpenRelay { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
-                if s.send(msg).await.is_err() {
-                    // The circuit's receiver went away, so we should destroy the circuit.
+                if s.try_send(msg).is_err() {
+                    // The circuit's queue is full or its receiver went away,
+                    // so we should destroy the circuit.
                     // We send a DESTROY on our own channel, and the circuit reactor should have
                     // taken care of sending a DESTROY on the other channel.
                     self.outbound_destroy_circ(circid).await?;

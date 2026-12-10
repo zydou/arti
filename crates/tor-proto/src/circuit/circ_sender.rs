@@ -11,6 +11,7 @@ use std::task::{self, Context, Poll};
 
 use futures::{FutureExt as _, SinkExt as _, Stream, StreamExt as _};
 use oneshot_fused_workaround as oneshot;
+use tor_async_utils::{SinkTrySend as _, SinkTrySendError as _};
 use tor_basic_utils::assert_val_impl_trait;
 use tor_cell::chancell::msg::{AnyChanMsg, Destroy};
 use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
@@ -175,6 +176,10 @@ pub(crate) enum SendError {
     #[error("the receiver has dropped")]
     Disconnected,
 
+    /// The queue is full
+    #[error("the queue is full")]
+    Full,
+
     /// The sender is closed
     ///
     /// Returned if the [`CircuitRxSender`] is used after a DESTROY cell has been written to it.
@@ -187,6 +192,8 @@ impl CircuitRxSender {
     ///
     /// If the sender is already closed (i.e., if we have already sent DESTROY),
     /// this will return an error.
+    ///
+    /// If the sender queue is full, this blocks until room is available.
     ///
     // In practice, we never write more than 1 DESTROY cell to this sender,
     // because the channel reactor removes the circuit (and corresponding CircuitRxSender)
@@ -204,6 +211,28 @@ impl CircuitRxSender {
             self.borrow_for_sending()?.cell_tx.send(msg).await?;
             Ok(())
         }
+    }
+
+    /// Send a cell down this channel without waiting (non blocking).
+    ///
+    /// Like [`Self::send`] but returns [`SendError::Full`] if the queue has no room.
+    pub(crate) fn try_send(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
+        if let AnyChanMsg::Destroy(d) = msg {
+            let inner = self.take_inner()?;
+            return inner
+                .destroy_tx
+                .send(d)
+                .map_err(|_| SendError::Disconnected);
+        }
+        Pin::new(&mut self.borrow_for_sending()?.cell_tx)
+            .try_send(msg)
+            .map_err(|e| {
+                if e.is_full() {
+                    SendError::Full
+                } else {
+                    SendError::Disconnected
+                }
+            })
     }
 
     /// Borrow the [`CircuitRxSenderInner`] state for sending.

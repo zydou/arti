@@ -50,6 +50,14 @@
 /// The size of the channel buffer for communication between `Channel` and its reactor.
 pub const CHANNEL_BUFFER_SIZE: usize = 128;
 
+/// The size, in cells, of the queue from a channel to one of its circuits.
+///
+/// A large value doesn't allocate memory upfront since our MPSC are implemented as
+/// linked list.
+//
+// TODO(relay): This is a guess and needs tuning with Shadow simulations. See #2943.
+const CIRCUIT_QUEUE_SIZE: usize = 5000;
+
 pub(crate) mod circmap;
 pub(crate) mod handler;
 pub(crate) mod handshake;
@@ -895,8 +903,8 @@ impl Channel {
         let memquota = CircuitAccount::new(&self.details.memquota)?;
 
         // TODO: blocking is risky, but so is unbounded.
-        let (sender, receiver) =
-            MpscSpec::new(128).new_mq(time_prov.clone(), memquota.as_raw_account())?;
+        let (sender, receiver) = MpscSpec::new(CIRCUIT_QUEUE_SIZE)
+            .new_mq(time_prov.clone(), memquota.as_raw_account())?;
         let (sender, receiver) = crate::circuit::circ_sender::channel(sender, receiver);
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
@@ -945,8 +953,8 @@ impl Channel {
         let time_prov = self.time_provider().clone();
 
         // TODO: blocking is risky, but so is unbounded.
-        let (sender, receiver) =
-            MpscSpec::new(128).new_mq(time_prov.clone(), memquota.as_raw_account())?;
+        let (sender, receiver) = MpscSpec::new(CIRCUIT_QUEUE_SIZE)
+            .new_mq(time_prov.clone(), memquota.as_raw_account())?;
         let (sender, receiver) = crate::circuit::circ_sender::channel(sender, receiver);
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
