@@ -22,7 +22,7 @@ use std::{
     marker::PhantomData,
     mem,
     net::SocketAddr,
-    time::Duration,
+    time::{Duration, Instant, SystemTime},
 };
 
 use educe::Educe;
@@ -41,7 +41,7 @@ use tor_dirclient::{
     },
 };
 use tor_dircommon::{authority::AuthorityContacts, config::DirTolerance};
-use tor_error::{Bug, internal};
+use tor_error::{Bug, internal, void::Void};
 use tor_netdoc::{
     doc::{
         authcert::{AuthCert, AuthCertKeyIds, AuthCertUnverified},
@@ -54,13 +54,15 @@ use tor_netdoc::{
     },
 };
 use tor_rtcompat::PreferredRuntime;
-use tracing::{debug, warn};
+use tracing::{debug, error, instrument, warn};
+use web_time_compat::{InstantExt, SystemTimeExt};
 
 use crate::{
     database::{
         self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, DatabaseError, DescriptorMeta,
         Sha1, Sha256, Timestamp,
     },
+    retry::{NotReadyYet, RetrySet, ValuesAreEmpty},
     types::{
         FlavoredConsensusBody, FlavoredConsensusUnverified, FlavoredDescriptor,
         FlavoredDescriptorMd, FlavoredDescriptorPlain,
@@ -1497,6 +1499,134 @@ impl<K: Eq + Hash, D: FlavoredDescriptor> DescriptorDownloads<K, D> {
                 .map(|digest| (digest, DescriptorDownloadResult::NotFound))
                 .collect(),
         )
+    }
+}
+
+/// Top-level entry point for the directory mirror.
+///
+/// Intended to run inside an individual Tokio task forever, only returning in
+/// the case of a fatal error.
+///
+/// Executed once per flavor.
+// TODO DIRMIRROR: Raise log-level arti#2926
+// TODO DIRMIRROR: Improve overall logging.
+#[instrument(name = "fsm", level = "trace", skip_all, fields(flavor = T::flavor().name()))]
+pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
+    pool: Pool<SqliteConnectionManager>,
+    tolerance: DirTolerance,
+    encodings: HashSet<ContentEncoding>,
+    // TODO DIRMIRROR: Arc this.
+    authorities: AuthorityContacts,
+    mut rng: R,
+) -> Result<Void, FatalError> {
+    let rt = PreferredRuntime::current().map_err(|_| internal!("no runtime"))?;
+    let mut endpoints = RetrySet::new(authorities.downloads().iter(), Instant::get(), &mut rng)
+        .map_err(|ValuesAreEmpty| internal!("empty authorities"))?;
+
+    let engine = StaticEngine::<T> {
+        tolerance,
+        rt,
+        encodings,
+        authorities: authorities.clone(),
+        _phantom: Default::default(),
+    };
+
+    // Main operation loop for the directory mirror.
+    loop {
+        let mut data = ConsensusBoundData::new(SystemTime::get().into());
+        loop {
+            let mut report = None;
+
+            // Execute the actual iteration of the FSM.
+            let res = endpoints
+                .with(Instant::get(), &mut rng, |endpoint| {
+                    async |rng| {
+                        let (res, report2) = engine
+                            .execute(&pool, &mut data, endpoint, SystemTime::get().into(), rng)
+                            .await;
+                        report = Some(report2);
+                        res
+                    }
+                })
+                .await;
+
+            if let Some(report) = &report {
+                debug!("fsm reported: {report:?}");
+            }
+
+            match res {
+                // Continue with the next invocation immediately.
+                Ok(Ok(ExecSuccess::Continue)) => {}
+
+                // Discard the ConsensusBoundData by leving the inner loop.
+                // Potentially sleep inbetween.
+                Ok(Ok(ExecSuccess::Finished { restart_time })) => {
+                    let dur = restart_time - Timestamp::from(SystemTime::get());
+                    debug!("fsm finished execution, sleeping for {}s", dur.as_secs());
+                    tokio::time::sleep(dur).await;
+                    break;
+                }
+
+                // Handle the error depending on the fatality.
+                Ok(Err(e)) => {
+                    let emsg = e.to_string();
+                    match FatalError::new(e, report) {
+                        Some(fatal) => {
+                            error!("fatal error in fsm run: {emsg}");
+                            return Err(fatal);
+                        }
+                        None => {
+                            debug!("non-fatal error in fsm run: {emsg}");
+                        }
+                    }
+                }
+
+                // Sleep in the case we are not ready yet.
+                Err(NotReadyYet { ready_at }) => {
+                    let dur = ready_at.saturating_duration_since(Instant::get());
+                    debug!("no endpoints ready yet, sleeping for {}ms", dur.as_millis());
+                    tokio::time::sleep(dur).await;
+                }
+            }
+        }
+    }
+}
+
+/// Proof-of-concept demonstrating usage of this module.
+mod poc {
+    use rand::rngs::SmallRng;
+    use strum::IntoEnumIterator;
+    use tor_netdoc::doc::netstatus::{md, plain};
+
+    use super::*;
+
+    /// Proof-of-concept for [`operate()`].
+    async fn poc() {
+        let pool = db::open("dirmirror.db").expect("poc");
+        {
+            let pool = pool.clone();
+            tokio::spawn(operate::<plain::NetworkStatusUnverified, SmallRng>(
+                pool,
+                DirTolerance::default(),
+                ContentEncoding::iter().collect(),
+                AuthorityContacts::default(),
+                rand::make_rng(),
+            ));
+        }
+        {
+            let pool = pool.clone();
+            tokio::spawn(operate::<md::NetworkStatusUnverified, SmallRng>(
+                pool,
+                DirTolerance::default(),
+                ContentEncoding::iter().collect(),
+                AuthorityContacts::default(),
+                rand::make_rng(),
+            ));
+        }
+
+        // Run forever.
+        std::future::pending::<()>().await;
+        unreachable!()
     }
 }
 
