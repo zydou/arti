@@ -184,7 +184,7 @@ impl RelayCirc {
     /// cause the [`Backward`] implementation to send
     /// the specified `extended2` cell to the client,
     /// finalizing the EXTEND2 handshake.
-    pub(crate) async fn handle_extended(
+    pub(crate) async fn finalize_extend(
         &self,
         outbound: Outbound,
         extended2: Extended2,

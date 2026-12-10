@@ -75,7 +75,7 @@ impl ExtendRequestHandler {
     /// The task then waits for the CREATED2 response to arrive.
     /// If successful, the newly created circuit and corresponding `Channel`
     /// is delivered to the relay-specific parts of the circuit reactor via
-    /// [`RelayCirc::handle_extended`].
+    /// [`RelayCirc::finalize_extend`].
     pub(super) fn handle_extend2<R: Runtime>(
         self,
         runtime: &R,
@@ -165,7 +165,7 @@ impl ExtendRequestHandler {
                 // a chance to complete the extend handshake
                 let _ = self
                     .relay_circ
-                    .handle_extended(outbound, extended2, outbound_chan_rx)
+                    .finalize_extend(outbound, extended2, outbound_chan_rx)
                     .await;
             })
             .map_err(into_internal!("failed to spawn extend task?!"))?;
