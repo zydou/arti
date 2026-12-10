@@ -3,6 +3,7 @@
 use crate::channel::Channel;
 use crate::circuit::UniqId;
 use crate::circuit::cell_sender::CircuitCellSender;
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::circ_state::CircuitStateShared;
@@ -29,19 +30,15 @@ use derive_deftly::Deftly;
 use futures::SinkExt;
 use futures::channel::mpsc;
 use futures::{FutureExt as _, StreamExt, future, select_biased};
-use tracing::{debug, trace};
+use smallvec::SmallVec;
+use tracing::trace;
 
 use std::pin::Pin;
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex};
 
-use crate::circuit::CircuitRxReceiver;
-
 #[cfg(feature = "circ-padding")]
 use crate::circuit::padding::{CircPaddingDisposition, padding_disposition};
-
-#[cfg(feature = "relay")]
-use tor_cell::relaycell::msg::Extended2;
 
 /// The "backward" circuit reactor of a relay.
 ///
@@ -77,10 +74,6 @@ pub(super) struct EncryptingReactor<E: EncryptingReactorInner> {
     /// This enables us to customize the behavior of the reactor,
     /// depending on whether we are a client or a relay.
     inner: E,
-    /// The reading end of the outbound Tor channel, if we are not the last hop.
-    ///
-    /// Yields cells moving from the exit towards the client, if we are a middle relay.
-    outbound_chan_rx: Option<CircuitRxReceiver>,
     /// The per-hop state, shared with the decrypting reactor.
     ///
     /// The encrypting reactor acquires a read lock to this whenever it needs to
@@ -165,7 +158,7 @@ pub(crate) enum CtrlCmd<C> {
 ///
 /// Used for plugging in the implementation-dependent (client vs relay)
 /// parts of the implementation into the generic one.
-pub(crate) trait EncryptingReactorInner: ControlHandler {
+pub(crate) trait EncryptingReactorInner: ControlHandler + Send {
     /// The subclass of ChanMsg that can arrive on this type of circuit.
     type CircChanMsg: TryFrom<AnyChanMsg, Error = crate::Error> + Send;
 
@@ -177,18 +170,17 @@ pub(crate) trait EncryptingReactorInner: ControlHandler {
         hop: Option<HopNum>,
     ) -> SendmeTag;
 
-    /// Encrypt a client-bound cell that did not originate from us.
+    /// Await an implementation-specific event.
     ///
-    /// Returns the cell to forward towards the client,
-    /// or an error if the reactor should shut down.
+    /// Returns a cell that should be written to inbound Tor channel.
     ///
-    /// Relay-only.
-    fn encrypt_clientbound_cell(
+    /// This function is polled from the main loop of the reactor,
+    /// in a select_biased!, and so its implementation **must** be cancel-safe.
+    fn await_inner_events(
         &mut self,
-        circ_uniq_id: UniqId,
-        circ_id: CircId,
-        cell: Self::CircChanMsg,
-    ) -> StdResult<AnyChanMsg, ReactorError>;
+    ) -> impl Future<Output = StdResult<AnyChanMsg, ReactorError>> + Send {
+        future::pending()
+    }
 }
 
 impl<E: EncryptingReactorInner> EncryptingReactor<E> {
@@ -214,7 +206,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
         Self {
             time_provider: DynTimeProvider::new(runtime),
-            outbound_chan_rx: None,
             channel,
             inner,
             shared,
@@ -260,7 +251,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
         // A collection of futures we plan to drive concurrently.
         let mut poll_all =
-            PollAll::<PER_LOOP_EVENT_COUNT, Option<CircuitEvent<E::CircChanMsg>>>::new();
+            PollAll::<PER_LOOP_EVENT_COUNT, StdResult<Option<CircuitEvent>, ReactorError>>::new();
 
         // Flush the backward Tor channel sink, and check it for readiness
         //
@@ -288,7 +279,27 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         });
 
         // Concurrently, drive :
-        //  1. a future that reads from the StreamReactor, to see if there are
+
+        // 1. Ready-encrypted messages coming from the implementation-specifc
+        // DecryptingReactorInner impl
+        //
+        // For relays, this will yield cells moving from the next hop towards the client.
+        // At the time of writing, clients don't yield anything from this future
+        // (it is forever pending, so this will be a no-op on the client side).
+        //
+        // IMPORTANT: because this yields pre-encrypted messages, it is important
+        // that these are written to the Tor channel *before* any other
+        // messages that we encrypt in this reactor, and hence this must
+        // be the first item we add to the PollAll (because if there are multiple
+        // ready futures, the PollAll will yield them in the order they were
+        // inserted in).
+        poll_all.push(async {
+            self.inner
+                .await_inner_events()
+                .await
+                .map(|msg| Some(CircuitEvent::SendChanMsg(msg)))
+        });
+        //  2. a future that reads from the StreamReactor, to see if there are
         //  any application streams that have a message to send
         //  (this resolves to a message that needs to be delivered to the peer)
         poll_all.push(async {
@@ -298,10 +309,10 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             // The reason we don't check that here is because stream_rx multiplexes stream data
             // from all hops, and we have no way of knowing which hop will want to send us stream
             // data next, and therefore we can't know which hop's CC object to use
-            self.stream_rx.next().await.map(CircuitEvent::Send)
+            Ok(self.stream_rx.next().await.map(CircuitEvent::SendStreamMsg))
         });
 
-        //  2. the stream of commands coming from the DecryptingReactor
+        //  3. the stream of commands coming from the DecryptingReactor
         //  (this resolves to a EncryptingReactorCmd)
         poll_all.push(async {
             let event = match self.decrypting_reactor_rx.next().await {
@@ -312,36 +323,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                 }
             };
 
-            Some(event)
-        });
-
-        // 3. Messages moving from the outbound channel towards the inbound Tor channel,
-        // if we have an outbound Tor channel.
-        //
-        // NOTE: in practice, clients and exits won't have an outbound Tor channel,
-        // so for them this will be a no-op.
-        poll_all.push(async {
-            let event = if let Some(outbound_chan_rx) = self.outbound_chan_rx.as_mut() {
-                // Forward channel unexpectedly closed, we should close too
-                match outbound_chan_rx.next().await {
-                    Some(msg) => {
-                        // TODO(relay): This assumes cells travel in the backward direction.
-                        self.metrics.backward_cell_read();
-                        match msg.try_into() {
-                            Err(e) => CircuitEvent::ProtoViolation(e),
-                            Ok(cell) => CircuitEvent::Cell(cell),
-                        }
-                    }
-                    None => {
-                        // The decrypting reactor has crashed, so we have to shut down.
-                        CircuitEvent::ReactorShutdown
-                    }
-                }
-            } else {
-                future::pending().await
-            };
-
-            Some(event)
+            Ok(Some(event))
         });
 
         let poll_all = async move {
@@ -389,9 +371,9 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             }
             res = self.control_rx.next().fuse() => {
                 let msg = res.ok_or_else(|| ReactorError::Shutdown)?;
-                if let Some(new_msg) = self.handle_msg(msg)? {
+                if let Some(ev) = self.handle_msg(msg)? {
                     let mut events = <PollAll::<_, _> as Future>::Output::new();
-                    events.push(Some(CircuitEvent::Send(new_msg)));
+                    events.push(Ok(Some(ev)));
                     events
                 } else {
                     return Ok(());
@@ -437,6 +419,8 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         //
         // We need to rethink the strategy here (e.g. by flushing in parallel
         // with handle_event())
+        let events: SmallVec<[_; PER_LOOP_EVENT_COUNT]> =
+            events.into_iter().collect::<StdResult<SmallVec<_>, _>>()?;
         for event in events.into_iter().flatten() {
             self.handle_event(event).await?;
         }
@@ -457,13 +441,12 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     fn handle_msg(
         &mut self,
         msg: CtrlMsg<E::CtrlMsg>,
-    ) -> StdResult<Option<ReadyStreamMsg>, ReactorError> {
+    ) -> StdResult<Option<CircuitEvent>, ReactorError> {
         match msg {
             CtrlMsg::Custom(c) => {
-                // In the future we may also want `inner.handle_msg(c)` to return an
-                // `Option<ReadyStreamMsg>`, and we can pass it through.
-                let () = self.inner.handle_msg(c)?;
-                Ok(None)
+                let ev = self.inner.handle_msg(c)?.map(CircuitEvent::SendRelayMsg);
+
+                Ok(ev)
             }
             CtrlMsg::FlowCtrlUpdate {
                 hop,
@@ -487,12 +470,12 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
                     let sendme = Sendme::new_empty();
                     let msg = AnyRelayMsgOuter::new(Some(stream_id), sendme.into());
 
-                    Ok(Some(ReadyStreamMsg {
+                    Ok(Some(CircuitEvent::SendStreamMsg(ReadyStreamMsg {
                         hop,
                         msg,
                         relay_cell_format: cell_fmt,
                         ccontrol: Arc::clone(&cc),
-                    }))
+                    })))
                 }
             },
         }
@@ -614,15 +597,15 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     }
 
     /// Handle a circuit event.
-    async fn handle_event(
-        &mut self,
-        event: CircuitEvent<E::CircChanMsg>,
-    ) -> StdResult<(), ReactorError> {
+    async fn handle_event(&mut self, event: CircuitEvent) -> StdResult<(), ReactorError> {
         use CircuitEvent::*;
 
         match event {
-            Cell(cell) => self.handle_clientbound_cell(cell).await,
-            Send(msg) => {
+            SendChanMsg(cell) => {
+                self.send_chan_msg(cell, None).await?;
+                Ok(())
+            }
+            SendStreamMsg(msg) => {
                 let ReadyStreamMsg {
                     hop,
                     relay_cell_format,
@@ -632,6 +615,11 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
                 self.send_relay_cell(hop, relay_cell_format, msg, false, &ccontrol)
                     .await?;
+
+                Ok(())
+            }
+            SendRelayMsg(msg) => {
+                self.send_relay_msg(msg.hop, msg.cell).await?;
 
                 Ok(())
             }
@@ -646,7 +634,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
                 Err(ReactorError::Shutdown)
             }
-            ProtoViolation(err) => Err(err.into()),
         }
     }
 
@@ -664,22 +651,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             HandleSendme { hop, sendme } => {
                 self.handle_sendme(hop, sendme).await?;
                 return Ok(());
-            }
-            #[cfg(feature = "relay")]
-            HandleCircuitExtended {
-                hop,
-                extended2,
-                outbound_chan_rx,
-            } => {
-                self.outbound_chan_rx = Some(outbound_chan_rx);
-                let msg = AnyRelayMsgOuter::new(None, extended2.into());
-                self.send_relay_msg(hop, msg).await?;
-
-                debug!(
-                    circ_uniq_id = %self.unique_id,
-                    backward_circ_id = %self.circ_id,
-                    "Extended circuit to the next hop"
-                );
             }
         }
 
@@ -818,7 +789,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
     ) -> Result<()> {
         let c_t_w = sendme::cmd_counts_towards_windows(msg.cmd());
         let (msg, tag) = self.encode_relay_cell(relay_cell_format, hop, early, msg)?;
-        let cell = AnyChanCell::new(Some(self.circ_id), msg);
 
         // NOTE: we use HopNum(0) if we're a relay (i.e. if the hop is None).
         let hop = hop.unwrap_or_else(|| HopNum::from(0));
@@ -827,11 +797,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
 
         // Note: this future is always `Ready`, because we checked the sink for readiness
         // before polling the async streams, so await won't block.
-        Pin::new(&mut self.inbound_chan_tx)
-            .send_unbounded((cell, padding_info))
-            .await?;
-        // TODO(relay): This assumes cells travel in the backward direction.
-        self.metrics.backward_cell_written();
+        self.send_chan_msg(msg, padding_info).await?;
 
         if c_t_w {
             ccontrol
@@ -843,21 +809,19 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         Ok(())
     }
 
-    /// Handle a client-bound cell (moving from the exit towards the client).
+    /// Write a channel message to our Tor channel.
     ///
-    /// Relay-only.
-    async fn handle_clientbound_cell(
+    /// Important: you **must** check the sink for readiness before using this function
+    /// (otherwise, it will cause the underlying Sink to buffer potentially unboundedly!)
+    async fn send_chan_msg(
         &mut self,
-        cell: E::CircChanMsg,
-    ) -> StdResult<(), ReactorError> {
-        let cell = self
-            .inner
-            .encrypt_clientbound_cell(self.unique_id, self.circ_id, cell)?;
-        let cell = AnyChanCell::new(Some(self.circ_id), cell);
-        self.inbound_chan_tx
-            .send((cell, None))
-            .await
-            .map_err(ReactorError::Err)?;
+        msg: AnyChanMsg,
+        padding_info: Option<QueuedCellPaddingInfo>,
+    ) -> Result<()> {
+        let cell = AnyChanCell::new(Some(self.circ_id), msg);
+        Pin::new(&mut self.inbound_chan_tx)
+            .send_unbounded((cell, padding_info))
+            .await?;
         // TODO(relay): This assumes cells travel in the backward direction.
         self.metrics.backward_cell_written();
         Ok(())
@@ -872,16 +836,18 @@ impl<E: EncryptingReactorInner> Drop for EncryptingReactor<E> {
 }
 
 /// A circuit event that must be handled by the [`EncryptingReactor`].
-enum CircuitEvent<M> {
-    /// We received a cell that needs to be handled.
-    ///
-    /// (The cell is client-bound if we are a relay, or exit-bound if we are a client).
-    Cell(M),
+enum CircuitEvent {
+    /// We received a cell that needs to be written to the network.
+    SendChanMsg(AnyChanMsg),
     /// A stream has a RELAY cell that needs
     /// to be packaged and written to our Tor channel.
     ///
     /// (The message is client-bound if we are a relay, or exit-bound if we are a client).
-    Send(ReadyStreamMsg),
+    SendStreamMsg(ReadyStreamMsg),
+    /// A RELAY message needs to be sent.
+    ///
+    // TODO(relay): unify this with SendStreamMsg?
+    SendRelayMsg(SendRelayCell),
     /// We received a cell from the DecryptingReactor that we need to handle.
     ///
     /// This might be
@@ -893,10 +859,6 @@ enum CircuitEvent<M> {
     ///
     /// We need to shut down too.
     ReactorShutdown,
-    /// Protocol violation.
-    ///
-    /// This can happen if we receive a channel message that is not supported on the channel.
-    ProtoViolation(Error),
 }
 
 /// Instructions from the decrypting reactor.
@@ -914,29 +876,6 @@ pub(crate) enum EncryptingReactorCmd {
         hop: Option<HopNum>,
         /// The message to send.
         msg: AnyRelayMsgOuter,
-    },
-    /// This relay circuit was extended by another hop.
-    ///
-    /// This causes the reactor send the `extended2` message on its inbound channel,
-    /// and start reading from `outbound_chan_rx` in the main loop.
-    //
-    ///
-    // TODO: I wish we didn't need to expose this relay-specific variant
-    // in the generic reactor but we have no choice: abstracting it away
-    // means either introducing a mutex between the relay-side decrypting/encrypting
-    // handlers, or yet another mpsc between them.
-    #[cfg(feature = "relay")]
-    HandleCircuitExtended {
-        /// The hop to encode the message for.
-        ///
-        /// In practice, this is always None, because only relays use this.
-        hop: Option<HopNum>,
-        /// The cell to send to the specified hop,
-        extended2: Extended2,
-        /// The reading end of the outbound Tor channel, if we are not the last hop.
-        ///
-        /// Yields cells moving from the exit towards the client, if we are a middle relay.
-        outbound_chan_rx: CircuitRxReceiver,
     },
 }
 

@@ -243,6 +243,7 @@ use tor_cell::chancell::CircId;
 use tor_rtcompat::{DynTimeProvider, Runtime};
 
 use crate::channel::Channel;
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::decrypt::DecryptingReactorInner;
@@ -279,6 +280,41 @@ pub(crate) struct CircReactorHandle<D: DecryptingReactorInner, E: EncryptingReac
     pub(crate) memquota: CircuitAccount,
 }
 
+/// The receiving end for control and command messages
+/// sent by a [`CircReactorHandle`].
+pub(crate) struct ReactorCmdRx<D: DecryptingReactorInner, E: EncryptingReactorInner> {
+    /// Receiver for reactor control messages.
+    control: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg, E::CtrlMsg>>,
+    /// Receiver for reactor control commands.
+    command: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd, E::CtrlCmd>>,
+}
+
+impl<D: DecryptingReactorInner, E: EncryptingReactorInner> CircReactorHandle<D, E> {
+    /// Create a new [`CircReactorHandle`] and its associated
+    /// [`ReactorCmdRx`] channels.
+    ///
+    /// The [`ReactorCmdRx`] need to be plugged into a circuit [`Reactor`].
+    pub(crate) fn new(
+        time_provider: DynTimeProvider,
+        memquota: CircuitAccount,
+    ) -> (Self, ReactorCmdRx<D, E>) {
+        let (control_tx, control_rx) = mpsc::unbounded();
+        let (command_tx, command_rx) = mpsc::unbounded();
+        let handle = CircReactorHandle {
+            control: control_tx,
+            command: command_tx,
+            time_provider,
+            memquota,
+        };
+        let rx = ReactorCmdRx {
+            control: control_rx,
+            command: command_rx,
+        };
+
+        (handle, rx)
+    }
+}
+
 /// A control command.
 ///
 /// The difference between this and [`CtrlMsg`] is that `CtrlCmd`s
@@ -291,7 +327,7 @@ pub(crate) enum CtrlCmd<D, E> {
     /// A control command for the encrypting reactor.
     Encrypting(encrypt::CtrlCmd<E>),
     /// Shut down the reactor.
-    Shutdown,
+    Shutdown(ReactorError),
 }
 
 /// A control message.
@@ -403,7 +439,11 @@ pub(crate) trait ControlHandler {
     fn handle_cmd(&mut self, cmd: Self::CtrlCmd) -> StdResult<(), ReactorError>;
 
     /// Handle a control message.
-    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError>;
+    ///
+    /// Returns a relay message the base reactor should send to the other endpoint.
+    //
+    // TODO(relay): this return type is a bit questionable.
+    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError>;
 }
 
 #[allow(unused)] // TODO(relay)
@@ -434,21 +474,16 @@ impl<
         padding_event_stream: PaddingEventStream,
         // The sending end of this channel should be in CircuitState
         enc_rx: mpsc::Receiver<ReadyStreamMsg>,
-        dec_events: mpsc::Receiver<D::CircEvent>,
-        dec_events_tx: mpsc::Sender<D::CircEvent>,
+        ctrl_rx: ReactorCmdRx<D, E>,
         memquota: &CircuitAccount,
         metrics: Arc<CircuitMetrics>,
-    ) -> (Self, CircReactorHandle<D, E>) {
+    ) -> Self {
         // NOTE: not registering this channel with the memquota subsystem is okay,
         // because it has no buffering (if ever decide to make the size of this buffer
         // non-zero for whatever reason, we must remember to register it with memquota
         // so that it counts towards the total memory usage for the circuit.
         #[allow(clippy::disallowed_methods)]
         let (encrypting_reactor_tx, decrypting_reactor_rx) = mpsc::channel(0);
-
-        // TODO: channels galore
-        let (control_tx, control_rx) = mpsc::unbounded();
-        let (command_tx, command_rx) = mpsc::unbounded();
 
         let (dec_control_tx, dec_control_rx) = mpsc::unbounded();
         let (dec_command_tx, dec_command_rx) = mpsc::unbounded();
@@ -457,13 +492,6 @@ impl<
 
         let dec_ctrl = ReactorCtrl::new(dec_command_tx, dec_control_tx);
         let enc_ctrl = ReactorCtrl::new(enc_command_tx, enc_control_tx);
-
-        let handle = CircReactorHandle {
-            control: control_tx,
-            command: command_tx,
-            time_provider: DynTimeProvider::new(runtime.clone()),
-            memquota: memquota.clone(),
-        };
 
         // Grab a handle to the shared part of the circuit state
         // (it's needed by the ENC)
@@ -478,8 +506,6 @@ impl<
             dec_control_rx,
             dec_command_rx,
             encrypting_reactor_tx,
-            dec_events,
-            dec_events_tx,
             padding_ctrl.clone(),
             Arc::clone(&metrics),
         );
@@ -500,19 +526,17 @@ impl<
             Arc::clone(&metrics),
         );
 
-        let reactor = Reactor {
+        Self {
             unique_id,
             circ_id,
             forward: Some(forward),
             backward: Some(backward),
-            control: control_rx,
-            command: command_rx,
+            control: ctrl_rx.control,
+            command: ctrl_rx.command,
             dec_ctrl,
             enc_ctrl,
             metrics,
-        };
-
-        (reactor, handle)
+        }
     }
 
     /// Helper for [`run`](Self::run).
@@ -577,13 +601,13 @@ impl<
     }
 
     /// Handle a shutdown request.
-    fn handle_shutdown(&self) -> StdResult<(), ReactorError> {
+    fn handle_shutdown(&self, error: ReactorError) -> StdResult<(), ReactorError> {
         trace!(
             tunnel_id = %self.unique_id,
             "reactor shutdown due to explicit request",
         );
 
-        Err(ReactorError::Shutdown)
+        Err(error)
     }
 
     /// Handle a [`CtrlCmd`].
@@ -594,7 +618,7 @@ impl<
         match cmd {
             CtrlCmd::Decrypting(c) => self.dec_ctrl.send_cmd(c),
             CtrlCmd::Encrypting(c) => self.enc_ctrl.send_cmd(c),
-            CtrlCmd::Shutdown => self.handle_shutdown(),
+            CtrlCmd::Shutdown(e) => self.handle_shutdown(e),
         }
     }
 

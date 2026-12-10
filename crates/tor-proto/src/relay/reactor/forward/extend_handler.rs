@@ -1,28 +1,29 @@
 //! Handler for EXTEND2 cells.
 
-use super::{CircEvent, ExtendResult, Outbound};
+use super::{ExtendResult, Outbound};
 
 use crate::Error;
 use crate::circuit::UniqId;
 use crate::circuit::create::{Create2Wrap, CreateHandshakeWrap};
 use crate::peer::PeerInfo;
+use crate::relay::RelayCirc;
 use crate::relay::channel_provider::ChannelProvider;
 use crate::relay::reactor::CircuitAccount;
 use crate::util::err::ReactorError;
 use tor_cell::chancell::{AnyChanCell, CircId};
 use tor_cell::relaycell::UnparsedRelayMsg;
 use tor_cell::relaycell::msg::{Extend2, Extended2};
-use tor_error::{into_internal, warn_report};
+use tor_error::{debug_report, into_internal, warn_report};
 use tor_linkspec::decode::Strictness;
 use tor_linkspec::{HasRelayIds, OwnedChanTarget, OwnedChanTargetBuilder};
-use tor_rtcompat::{Runtime, SpawnExt as _};
+use tor_rtcompat::{Runtime, SleepProviderExt as _, SpawnExt as _, TimeoutError};
 
 use futures::SinkExt as _;
-use futures::channel::mpsc;
 use tracing::{debug, trace};
 
 use std::result::Result as StdResult;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Helper for handling EXTEND2 cells.
 pub(super) struct ExtendRequestHandler {
@@ -30,6 +31,8 @@ pub(super) struct ExtendRequestHandler {
     unique_id: UniqId,
     /// The circuit identifier on the inbound Tor channel.
     circ_id: CircId,
+    /// The relay circuit we're extending.
+    relay_circ: Arc<RelayCirc>,
     /// A handle to a [`ChannelProvider`], used for initiating outgoing Tor channels.
     ///
     /// Note: all circuit reactors of a relay need to be initialized
@@ -38,8 +41,6 @@ pub(super) struct ExtendRequestHandler {
     chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
     /// The identity of the inbound relay (the previous hop).
     inbound_peer: Arc<PeerInfo>,
-    /// A stream of events to be read from the main loop of the reactor.
-    event_tx: mpsc::Sender<CircEvent>,
     /// Memory quota account
     memquota: CircuitAccount,
 }
@@ -49,29 +50,32 @@ impl ExtendRequestHandler {
     pub(super) fn new(
         unique_id: UniqId,
         circ_id: CircId,
+        relay_circ: Arc<RelayCirc>,
         chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
         inbound_peer: Arc<PeerInfo>,
-        event_tx: mpsc::Sender<CircEvent>,
         memquota: CircuitAccount,
     ) -> Self {
         Self {
             unique_id,
             circ_id,
+            relay_circ,
             chan_provider,
             inbound_peer,
-            event_tx,
             memquota,
         }
     }
 
     /// Handle an EXTEND2 cell.
     ///
-    /// This spawns a background task for dealing with the circuit extension,
-    /// which then reports back the result via the [`Self::event_tx`] MPSC stream.
-    /// Note that this MPSC stream is polled from the `DecryptingReactor` main loop,
-    /// and each `CircEvent` is passed back to [`Forward`](super::Forward)'s
-    /// [`DecryptingReactorInner::handle_event`](crate::circuit::reactor::decrypt::DecryptingReactorInner::handle_event)
-    /// implementation for handling.
+    /// This spawns a background task for dealing with the circuit extension.
+    ///
+    /// The background task obtains a `Channel` to the next hop
+    /// from the [`ChannelProvider`], and then and sends a CREATE2 cell forward,
+    /// using the body of the EXTEND2.
+    /// The task then waits for the CREATED2 response to arrive.
+    /// If successful, the newly created circuit and corresponding `Channel`
+    /// is delivered to the relay-specific parts of the circuit reactor via
+    /// [`RelayCirc::finalize_extend`].
     pub(super) fn handle_extend2<R: Runtime>(
         self,
         runtime: &R,
@@ -110,12 +114,13 @@ impl ExtendRequestHandler {
         // under the assumption it will be handled by the ChannelProvider.
 
         let chan_provider = Arc::clone(&self.chan_provider);
-        let mut result_tx = self.event_tx.clone();
         let memquota = self.memquota.clone();
+        let rt = runtime.clone();
 
         runtime
             .spawn(async move {
                 let res = Self::extend_circuit(
+                    rt,
                     self.unique_id,
                     self.circ_id,
                     extend2,
@@ -125,9 +130,43 @@ impl ExtendRequestHandler {
                 )
                 .await;
 
+                let res = match res {
+                    Ok(res) => res,
+                    // TODO: the error handling is a bit funky here
+                    // because extend_circuit() returns ReactorError
+                    // which doesn't implement the std error trait
+                    // (it would be better to change extend_circuit()
+                    // to return an Error instead of ReactorError)
+                    Err(ReactorError::Shutdown) => {
+                        self.relay_circ.terminate();
+                        return;
+                    }
+                    Err(ReactorError::Err(e)) => {
+                        // We failed to extend the circuit, so we need to terminate it.
+                        debug_report!(
+                            &e,
+                            circ_uniq_id = %self.unique_id,
+                            backward_circ_id = %self.circ_id,
+                            "failed to extend circuit",
+                        );
+
+                        self.relay_circ.terminate_with_err(e);
+                        return;
+                    }
+                };
+
+                let ExtendResult {
+                    extended2,
+                    outbound,
+                    outbound_chan_rx,
+                } = res;
+
                 // Discard the error if the reactor shut down before we had
                 // a chance to complete the extend handshake
-                let _ = result_tx.send(CircEvent::ExtendResult(res)).await;
+                let _ = self
+                    .relay_circ
+                    .finalize_extend(outbound, extended2, outbound_chan_rx)
+                    .await;
             })
             .map_err(into_internal!("failed to spawn extend task?!"))?;
 
@@ -138,7 +177,8 @@ impl ExtendRequestHandler {
     ///
     /// Note: this gets spawned in a background task from
     /// [`Self::handle_extend2`] so as not to block the reactor main loop.
-    async fn extend_circuit(
+    async fn extend_circuit<R: Runtime>(
+        runtime: R,
         unique_id: UniqId,
         inbound_circ_id: CircId,
         extend2: Extend2,
@@ -193,17 +233,35 @@ impl ExtendRequestHandler {
 
         outbound_chan_tx.send((cell, None)).await?;
 
-        // TODO(relay): we need a timeout here, otherwise we might end up waiting forever
-        // for the CREATED2 to arrive.
-        //
-        // There is some complexity here, see
-        // https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/3648#note_3340125
-        let response = createdreceiver.await.map_err(|_| {
-            // This can happen under "normal" circumstances,
-            // if the outbound channel reactor shuts down abruptly
-            // (for example, if the peer closes the connection).
-            ReactorError::Shutdown
-        })?;
+        /// The amount of time to wait for the CREATED2 to arrive.
+        const CREATED2_TIMEOUT: Duration = Duration::from_secs(30);
+
+        let response = runtime.timeout(CREATED2_TIMEOUT, createdreceiver).await;
+
+        let response = match response {
+            Ok(res) => {
+                res.map_err(|_| {
+                    // The sending end of this MPSC channel was closed
+                    // (i.e. the channel reactor has shut down).
+                    //
+                    // This can happen under "normal" circumstances,
+                    // if the outbound channel reactor shuts down abruptly
+                    // (for example, if the peer closes the connection).
+                    ReactorError::Shutdown
+                })?
+            }
+            Err(TimeoutError) => {
+                debug!(
+                    circ_uniq_id = %unique_id,
+                    forward_circ_id = %circ_id,
+                    "Timed out while waiting for CREATED2"
+                );
+
+                // Remove the pending circuit from the Channel's CircMap:
+                let _ = channel.close_circuit(circ_id);
+                return Err(ReactorError::Shutdown);
+            }
+        };
 
         trace!(
             circ_uniq_id = %unique_id,

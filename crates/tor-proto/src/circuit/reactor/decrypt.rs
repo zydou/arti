@@ -94,22 +94,6 @@ pub(super) struct DecryptingReactor<R: Runtime, D: DecryptingReactorInner> {
     ///
     /// Contains the `CircHopList` and handles to the corresponding stream reactors.
     circ_state: CircuitState<R>,
-    /// An implementation-specific event stream.
-    ///
-    /// Polled from the main loop of the reactor.
-    /// Each event is passed to [`DecryptingReactorInner::handle_event`].
-    circ_events: mpsc::Receiver<D::CircEvent>,
-    /// Sender for for the circ_events MPSC.
-    ///
-    /// This is unused, but we need it here in order to keep the circ_events MPSC open,
-    /// even if this circuit has already used (and dropped) its ExtendRequestHandler
-    /// (the ExtendRequestHandler holds a sending end to this MPSC channel).
-    //
-    //
-    // TODO(relay): this whole circ_events indirection is hard to follow and brittle.
-    // It would be nice if we could replace it with a simpler approach
-    #[allow(unused)]
-    circ_events_tx: mpsc::Sender<D::CircEvent>,
     /// A padding controller to which padding-related events should be reported.
     padding_ctrl: PaddingController,
     /// The circuit metrics.
@@ -202,12 +186,6 @@ pub(crate) trait DecryptingReactorInner: ControlHandler {
     /// The subclass of ChanMsg that can arrive on this type of circuit.
     type CircChanMsg: TryFrom<AnyChanMsg, Error = crate::Error>;
 
-    /// An opaque event type.
-    ///
-    /// The [`DecryptingReactor`] polls an MPSC stream yielding `CircEvent`s from the main loop.
-    /// Each event is passed to [`Self::handle_event`] for handling.
-    type CircEvent;
-
     /// Handle a non-SENDME RELAY message on this circuit with stream ID 0.
     async fn handle_meta_msg<R: Runtime>(
         &mut self,
@@ -233,14 +211,6 @@ pub(crate) trait DecryptingReactorInner: ControlHandler {
         circ_state: &CircuitState<R>,
         cell: Self::CircChanMsg,
     ) -> StdResult<Option<DecodedRelayCell>, ReactorError>;
-
-    /// Handle an implementation-specific circuit event.
-    ///
-    /// Returns a command for the encrypting reactor.
-    fn handle_event(
-        &mut self,
-        event: Self::CircEvent,
-    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError>;
 
     /// Wait until the outbound channel, if there is one, is ready to accept more cells.
     ///
@@ -274,8 +244,6 @@ impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
         control_rx: mpsc::UnboundedReceiver<CtrlMsg<D::CtrlMsg>>,
         command_rx: mpsc::UnboundedReceiver<CtrlCmd<D::CtrlCmd>>,
         encrypting_reactor_tx: mpsc::Sender<EncryptingReactorCmd>,
-        circ_events: mpsc::Receiver<D::CircEvent>,
-        circ_events_tx: mpsc::Sender<D::CircEvent>,
         padding_ctrl: PaddingController,
         metrics: Arc<CircuitMetrics>,
     ) -> Self {
@@ -289,8 +257,6 @@ impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
             inner,
             encrypting_reactor_tx,
             circ_state,
-            circ_events,
-            circ_events_tx,
             padding_ctrl,
             metrics,
         }
@@ -314,14 +280,6 @@ impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
             res = self.control_rx.next().fuse() => {
                 let msg = res.ok_or_else(|| ReactorError::Shutdown)?;
                 self.handle_msg(msg)
-            }
-            res = self.circ_events.next().fuse() => {
-                let ev = res.ok_or_else(|| ReactorError::Shutdown)?;
-                if let Some(cmd) = self.inner.handle_event(ev)? {
-                    self.send_reactor_cmd(cmd).await?;
-                }
-
-                Ok(())
             }
             res = inbound_chan_rx_fut.fuse() => {
                 let cell = res.map_err(ReactorError::Err)?;
@@ -398,7 +356,12 @@ impl<R: Runtime, D: DecryptingReactorInner> DecryptingReactor<R, D> {
     /// Handle a control message.
     fn handle_msg(&mut self, msg: CtrlMsg<D::CtrlMsg>) -> StdResult<(), ReactorError> {
         match msg {
-            CtrlMsg::Custom(c) => self.inner.handle_msg(c),
+            CtrlMsg::Custom(c) => match self.inner.handle_msg(c)? {
+                Some(_) => {
+                    Err(tor_error::internal!("decrypting reactor doesn't handle this yet").into())
+                }
+                None => Ok(()),
+            },
         }
     }
 

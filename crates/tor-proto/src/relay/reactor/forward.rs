@@ -8,14 +8,14 @@ use crate::channel::{Channel, ChannelSender};
 use crate::circuit::CircuitRxReceiver;
 use crate::circuit::UniqId;
 use crate::circuit::celltypes::RelayMaybeEarlyChanMsg;
+use crate::circuit::circhop::SendRelayCell;
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::reactor::ControlHandler;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::decrypt::{DecodedRelayCell, DecryptingReactorInner};
-use crate::circuit::reactor::encrypt::EncryptingReactorCmd;
 use crate::crypto::cell::OutboundRelayLayer;
 use crate::crypto::cell::RelayCellBody;
-use crate::relay::RelayCircChanMsg;
+use crate::relay::{RelayCirc, RelayCircChanMsg};
 use crate::util::err::ReactorError;
 use crate::{Error, HopNum, Result};
 
@@ -32,7 +32,6 @@ use tor_error::internal;
 use tor_linkspec::OwnedChanTarget;
 use tor_rtcompat::Runtime;
 
-use futures::channel::mpsc;
 use futures::{SinkExt as _, future};
 use tracing::{debug, trace};
 
@@ -40,8 +39,19 @@ use std::result::Result as StdResult;
 use std::sync::Arc;
 use std::task::Poll;
 
-/// Placeholder for our custom control message type.
-type CtrlMsg = ();
+use oneshot_fused_workaround as oneshot;
+
+/// A custom control message type for the `Forward` impl.
+pub(crate) enum CtrlMsg {
+    /// This relay circuit was extended by another hop.
+    InstallNextHop {
+        /// The outbound channel.
+        outbound: Outbound,
+        /// Channel for signaling when the reactor is done handling
+        /// this control message.
+        done_tx: oneshot::Sender<()>,
+    },
+}
 
 /// Placeholder for our custom control command type.
 type CtrlCmd = ();
@@ -88,12 +98,6 @@ enum ExtendStatus {
     Extended(Outbound),
 }
 
-/// A type of event issued by the relay decrypting reactor.
-pub(crate) enum CircEvent {
-    /// The outcome of an EXTEND2 request.
-    ExtendResult(StdResult<ExtendResult, ReactorError>),
-}
-
 /// A successful circuit extension result.
 pub(crate) struct ExtendResult {
     /// The EXTENDED2 cell to send back to the client.
@@ -107,7 +111,7 @@ pub(crate) struct ExtendResult {
 }
 
 /// The outbound view of a relay circuit.
-struct Outbound {
+pub(crate) struct Outbound {
     /// The circuit identifier on the outbound Tor channel.
     circ_id: CircId,
     /// The outbound Tor channel.
@@ -131,9 +135,9 @@ impl Forward {
         inbound_chan: &Arc<Channel>,
         circ_id: CircId,
         unique_id: UniqId,
+        relay_circ: Arc<RelayCirc>,
         crypto_out: Box<dyn OutboundRelayLayer + Send>,
         chan_provider: Arc<dyn ChannelProvider<BuildSpec = OwnedChanTarget> + Send + Sync>,
-        event_tx: mpsc::Sender<CircEvent>,
         memquota: CircuitAccount,
         metrics: Arc<CircuitMetrics>,
     ) -> Self {
@@ -141,9 +145,9 @@ impl Forward {
         let extend_handler = ExtendRequestHandler::new(
             unique_id,
             circ_id,
+            relay_circ,
             chan_provider,
             inbound_peer,
-            event_tx,
             memquota,
         );
 
@@ -210,25 +214,19 @@ impl Forward {
         }
     }
 
-    /// Handle the outcome of handling an EXTEND2.
-    fn handle_extend_result(
-        &mut self,
-        res: StdResult<ExtendResult, ReactorError>,
-    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
-        let ExtendResult {
-            extended2,
-            outbound,
-            outbound_chan_rx,
-        } = res?;
-
+    /// This relay circuit was extended by another hop,
+    /// so install the specified [`Outbound`] channel into self.
+    fn install_next_hop(&mut self, outbound: Outbound, done_tx: oneshot::Sender<()>) {
         debug_assert!(matches!(self.extend_status, ExtendStatus::Pending));
         self.extend_status = ExtendStatus::Extended(outbound);
 
-        Ok(Some(EncryptingReactorCmd::HandleCircuitExtended {
-            hop: None,
-            extended2,
-            outbound_chan_rx,
-        }))
+        debug!(
+            circ_uniq_id = %self.unique_id,
+            backward_circ_id = %self.circ_id,
+            "Extended circuit to the next hop"
+        );
+
+        let _ = done_tx.send(());
     }
 
     /// Handle a RELAY or RELAY_EARLY cell.
@@ -341,7 +339,6 @@ impl Forward {
 impl DecryptingReactorInner for Forward {
     type BuildSpec = OwnedChanTarget;
     type CircChanMsg = RelayCircChanMsg;
-    type CircEvent = CircEvent;
 
     async fn handle_meta_msg<R: Runtime>(
         &mut self,
@@ -379,15 +376,6 @@ impl DecryptingReactorInner for Forward {
         }
     }
 
-    fn handle_event(
-        &mut self,
-        event: Self::CircEvent,
-    ) -> StdResult<Option<EncryptingReactorCmd>, ReactorError> {
-        match event {
-            CircEvent::ExtendResult(res) => self.handle_extend_result(res),
-        }
-    }
-
     async fn outbound_chan_ready(&mut self) -> Result<()> {
         future::poll_fn(|cx| match &mut self.extend_status {
             ExtendStatus::Extended(chan) => {
@@ -421,9 +409,13 @@ impl ControlHandler for Forward {
         Ok(())
     }
 
-    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<(), ReactorError> {
-        let () = msg;
-        Ok(())
+    fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError> {
+        match msg {
+            CtrlMsg::InstallNextHop { outbound, done_tx } => {
+                self.install_next_hop(outbound, done_tx);
+                Ok(None)
+            }
+        }
     }
 }
 

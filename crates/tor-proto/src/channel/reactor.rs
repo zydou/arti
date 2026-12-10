@@ -816,13 +816,23 @@ impl<R: Runtime> Reactor<R> {
         };
 
         let created = msg.try_into()?;
-        // TODO(nickm) I think that this one actually means the other side
-        // is closed. See arti#269.
-        target.send(created).map_err(|_| {
-            Error::from(internal!(
+
+        // This can happen if the CREATED* cell arrives right when
+        // the circuit reactor is shutting down
+        // (the circuit reactor can time out while waiting for it).
+        if target.send(created).is_err() {
+            // The error here is not meaningful, so we don't log it
+            // (on error, send() returns back the `created` cell we
+            // tried to send)
+            debug!(
+                circ_id = %circid,
                 "Circuit queue rejected created message. Is it closing?"
-            ))
-        })
+            );
+
+            self.circs.remove(circid);
+        }
+
+        Ok(())
     }
 
     /// Handle a DESTROY cell by removing the corresponding circuit

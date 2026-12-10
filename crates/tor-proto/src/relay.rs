@@ -25,14 +25,17 @@ use oneshot_fused_workaround as oneshot;
 use tor_cell::chancell::msg::{self as chanmsg};
 use tor_cell::relaycell::StreamId;
 use tor_cell::relaycell::flow_ctrl::XonKBpsEwma;
+use tor_cell::relaycell::msg::Extended2;
 use tor_memquota::derive_deftly_template_HasMemoryCost;
 
 use crate::Error;
+use crate::circuit::CircuitRxReceiver;
 use crate::circuit::celltypes::derive_deftly_template_RestrictedChanMsgSet;
-use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, decrypt, encrypt};
-use crate::relay::reactor::backward::Backward;
-use crate::relay::reactor::forward::Forward;
+use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, CtrlMsg, decrypt, encrypt};
+use crate::relay::reactor::backward::{Backward, CtrlMsg as BackwardCtrlMsg};
+use crate::relay::reactor::forward::{CtrlMsg as ForwardCtrlMsg, Forward, Outbound};
 use crate::stream::incoming::IncomingStreamRequestFilter;
+use crate::util::err::ReactorError;
 
 #[cfg(doc)]
 use crate::stream::StreamTarget;
@@ -71,7 +74,22 @@ impl RelayCirc {
     /// It's not necessary to call this method if you're just done with a circuit:
     /// the circuit should close on its own once nothing is using it any more.
     pub fn terminate(&self) {
-        let _ = self.0.command.unbounded_send(CtrlCmd::Shutdown);
+        let _ = self
+            .0
+            .command
+            .unbounded_send(CtrlCmd::Shutdown(ReactorError::Shutdown));
+    }
+
+    /// Like [`terminate`](Self::terminate), except the circuit will shut down
+    /// with the specified error, which counts towards the circuit closure error metrics.
+    ///
+    // Note: this is an internal helper (not pub) because this shouldn't
+    // be used outside of tor-proto
+    pub(crate) fn terminate_with_err(&self, e: crate::Error) {
+        let _ = self
+            .0
+            .command
+            .unbounded_send(CtrlCmd::Shutdown(ReactorError::Err(e)));
     }
 
     /// Return true if this circuit is closed and therefore unusable.
@@ -170,6 +188,73 @@ impl RelayCirc {
             .map_err(|_| Error::CircuitClosed)?;
 
         Ok(rx)
+    }
+
+    /// Notify the reactors that this relay circuit
+    /// got extended to the next hop.
+    ///
+    /// This function sends control messages to the
+    /// underlying [`Forward`] and [`Backward`]
+    /// implementations, passing them the writing and reading ends
+    /// of the next-hop Tor channel. In addition, this will
+    /// cause the [`Backward`] implementation to send
+    /// the specified `extended2` cell to the client,
+    /// finalizing the EXTEND2 handshake.
+    pub(crate) async fn finalize_extend(
+        &self,
+        outbound: Outbound,
+        extended2: Extended2,
+        outbound_chan_rx: CircuitRxReceiver,
+    ) -> crate::Result<()> {
+        let (bwd_tx, bwd_rx) = oneshot::channel();
+        let (fwd_tx, fwd_rx) = oneshot::channel();
+
+        let fwd_msg = decrypt::CtrlMsg::Custom(ForwardCtrlMsg::InstallNextHop {
+            outbound,
+            done_tx: fwd_tx,
+        });
+
+        let bwd_msg = encrypt::CtrlMsg::Custom(BackwardCtrlMsg::FinalizeExtend {
+            extended2,
+            outbound_chan_rx,
+            done_tx: bwd_tx,
+        });
+
+        // Notify both relay-specific reactors of the EXTENDED2 outcome:
+        //
+        //   * the BWD needs to send the EXTENDED2 response
+        //     towards the client
+        //   * the BWD needs the reading end of the outbound chan
+        //   * the FWD needs the writing end of the outbound chan
+        self.0
+            .control
+            .unbounded_send(CtrlMsg::Decrypting(fwd_msg))
+            .map_err(|_| Error::CircuitClosed)?;
+        self.0
+            .control
+            .unbounded_send(CtrlMsg::Encrypting(bwd_msg))
+            .map_err(|_| Error::CircuitClosed)?;
+
+        // Note: because BWD and FWD run in different tasks, there is a race here:
+        // we can be in a "split brain" situation for a bit of time,
+        // where FWD "knows" about the next hop
+        // (because it has finished processing the CtrlMsg we sent),
+        // but BWD does not (because it has not yet processed the CtrlMsg),
+        // or vice versa.
+        //
+        // However, that is okay, and shouldn't cause us any issues:
+        // if this happens, in the worst case, one of the reactors
+        // will start forwarding cells in one direction,
+        // before the other reactor gets a chance to.
+        // And because CtrlMsgs are processed with the highest priority
+        // (because of the select_biased! ordering in the reactor main loop),
+        // the slower of the two reactors will only be delayed by ~1
+        // reactor run_once() loop.
+
+        bwd_rx.await.map_err(|_| Error::CircuitClosed)?;
+        fwd_rx.await.map_err(|_| Error::CircuitClosed)?;
+
+        Ok(())
     }
 }
 

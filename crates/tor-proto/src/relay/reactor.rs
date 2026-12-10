@@ -59,9 +59,9 @@ use crate::channel::Channel;
 use crate::circuit::circhop::ReactorStreamComponents;
 use crate::circuit::circhop::{CircHopOutbound, HopSettings};
 use crate::circuit::metrics::CircuitMetrics;
-use crate::circuit::reactor::Reactor as BaseReactor;
 use crate::circuit::reactor::circ_state::CircuitState;
 use crate::circuit::reactor::stream;
+use crate::circuit::reactor::{CircReactorHandle, Reactor as BaseReactor};
 use crate::circuit::{CircuitRxReceiver, UniqId};
 use crate::congestion::sendme::StreamRecvWindow;
 use crate::crypto::cell::{InboundRelayLayer, OutboundRelayLayer};
@@ -232,23 +232,23 @@ impl<R: Runtime> Reactor<R> {
             Arc::clone(&metrics),
         );
 
-        // TODO(relay): currently we don't need buffering on this channel,
-        // but we might need it if we start using it for more than just EXTENDED2 events
-        #[allow(clippy::disallowed_methods)]
-        let (dec_ev_tx, dec_ev_rx) = mpsc::channel(0);
+        let (handle, ctrl_rx) =
+            CircReactorHandle::new(DynTimeProvider::new(runtime.clone()), memquota.clone());
+        let handle = Arc::new(RelayCirc(handle));
+
         let forward = Forward::new(
             channel,
             circ_id,
             unique_id,
+            Arc::clone(&handle),
             crypto_out,
             chan_provider,
-            dec_ev_tx.clone(),
             memquota.clone(),
             Arc::clone(&metrics),
         );
-        let backward = Backward::new(crypto_in);
+        let backward = Backward::new(circ_id, unique_id, crypto_in, Arc::clone(&metrics));
 
-        let (inner, handle) = BaseReactor::new(
+        let inner = BaseReactor::new(
             runtime,
             channel,
             circ_id,
@@ -260,14 +260,12 @@ impl<R: Runtime> Reactor<R> {
             padding_ctrl,
             padding_event_stream,
             stream_rx,
-            dec_ev_rx,
-            dec_ev_tx,
+            ctrl_rx,
             memquota,
             metrics,
         );
 
         let reactor = Self(inner);
-        let handle = Arc::new(RelayCirc(handle));
 
         // Note: tunnel is a bit of a misnomer for relays
         let tunnel = Arc::clone(&handle);
@@ -972,7 +970,7 @@ pub(crate) mod test {
             let handshake_type = HandshakeType::NTOR_V3;
             let extend2 = relaymsg::Extend2::new(linkspecs, handshake_type, vec![]).into();
             ctrl.send_fwd(None, extend2, Recognized::Yes, true).await;
-            rt.advance_until_stalled().await;
+            rt.progress_until_stalled().await;
 
             // The reactor handled the EXTEND2 and launched an outbound channel
             assert!(logs_contain(
@@ -1071,7 +1069,7 @@ pub(crate) mod test {
             let handshake_type = HandshakeType::NTOR_V3;
             let extend2 = relaymsg::Extend2::new(linkspecs, handshake_type, vec![]).into();
             ctrl.send_fwd(None, extend2, Recognized::Yes, true).await;
-            rt.advance_until_stalled().await;
+            rt.progress_until_stalled().await;
             let _circid = ctrl.do_create2_handshake(&rt, handshake_type).await;
             assert!(logs_contain("Extended circuit to the next hop"));
             assert!(ctrl.outbound_chan_launched());
@@ -1105,7 +1103,7 @@ pub(crate) mod test {
             let handshake_type = HandshakeType::NTOR_V3;
             let extend2 = relaymsg::Extend2::new(linkspecs, handshake_type, vec![]).into();
             ctrl.send_fwd(None, extend2, Recognized::Yes, true).await;
-            rt.advance_until_stalled().await;
+            rt.progress_until_stalled().await;
             let circid = ctrl.do_create2_handshake(&rt, handshake_type).await;
             assert!(logs_contain("Extended circuit to the next hop"));
             assert!(ctrl.outbound_chan_launched());
