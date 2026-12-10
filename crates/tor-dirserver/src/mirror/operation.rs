@@ -1279,14 +1279,15 @@ impl RdRefused {
         // returning an Option.  Any error in terms of unfound items
         // or out of bounds will lead to an early exit and the
         // descriptor not being marked as refused.
+        const ROUTER_SIG_KW: &str = "router-signature";
 
         // +1 because we don't want to munch the first \n.
-        let router_sig = raw.find("\nrouter-signature\n")? + 1;
+        let router_sig = raw.find(&format!("\n{ROUTER_SIG_KW}\n"))? + 1;
 
         // raw_body != covered_body because the latter contains
         // the signature keyword line.
         let raw_body = raw.get(..router_sig)?;
-        let covered_body = raw.get(..router_sig + "router-signature\n".len())?;
+        let covered_body = raw.get(..router_sig + format!("{ROUTER_SIG_KW}\n").len())?;
 
         // The digest over the covered body should yield a value that matches
         // with one in our request.
