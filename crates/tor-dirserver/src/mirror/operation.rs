@@ -1173,7 +1173,9 @@ impl<T: FlavoredConsensusUnverified> DescriptorDownloader<T> for RdDownloader {
             };
             let raw = raw.to_string();
 
-            let Ok(unverified) = unverified else {
+            let unverified = match unverified {
+                Ok(unverified) => unverified,
+                Err(e) => {
                 // If the parser has failed, we try to parse the body part of
                 // the descriptor and compute the digest over the covered part
                 // of the input.  Depending on this, either mark the descriptor
@@ -1181,8 +1183,10 @@ impl<T: FlavoredConsensusUnverified> DescriptorDownloader<T> for RdDownloader {
                 let refused = RdRefused::check(&raw, &downloads);
                 if let Some(RdRefused(sha1)) = refused {
                     downloads.insert(sha1, DescriptorDownloadResult::Refused);
+                    warn!("potential parser bug for {sha1}: {e}");
                 }
                 continue;
+            }
             };
 
             let Some(sha1) = unverified.sigs.hashes.sha1 else {
