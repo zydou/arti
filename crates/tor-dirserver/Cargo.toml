@@ -71,6 +71,7 @@ zstd = "0.14.0"
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs"] }
 tempfile = "3.27.0"
 tokio-stream = { version = "0.1.19", features = ["full"] }
+tokio-test = "0.4.6"
 web-time-compat = { version = "0.3.0", path = "../web-time-compat" }
 
 [package.metadata.docs.rs]
