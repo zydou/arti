@@ -824,9 +824,10 @@ impl<R: Runtime> Reactor<R> {
             // The error here is not meaningful, so we don't log it
             // (on error, send() returns back the `created` cell we
             // tried to send)
-            debug!(
+            trace!(
+                channel_id = %self,
                 circ_id = %circid,
-                "Circuit queue rejected created message. Is it closing?"
+                "Circuit queue rejected created message. Circuit is gone."
             );
 
             self.circs.remove(circid);
@@ -843,13 +844,20 @@ impl<R: Runtime> Reactor<R> {
         };
 
         /// Helper to send DESTROY cell.
-        async fn send_destroy(mut sender: CircuitRxSender, msg: AnyChanMsg) -> Result<()> {
-            sender
-                .send(msg)
-                .await
-                // TODO(nickm) I think that this one actually means the other side
-                // is closed. See arti#269.
-                .map_err(|_| internal!("open circuit wasn't interested in destroy cell?").into())
+        async fn send_destroy(
+            mut sender: CircuitRxSender,
+            chan_id: super::UniqId,
+            circid: CircId,
+            msg: AnyChanMsg,
+        ) -> Result<()> {
+            if sender.send(msg).await.is_err() {
+                trace!(
+                    channel_id = %chan_id,
+                    circ_id = %circid,
+                    "Open circuit rejected destroy message. Circuit is gone."
+                );
+            }
+            Ok(())
         }
 
         // Remove the circuit from the map: nothing more can be done with it.
@@ -863,24 +871,25 @@ impl<R: Runtime> Reactor<R> {
                 ..
             }) => {
                 trace!(channel_id = %self, "Passing destroy to pending circuit {}", circid);
-                create_response_sender
-                    .send(msg.try_into()?)
-                    // TODO(nickm) I think that this one actually means the other side
-                    // is closed. See arti#269.
-                    .map_err(|_| {
-                        internal!("pending circuit wasn't interested in destroy cell?").into()
-                    })
+                if create_response_sender.send(msg.try_into()?).is_err() {
+                    trace!(
+                        channel_id = %self,
+                        circ_id = %circid,
+                        "Pending circuit rejected destroy message. Circuit is gone."
+                    );
+                }
+                Ok(())
             }
             // It's an open origin circuit: tell it that it got a DESTROY cell.
             Some(CircEnt::OpenOrigin { cell_sender, .. }) => {
                 trace!(channel_id = %self, "Passing destroy to open origin circuit {}", circid);
-                send_destroy(cell_sender, msg).await
+                send_destroy(cell_sender, self.unique_id, circid, msg).await
             }
             // It's an open relay circuit: tell it that it got a DESTROY cell.
             #[cfg(feature = "relay")]
             Some(CircEnt::OpenRelay { cell_sender, .. }) => {
                 trace!(channel_id = %self, "Passing destroy to open relay circuit {}", circid);
-                send_destroy(cell_sender, msg).await
+                send_destroy(cell_sender, self.unique_id, circid, msg).await
             }
             // Got a DESTROY cell for a circuit we don't have.
             None => {
