@@ -279,7 +279,27 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
         });
 
         // Concurrently, drive :
-        //  1. a future that reads from the StreamReactor, to see if there are
+
+        // 1. Ready-encrypted messages coming from the implementation-specifc
+        // DecryptingReactorInner impl
+        //
+        // For relays, this will yield cells moving from the next hop towards the client.
+        // At the time of writing, clients don't yield anything from this future
+        // (it is forever pending, so this will be a no-op on the client side).
+        //
+        // IMPORTANT: because this yields pre-encrypted messages, it is important
+        // that these are written to the Tor channel *before* any other
+        // messages that we encrypt in this reactor, and hence this must
+        // be the first item we add to the PollAll (because if there are multiple
+        // ready futures, the PollAll will yield them in the order they were
+        // inserted in).
+        poll_all.push(async {
+            self.inner
+                .await_inner_events()
+                .await
+                .map(|msg| Some(CircuitEvent::SendChanMsg(msg)))
+        });
+        //  2. a future that reads from the StreamReactor, to see if there are
         //  any application streams that have a message to send
         //  (this resolves to a message that needs to be delivered to the peer)
         poll_all.push(async {
@@ -292,7 +312,7 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             Ok(self.stream_rx.next().await.map(CircuitEvent::SendStreamMsg))
         });
 
-        //  2. the stream of commands coming from the DecryptingReactor
+        //  3. the stream of commands coming from the DecryptingReactor
         //  (this resolves to a EncryptingReactorCmd)
         poll_all.push(async {
             let event = match self.decrypting_reactor_rx.next().await {
@@ -304,18 +324,6 @@ impl<E: EncryptingReactorInner> EncryptingReactor<E> {
             };
 
             Ok(Some(event))
-        });
-
-        // 3. Messages moving from the outbound channel towards the inbound Tor channel,
-        // if we have an outbound Tor channel.
-        //
-        // NOTE: in practice, clients and exits won't have an outbound Tor channel,
-        // so for them this will be a no-op.
-        poll_all.push(async {
-            self.inner
-                .await_inner_events()
-                .await
-                .map(|msg| Some(CircuitEvent::SendChanMsg(msg)))
         });
 
         let poll_all = async move {
