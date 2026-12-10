@@ -193,12 +193,12 @@ impl RelayCirc {
         let (bwd_tx, bwd_rx) = oneshot::channel();
         let (fwd_tx, fwd_rx) = oneshot::channel();
 
-        let fwd_msg = decrypt::CtrlMsg::Custom(ForwardCtrlMsg::ExtendCircuit {
+        let fwd_msg = decrypt::CtrlMsg::Custom(ForwardCtrlMsg::InstallNextHop {
             outbound,
             done_tx: fwd_tx,
         });
 
-        let bwd_msg = encrypt::CtrlMsg::Custom(BackwardCtrlMsg::ExtendCircuit {
+        let bwd_msg = encrypt::CtrlMsg::Custom(BackwardCtrlMsg::FinalizeExtend {
             extended2,
             outbound_chan_rx,
             done_tx: bwd_tx,

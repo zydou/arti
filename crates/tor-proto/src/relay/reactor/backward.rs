@@ -26,11 +26,14 @@ use oneshot_fused_workaround as oneshot;
 
 /// A custom control message type for the `Backward` impl.
 pub(crate) enum CtrlMsg {
-    /// This relay circuit was extended by another hop.
+    /// This relay circuit was extended by another hop;
+    /// finalize the EXTEND2 handshake, and install
+    /// the reading end of the outbound Tor channel
+    /// into [`Backward`].
     ///
     /// This instructs the reactor send the `extended2` message on its inbound channel,
     /// and start reading from `outbound_chan_rx` in the main loop.
-    ExtendCircuit {
+    FinalizeExtend {
         /// The cell to send to the specified hop,
         extended2: Extended2,
         /// The reading end of the outbound Tor channel, if we are not the last hop.
@@ -175,7 +178,7 @@ impl ControlHandler for Backward {
 
     fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError> {
         match msg {
-            CtrlMsg::ExtendCircuit {
+            CtrlMsg::FinalizeExtend {
                 extended2,
                 outbound_chan_rx,
                 done_tx,

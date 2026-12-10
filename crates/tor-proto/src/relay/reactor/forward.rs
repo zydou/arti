@@ -44,7 +44,7 @@ use oneshot_fused_workaround as oneshot;
 /// A custom control message type for the `Forward` impl.
 pub(crate) enum CtrlMsg {
     /// This relay circuit was extended by another hop.
-    ExtendCircuit {
+    InstallNextHop {
         /// The outbound channel.
         outbound: Outbound,
         /// Channel for signaling when the reactor is done handling
@@ -214,9 +214,9 @@ impl Forward {
         }
     }
 
-    /// Extend this relay circuit by another hop,
-    /// using the specified [`Outbound`] channel.
-    fn extend_circuit(&mut self, outbound: Outbound, done_tx: oneshot::Sender<()>) {
+    /// This relay circuit was extended by another hop,
+    /// so install the specified [`Outbound`] channel into self.
+    fn install_next_hop(&mut self, outbound: Outbound, done_tx: oneshot::Sender<()>) {
         debug_assert!(matches!(self.extend_status, ExtendStatus::Pending));
         self.extend_status = ExtendStatus::Extended(outbound);
 
@@ -411,8 +411,8 @@ impl ControlHandler for Forward {
 
     fn handle_msg(&mut self, msg: Self::CtrlMsg) -> StdResult<Option<SendRelayCell>, ReactorError> {
         match msg {
-            CtrlMsg::ExtendCircuit { outbound, done_tx } => {
-                self.extend_circuit(outbound, done_tx);
+            CtrlMsg::InstallNextHop { outbound, done_tx } => {
+                self.install_next_hop(outbound, done_tx);
                 Ok(None)
             }
         }
