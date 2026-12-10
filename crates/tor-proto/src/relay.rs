@@ -35,6 +35,7 @@ use crate::circuit::reactor::{CircReactorHandle, CtrlCmd, CtrlMsg, decrypt, encr
 use crate::relay::reactor::backward::{Backward, CtrlMsg as BackwardCtrlMsg};
 use crate::relay::reactor::forward::{CtrlMsg as ForwardCtrlMsg, Forward, Outbound};
 use crate::stream::incoming::IncomingStreamRequestFilter;
+use crate::util::err::ReactorError;
 
 #[cfg(doc)]
 use crate::stream::StreamTarget;
@@ -73,7 +74,22 @@ impl RelayCirc {
     /// It's not necessary to call this method if you're just done with a circuit:
     /// the circuit should close on its own once nothing is using it any more.
     pub fn terminate(&self) {
-        let _ = self.0.command.unbounded_send(CtrlCmd::Shutdown);
+        let _ = self
+            .0
+            .command
+            .unbounded_send(CtrlCmd::Shutdown(ReactorError::Shutdown));
+    }
+
+    /// Like [`terminate`](Self::terminate), except the circuit will shut down
+    /// with the specified error, which counts towards the circuit closure error metrics.
+    ///
+    // Note: this is an internal helper (not pub) because this shouldn't
+    // be used outside of tor-proto
+    pub(crate) fn terminate_with_err(&self, e: crate::Error) {
+        let _ = self
+            .0
+            .command
+            .unbounded_send(CtrlCmd::Shutdown(ReactorError::Err(e)));
     }
 
     /// Return true if this circuit is closed and therefore unusable.

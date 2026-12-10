@@ -144,13 +144,13 @@ impl ExtendRequestHandler {
                     Err(ReactorError::Err(e)) => {
                         // We failed to extend the circuit, so we need to terminate it.
                         debug_report!(
-                            e,
+                            &e,
                             circ_uniq_id = %self.unique_id,
                             backward_circ_id = %self.circ_id,
                             "failed to extend circuit",
                         );
 
-                        self.relay_circ.terminate();
+                        self.relay_circ.terminate_with_err(e);
                         return;
                     }
                 };

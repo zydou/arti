@@ -327,7 +327,7 @@ pub(crate) enum CtrlCmd<D, E> {
     /// A control command for the encrypting reactor.
     Encrypting(encrypt::CtrlCmd<E>),
     /// Shut down the reactor.
-    Shutdown,
+    Shutdown(ReactorError),
 }
 
 /// A control message.
@@ -601,13 +601,13 @@ impl<
     }
 
     /// Handle a shutdown request.
-    fn handle_shutdown(&self) -> StdResult<(), ReactorError> {
+    fn handle_shutdown(&self, error: ReactorError) -> StdResult<(), ReactorError> {
         trace!(
             tunnel_id = %self.unique_id,
             "reactor shutdown due to explicit request",
         );
 
-        Err(ReactorError::Shutdown)
+        Err(error)
     }
 
     /// Handle a [`CtrlCmd`].
@@ -618,7 +618,7 @@ impl<
         match cmd {
             CtrlCmd::Decrypting(c) => self.dec_ctrl.send_cmd(c),
             CtrlCmd::Encrypting(c) => self.enc_ctrl.send_cmd(c),
-            CtrlCmd::Shutdown => self.handle_shutdown(),
+            CtrlCmd::Shutdown(e) => self.handle_shutdown(e),
         }
     }
 
