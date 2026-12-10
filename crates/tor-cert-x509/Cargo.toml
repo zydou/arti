@@ -22,7 +22,7 @@ full = ["tor-error/full", "tor-llcrypto/full"]
 [dependencies]
 
 digest = "0.11.3"
-ecdsa = { version = "0.17.0", features = ["algorithm", "der", "digest", "pem", "pkcs8"] }
+ecdsa = { version = "0.17.1", features = ["algorithm", "der", "digest", "pem", "pkcs8"] }
 p256 = { version = "0.14.0", features = ["pkcs8"] }
 pem = { version = "4" }
 rand = { version = "0.10.3" }
