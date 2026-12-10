@@ -1259,6 +1259,17 @@ impl RdRefused {
     /// the descriptor and the second requirement guarantees us that the
     /// parsing error must be our fault, given that the authorities accept the
     /// descriptor.
+    ///
+    /// Especially the second requirement is very important because
+    /// alternatively, an attacker may inject a parsing error outside of the
+    /// part that is covered by the digest, e.g. below router-signature, which
+    /// would lead the descriptor to not be tried again, even at different
+    /// authorities that might not have such an attacker inbetween the
+    /// connection for example.
+    ///
+    /// Unfortunately, the implementation of this is not very elegant, but it
+    /// seems to be a chicken-egg situation as we cannot use the parser for
+    /// this if the parser has failed on the input in the first place.
     fn check(
         raw: &str,
         downloads: &DescriptorDownloads<Sha1, FlavoredDescriptorPlain>,
