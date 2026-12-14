@@ -10,7 +10,7 @@ define_derive_deftly! {
     OpaqueRuntime for struct, expect items, beta_deftly:
 
     ${define TR { $crate::traits }}
-    ${define SOCKET_ADDR { tor_general_addr::unix::SocketAddr }}
+    ${define UNIX_SOCKET_ADDR { tor_general_addr::unix::SocketAddr }}
 
     ${define MTY $( $loop_exactly_1 $ftype )}
     ${define MEMBER $( $loop_exactly_1 $fname )}
@@ -100,16 +100,16 @@ define_derive_deftly! {
         }
     }
     #[async_trait::async_trait]
-    ${impl $TR::NetStreamProvider<$SOCKET_ADDR>} {
-        type Stream = <$MTY as $TR::NetStreamProvider<$SOCKET_ADDR>>::Stream;
-        type Listener = <$MTY as $TR::NetStreamProvider<$SOCKET_ADDR>>::Listener;
-        type ConnectOptions = <$MTY as $TR::NetStreamProvider<$SOCKET_ADDR>>::ConnectOptions;
-        type ListenOptions = <$MTY as $TR::NetStreamProvider<$SOCKET_ADDR>>::ListenOptions;
+    ${impl $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>} {
+        type Stream = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::Stream;
+        type Listener = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::Listener;
+        type ConnectOptions = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::ConnectOptions;
+        type ListenOptions = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::ListenOptions;
         #[inline]
         #[tracing::instrument(skip_all, level = "trace")]
         async fn connect(
             &self,
-            addr: &$SOCKET_ADDR,
+            addr: &$UNIX_SOCKET_ADDR,
             options: &Self::ConnectOptions,
         ) -> std::io::Result<Self::Stream> {
             self.$MEMBER.connect(addr, options).await
@@ -117,7 +117,7 @@ define_derive_deftly! {
         #[inline]
         async fn listen(
             &self,
-            addr: &$SOCKET_ADDR,
+            addr: &$UNIX_SOCKET_ADDR,
             options: &Self::ListenOptions,
         ) -> std::io::Result<Self::Listener> {
             self.$MEMBER.listen(addr, options).await
