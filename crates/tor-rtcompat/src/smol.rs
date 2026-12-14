@@ -6,6 +6,7 @@
 pub use crate::impls::smol::create_runtime as create_runtime_impl;
 
 use crate::{RealCoarseTimeProvider, ToplevelBlockOn, compound::CompoundRuntime};
+use derive_deftly::Deftly;
 use std::io::Result as IoResult;
 
 #[cfg(feature = "native-tls")]
@@ -24,7 +25,8 @@ pub use SmolNativeTlsRuntime as PreferredRuntime;
 pub use SmolRustlsRuntime as PreferredRuntime;
 
 /// A [`Runtime`](crate::Runtime) powered by smol and native-tls.
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 #[cfg(feature = "native-tls")]
 pub struct SmolNativeTlsRuntime {
     /// The actual runtime object.
@@ -43,13 +45,9 @@ type NativeTlsInner = CompoundRuntime<
     SmolRuntime,
 >;
 
-#[cfg(feature = "native-tls")]
-crate::opaque::implement_opaque_runtime! {
-    SmolNativeTlsRuntime { inner: NativeTlsInner }
-}
-
 /// A [`Runtime`](crate::Runtime) powered by smol and rustls.
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 #[cfg(feature = "rustls")]
 pub struct SmolRustlsRuntime {
     /// The actual runtime object.
@@ -67,11 +65,6 @@ type RustlsInner = CompoundRuntime<
     RustlsProvider,
     SmolRuntime,
 >;
-
-#[cfg(feature = "rustls")]
-crate::opaque::implement_opaque_runtime! {
-    SmolRustlsRuntime { inner: RustlsInner }
-}
 
 #[cfg(feature = "native-tls")]
 impl SmolNativeTlsRuntime {

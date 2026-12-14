@@ -64,6 +64,7 @@ mod dyn_time;
 pub mod general;
 pub mod join_set;
 mod network;
+#[macro_use]
 mod opaque;
 pub mod scheduler;
 mod timer;
@@ -71,6 +72,7 @@ mod traits;
 pub mod unimpl;
 pub mod unix;
 
+use derive_deftly::Deftly;
 #[cfg(any(feature = "async-std", feature = "tokio", feature = "smol"))]
 use std::io;
 pub use traits::{
@@ -152,18 +154,11 @@ use tokio as preferred_backend_mod;
     any(feature = "native-tls", feature = "rustls"),
     any(feature = "async-std", feature = "tokio")
 ))]
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct PreferredRuntime {
     /// The underlying runtime object.
     inner: preferred_backend_mod::PreferredRuntime,
-}
-
-#[cfg(all(
-    any(feature = "native-tls", feature = "rustls"),
-    any(feature = "async-std", feature = "tokio")
-))]
-crate::opaque::implement_opaque_runtime! {
-    PreferredRuntime { inner : preferred_backend_mod::PreferredRuntime }
 }
 
 #[cfg(all(

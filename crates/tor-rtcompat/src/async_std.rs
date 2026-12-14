@@ -1,6 +1,7 @@
 //! Entry points for use with async_std runtimes.
 pub use crate::impls::async_std::create_runtime as create_runtime_impl;
 use crate::{RealCoarseTimeProvider, ToplevelBlockOn, compound::CompoundRuntime};
+use derive_deftly::Deftly;
 use std::io::Result as IoResult;
 
 #[cfg(feature = "native-tls")]
@@ -26,7 +27,8 @@ pub use AsyncStdNativeTlsRuntime as PreferredRuntime;
 pub use AsyncStdRustlsRuntime as PreferredRuntime;
 
 /// A [`Runtime`](crate::Runtime) powered by `async_std` and `native_tls`.
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 #[cfg(feature = "native-tls")]
 pub struct AsyncStdNativeTlsRuntime {
     /// The actual runtime object.
@@ -45,14 +47,10 @@ type NativeTlsInner = CompoundRuntime<
     AsyncStd,
 >;
 
-#[cfg(feature = "native-tls")]
-crate::opaque::implement_opaque_runtime! {
-    AsyncStdNativeTlsRuntime { inner : NativeTlsInner }
-}
-
 #[cfg(feature = "rustls")]
 /// A [`Runtime`](crate::Runtime) powered by `async_std` and `rustls`.
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 pub struct AsyncStdRustlsRuntime {
     /// The actual runtime object.
     inner: RustlsInner,
@@ -69,11 +67,6 @@ type RustlsInner = CompoundRuntime<
     RustlsProvider,
     AsyncStd,
 >;
-
-#[cfg(feature = "rustls")]
-crate::opaque::implement_opaque_runtime! {
-    AsyncStdRustlsRuntime { inner: RustlsInner }
-}
 
 #[cfg(feature = "native-tls")]
 impl AsyncStdNativeTlsRuntime {

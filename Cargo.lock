@@ -2034,9 +2034,9 @@ dependencies = [
 
 [[package]]
 name = "derive-deftly"
-version = "1.15.0"
+version = "1.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e126d02863c649cababd7fe82f558e687cdc5aa83abe116be1f4e13184faf19f"
+checksum = "f5aff1f0186c59926b5e4200b54134f866e60357cc81a4d75b2123076ce1cbaf"
 dependencies = [
  "derive-deftly-macros",
  "heck",
@@ -2044,9 +2044,9 @@ dependencies = [
 
 [[package]]
 name = "derive-deftly-macros"
-version = "1.15.0"
+version = "1.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66af3a5d520f8f77b453012b90e634cceacdb12929341f6e9778778258ad1e10"
+checksum = "8a55ae0ea66831b3b723247bb90ec652458772f4fbe79dd329dd58678f41d78e"
 dependencies = [
  "heck",
  "indexmap 2.14.2",
@@ -8619,6 +8619,7 @@ dependencies = [
  "blocking",
  "cfg-if",
  "coarsetime",
+ "derive-deftly",
  "derive_builder_fork_arti",
  "derive_more",
  "dyn-clone",

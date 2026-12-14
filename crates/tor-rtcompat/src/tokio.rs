@@ -2,6 +2,7 @@
 use crate::impls::tokio::TokioRuntimeHandle as Handle;
 
 use crate::{CompoundRuntime, RealCoarseTimeProvider, ToplevelBlockOn};
+use derive_deftly::Deftly;
 use std::io::{Error as IoError, Result as IoResult};
 
 #[cfg(feature = "native-tls")]
@@ -30,7 +31,8 @@ pub use TokioRustlsRuntime as PreferredRuntime;
 /// Note that Arti requires that the runtime should have working
 /// implementations for Tokio's time, net, and io facilities, but we have
 /// no good way to check that when creating this object.
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 #[cfg(feature = "native-tls")]
 pub struct TokioNativeTlsRuntime {
     /// The actual [`CompoundRuntime`] that implements this.
@@ -50,7 +52,8 @@ type HandleInner = CompoundRuntime<
 >;
 
 /// A [`Runtime`](crate::Runtime) built around a Handle to a tokio runtime, and `rustls`.
-#[derive(Clone)]
+#[derive(Clone, Deftly)]
+#[derive_deftly(OpaqueRuntime, tor_basic_utils::EnsureAlwaysSendSync)]
 #[cfg(feature = "rustls")]
 pub struct TokioRustlsRuntime {
     /// The actual [`CompoundRuntime`] that implements this.
@@ -61,16 +64,6 @@ pub struct TokioRustlsRuntime {
 #[cfg(feature = "rustls")]
 type RustlsHandleInner =
     CompoundRuntime<Handle, Handle, RealCoarseTimeProvider, Handle, Handle, RustlsProvider, Handle>;
-
-#[cfg(feature = "native-tls")]
-crate::opaque::implement_opaque_runtime! {
-    TokioNativeTlsRuntime { inner : HandleInner }
-}
-
-#[cfg(feature = "rustls")]
-crate::opaque::implement_opaque_runtime! {
-    TokioRustlsRuntime { inner : RustlsHandleInner }
-}
 
 #[cfg(feature = "native-tls")]
 impl From<tokio_crate::runtime::Handle> for TokioNativeTlsRuntime {

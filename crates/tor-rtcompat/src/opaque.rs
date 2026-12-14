@@ -1,35 +1,41 @@
 //! Declare a macro for making opaque runtime wrappers.
+#![allow(unused)] // Can be unused if no runtimes are declared.
 
-/// Implement delegating implementations of the runtime traits for a type $t
-/// whose member $r implements Runtime.  Used to hide the details of the
-/// implementation of $t.
-#[allow(unused)] // Can be unused if no runtimes are declared.
-macro_rules! implement_opaque_runtime {
-{
-    $t:ty { $member:ident : $mty:ty }
-} => {
+use derive_deftly::define_derive_deftly;
 
-    impl futures::task::Spawn for $t {
+define_derive_deftly! {
+    /// Implement delegating implementations of the runtime traits for a type $t
+    /// whose member $r implements Runtime.  Used to hide the details of the
+    /// implementation of $t.
+    OpaqueRuntime for struct, expect items, beta_deftly:
+
+    ${define TR { $crate::traits }}
+    ${define UNIX_SOCKET_ADDR { tor_general_addr::unix::SocketAddr }}
+
+    ${define MTY $( $loop_exactly_1 $ftype )}
+    ${define MEMBER $( $loop_exactly_1 $fname )}
+
+    ${impl futures::task::Spawn} {
         // `track_caller` required for tokio-console
         #[inline]
         #[track_caller]
         fn spawn_obj(&self, future: futures::future::FutureObj<'static, ()>) -> Result<(), futures::task::SpawnError> {
-            self.$member.spawn_obj(future)
+            self.$MEMBER.spawn_obj(future)
         }
     }
 
-    impl $crate::traits::Blocking for $t {
-        type ThreadHandle<T: Send + 'static> = <$mty as $crate::traits::Blocking>::ThreadHandle<T>;
+    ${impl $TR::Blocking} {
+        type ThreadHandle<T: Send + 'static> = <$MTY as $TR::Blocking>::ThreadHandle<T>;
 
         // `track_caller` required for tokio-console
         #[inline]
         #[track_caller]
-        fn spawn_blocking<F, T>(&self, f: F) -> <$mty as $crate::traits::Blocking>::ThreadHandle<T>
+        fn spawn_blocking<F, T>(&self, f: F) -> <$MTY as $TR::Blocking>::ThreadHandle<T>
         where
             F: FnOnce() -> T + Send + 'static,
             T: Send + 'static,
         {
-            self.$member.spawn_blocking(f)
+            self.$MEMBER.spawn_blocking(f)
         }
 
         // `track_caller` required for tokio-console
@@ -40,41 +46,41 @@ macro_rules! implement_opaque_runtime {
             F: futures::Future,
             F::Output: Send + 'static
         {
-            self.$member.reenter_block_on(future)
+            self.$MEMBER.reenter_block_on(future)
         }
     }
 
-    impl $crate::traits::ToplevelBlockOn for $t {
+    ${impl $TR::ToplevelBlockOn} {
         // `track_caller` required for tokio-console
         #[inline]
         #[track_caller]
         fn block_on<F: futures::Future>(&self, future: F) -> F::Output {
-            self.$member.block_on(future)
+            self.$MEMBER.block_on(future)
         }
 
     }
 
-    impl $crate::traits::SleepProvider for $t {
-        type SleepFuture = <$mty as $crate::traits::SleepProvider>::SleepFuture;
+    ${impl $TR::SleepProvider} {
+        type SleepFuture = <$MTY as $TR::SleepProvider>::SleepFuture;
         #[inline]
         fn sleep(&self, duration: std::time::Duration) -> Self::SleepFuture {
-            self.$member.sleep(duration)
+            self.$MEMBER.sleep(duration)
         }
     }
 
-    impl $crate::CoarseTimeProvider for $t {
+    ${impl $crate::CoarseTimeProvider} {
         #[inline]
         fn now_coarse(&self) -> $crate::CoarseInstant {
-            self.$member.now_coarse()
+            self.$MEMBER.now_coarse()
         }
     }
 
     #[async_trait::async_trait]
-    impl $crate::traits::NetStreamProvider<std::net::SocketAddr> for $t {
-        type Stream = <$mty as $crate::traits::NetStreamProvider>::Stream;
-        type Listener = <$mty as $crate::traits::NetStreamProvider>::Listener;
-        type ConnectOptions = <$mty as $crate::traits::NetStreamProvider>::ConnectOptions;
-        type ListenOptions = <$mty as $crate::traits::NetStreamProvider>::ListenOptions;
+    ${impl $TR::NetStreamProvider<std::net::SocketAddr>} {
+        type Stream = <$MTY as $TR::NetStreamProvider>::Stream;
+        type Listener = <$MTY as $TR::NetStreamProvider>::Listener;
+        type ConnectOptions = <$MTY as $TR::NetStreamProvider>::ConnectOptions;
+        type ListenOptions = <$MTY as $TR::NetStreamProvider>::ListenOptions;
         #[inline]
         #[tracing::instrument(skip_all, level = "trace")]
         async fn connect(
@@ -82,7 +88,7 @@ macro_rules! implement_opaque_runtime {
             addr: &std::net::SocketAddr,
             options: &Self::ConnectOptions,
         ) -> std::io::Result<Self::Stream> {
-            self.$member.connect(addr, options).await
+            self.$MEMBER.connect(addr, options).await
         }
         #[inline]
         async fn listen(
@@ -90,91 +96,89 @@ macro_rules! implement_opaque_runtime {
             addr: &std::net::SocketAddr,
             options: &Self::ListenOptions,
         ) -> std::io::Result<Self::Listener> {
-            self.$member.listen(addr, options).await
+            self.$MEMBER.listen(addr, options).await
         }
     }
     #[async_trait::async_trait]
-    impl $crate::traits::NetStreamProvider<tor_general_addr::unix::SocketAddr> for $t {
-        type Stream = <$mty as $crate::traits::NetStreamProvider<tor_general_addr::unix::SocketAddr>>::Stream;
-        type Listener = <$mty as $crate::traits::NetStreamProvider<tor_general_addr::unix::SocketAddr>>::Listener;
-        type ConnectOptions = <$mty as $crate::traits::NetStreamProvider<tor_general_addr::unix::SocketAddr>>::ConnectOptions;
-        type ListenOptions = <$mty as $crate::traits::NetStreamProvider<tor_general_addr::unix::SocketAddr>>::ListenOptions;
+    ${impl $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>} {
+        type Stream = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::Stream;
+        type Listener = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::Listener;
+        type ConnectOptions = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::ConnectOptions;
+        type ListenOptions = <$MTY as $TR::NetStreamProvider<$UNIX_SOCKET_ADDR>>::ListenOptions;
         #[inline]
         #[tracing::instrument(skip_all, level = "trace")]
         async fn connect(
             &self,
-            addr: &tor_general_addr::unix::SocketAddr,
+            addr: &$UNIX_SOCKET_ADDR,
             options: &Self::ConnectOptions,
         ) -> std::io::Result<Self::Stream> {
-            self.$member.connect(addr, options).await
+            self.$MEMBER.connect(addr, options).await
         }
         #[inline]
         async fn listen(
             &self,
-            addr: &tor_general_addr::unix::SocketAddr,
+            addr: &$UNIX_SOCKET_ADDR,
             options: &Self::ListenOptions,
         ) -> std::io::Result<Self::Listener> {
-            self.$member.listen(addr, options).await
+            self.$MEMBER.listen(addr, options).await
         }
     }
 
-    impl<S> $crate::traits::TlsProvider<S> for $t
-    where S: futures::AsyncRead + futures::AsyncWrite + $crate::traits::StreamOps + Unpin + Send + 'static,
+    ${impl<S, $tgens> $TR::TlsProvider<S>
+    where S: futures::AsyncRead + futures::AsyncWrite + $TR::StreamOps + Unpin + Send + 'static,
+          $twheres
+    }
     {
-        type Connector = <$mty as $crate::traits::TlsProvider<S>>::Connector;
-        type TlsStream = <$mty as $crate::traits::TlsProvider<S>>::TlsStream;
-        type Acceptor = <$mty as $crate::traits::TlsProvider<S>>::Acceptor;
-        type TlsServerStream = <$mty as $crate::traits::TlsProvider<S>>::TlsServerStream;
+        type Connector = <$MTY as $TR::TlsProvider<S>>::Connector;
+        type TlsStream = <$MTY as $TR::TlsProvider<S>>::TlsStream;
+        type Acceptor = <$MTY as $TR::TlsProvider<S>>::Acceptor;
+        type TlsServerStream = <$MTY as $TR::TlsProvider<S>>::TlsServerStream;
 
         #[inline]
         fn tls_connector(&self) -> Self::Connector {
-            self.$member.tls_connector()
+            self.$MEMBER.tls_connector()
         }
         #[inline]
-        fn tls_acceptor(&self, settings: $crate::traits::TlsAcceptorSettings) -> std::io::Result<Self::Acceptor> {
-           <$mty as $crate::traits::TlsProvider<S>>::tls_acceptor(&self.$member, settings)
+        fn tls_acceptor(&self, settings: $TR::TlsAcceptorSettings) -> std::io::Result<Self::Acceptor> {
+           <$MTY as $TR::TlsProvider<S>>::tls_acceptor(&self.$MEMBER, settings)
         }
         #[inline]
         fn supports_keying_material_export(&self) -> bool {
-            <$mty as $crate::traits::TlsProvider<S>>::supports_keying_material_export(&self.$member)
+            <$MTY as $TR::TlsProvider<S>>::supports_keying_material_export(&self.$MEMBER)
         }
     }
 
     #[async_trait::async_trait]
-    impl $crate::traits::UdpProvider for $t {
-        type UdpSocket = <$mty as $crate::traits::UdpProvider>::UdpSocket;
+    ${impl $TR::UdpProvider} {
+        type UdpSocket = <$MTY as $TR::UdpProvider>::UdpSocket;
 
         #[inline]
         async fn bind(&self, addr: &std::net::SocketAddr) -> std::io::Result<Self::UdpSocket> {
-            self.$member.bind(addr).await
+            self.$MEMBER.bind(addr).await
         }
     }
 
-    impl $crate::traits::JoinSetProvider for $t {
-        type JoinSet<T: Send + Sync + 'static> = <$mty as $crate::traits::JoinSetProvider>::JoinSet<T>;
+    ${impl $TR::JoinSetProvider} {
+        type JoinSet<T: Send + Sync + 'static> = <$MTY as $TR::JoinSetProvider>::JoinSet<T>;
 
         fn new_join_set<T>(&self) -> Self::JoinSet<T>
         where T: Send + Sync + 'static {
-            self.$member.new_join_set::<T>()
+            self.$MEMBER.new_join_set::<T>()
         }
     }
 
-    impl std::fmt::Debug for $t {
+    ${impl std::fmt::Debug} {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct(stringify!($t)).finish_non_exhaustive()
+            f.debug_struct(stringify!($ttype)).finish_non_exhaustive()
         }
     }
 
-    // This boilerplate will fail unless $t implements Runtime.
+    // This boilerplate will fail unless $ttype implements Runtime.
     #[allow(unused)]
     const _ : () = {
         fn assert_runtime<R: $crate::Runtime>() {}
-        fn check() {
-            assert_runtime::<$t>();
+        fn check<$tgens>() where $twheres {
+            assert_runtime::<$ttype>();
         }
     };
 }
-}
-
-#[allow(unused)] // Can be unused if no runtimes are declared.
-pub(crate) use implement_opaque_runtime;
