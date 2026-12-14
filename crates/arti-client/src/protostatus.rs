@@ -263,6 +263,20 @@ mod test {
         assert!(!logs_contain("listed as required"));
         assert!(!logs_contain("listed as recommended"));
 
+        // Expected missing recommended.
+        let rec_expected: ProtoStatuses = serde_json::from_str(
+            r#"{
+                "client": { "recommended" : "FlowCtrl=2", "required" : "Relay=1" },
+                "relay": { "recommended": "", "required" : ""}
+            }"#,
+        )
+        .unwrap();
+        let r = evaluate_protocol_status(rec_date, &rec_expected, &"Relay=1".parse().unwrap());
+        assert!(r.is_ok());
+        assert!(!logs_contain("listed as required"));
+        assert!(!logs_contain("listed as recommended"));
+        assert!(logs_contain("are missing, but that's expected"));
+
         // Missing recommended.
         let r = evaluate_protocol_status(rec_date, &rec, &"Relay=1-4".parse().unwrap());
         assert!(r.is_ok());

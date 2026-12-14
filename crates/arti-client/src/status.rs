@@ -307,3 +307,70 @@ impl Stream for BootstrapEvents {
         self.inner.poll_next_unpin(cx)
     }
 }
+
+#[cfg(test)]
+mod test {
+    // @@ begin test lint list maintained by maint/add_warning @@
+    #![allow(clippy::bool_assert_comparison)]
+    #![allow(clippy::clone_on_copy)]
+    #![allow(clippy::dbg_macro)]
+    #![allow(clippy::mixed_attributes_style)]
+    #![allow(clippy::print_stderr)]
+    #![allow(clippy::print_stdout)]
+    #![allow(clippy::single_char_pattern)]
+    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unchecked_time_subtraction)]
+    #![allow(clippy::useless_vec)]
+    #![allow(clippy::needless_pass_by_value)]
+    #![allow(clippy::string_slice)] // See arti#2571
+    //! <!-- @@ end test lint list maintained by maint/add_warning @@ -->
+
+    use super::*;
+    use tor_chanmgr::ConnBlockage;
+    use tor_dirmgr::DirBlockage;
+
+    #[test]
+    fn from_conn_blockage() {
+        assert!(matches!(
+            BlockageKind::from(ConnBlockage::NoTcp),
+            BlockageKind::Offline
+        ));
+        assert!(matches!(
+            BlockageKind::from(ConnBlockage::NoHandshake),
+            BlockageKind::Filtering
+        ));
+        assert!(matches!(
+            BlockageKind::from(ConnBlockage::CertsExpired),
+            BlockageKind::ClockSkewed
+        ));
+    }
+
+    #[test]
+    fn from_dir_blockage() {
+        assert!(matches!(
+            BlockageKind::from(DirBlockage::Stalled),
+            BlockageKind::CantBootstrap
+        ));
+        assert!(matches!(
+            BlockageKind::from(DirBlockage::TooManyErrors),
+            BlockageKind::CantBootstrap
+        ));
+    }
+
+    #[test]
+    fn from_setting() {
+        let s = BootstrapStatus::from_setting(BootstrapSetting::default());
+        assert!(!s.ready_for_traffic());
+        assert!(s.blocked().is_some());
+    }
+
+    #[test]
+    fn blockage_accessors() {
+        let b = BootstrapStatus::default().blocked().unwrap();
+        assert!(matches!(b.kind(), BlockageKind::Disabled));
+        assert_eq!(
+            b.message().to_string(),
+            "Client is waiting to be told to bootstrap"
+        );
+    }
+}
