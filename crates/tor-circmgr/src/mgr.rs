@@ -1854,7 +1854,7 @@ fn spawn_expiration_task<B, R>(
             } else {
                 return;
             };
-            match cm.consider_expiring_tunnel(&circ_id, exp_inst).await {
+            match cm.consider_expiring_tunnel(&circ_id, rt_copy.now()).await {
                 Ok(None) => return,
                 Ok(Some(when)) => {
                     duration = when.saturating_duration_since(rt_copy.now());
@@ -2374,6 +2374,38 @@ mod test {
             // If we had launched these separately, they wouldn't share
             // a tunnel.
             assert!(FakeCirc::eq(&c1, &c2));
+        });
+    }
+
+    #[test]
+    fn expiration_after_rescheduling() {
+        MockRuntime::test_with_various(|rt| async move {
+            use crate::config::CircuitTimingBuilder;
+            let tick = Duration::from_secs(1);
+            let timing = CircuitTimingBuilder::default()
+                .max_dirtiness(tick * 2)
+                .build()
+                .unwrap();
+            let mgr = Arc::new(AbstractTunnelMgr::new(
+                make_builder(&rt),
+                rt.clone(),
+                timing,
+            ));
+            let id = FakeId::next();
+            let now = rt.now();
+            let entry = OpenEntry::new(
+                SupportedTunnelUsage::Dir,
+                FakeCirc { id },
+                ExpirationInfo::Dirty { dirty_since: now },
+            );
+            mgr.tunnels.lock().unwrap().add_open(entry);
+
+            // The initial timer fires before the dirty tunnel expires.
+            spawn_expiration_task(&rt, Arc::downgrade(&mgr), id, now + tick);
+            rt.advance_by(tick).await;
+            assert_eq!(mgr.n_tunnels(), 1);
+            rt.advance_by(tick).await;
+            assert_eq!(mgr.n_tunnels(), 0);
         });
     }
 
