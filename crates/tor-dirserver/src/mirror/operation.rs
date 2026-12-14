@@ -86,6 +86,22 @@ const DESCRIPTOR_LIMIT: Option<u64> = Some(92);
 /// The endpoint(s) of a download authority identifying it.
 type DownloadAuthority = [SocketAddr];
 
+/// Successful return from [`StaticEngine::execute()`].
+///
+/// It indicates how the caller should proceed.
+enum ExecSuccess {
+    /// We made progress and should continue immediately with the same instance
+    /// of [`ConsensusBoundData`].
+    Continue,
+
+    /// We must discard the [`ConsensusBoundData`] before the next run and must
+    /// optionally wait until `restart_time` in the case that it is [`Some`].
+    Finished {
+        /// The point in time at which we should start again.
+        restart_time: Timestamp,
+    },
+}
+
 /// Error from [`StaticEngine::execute()`].
 ///
 /// Might or might not be fatal, as determined by [`ExecError::disposition()`].
@@ -193,8 +209,14 @@ enum State {
     /// authority.
     Descriptors,
 
-    /// Hibernate because nothing is left.
-    Hibernate,
+    /// Final end state signalizing that the FSM is finished.
+    ///
+    /// What this means is that no further processing is done, such as because
+    /// we have downloaded all descriptors.
+    ///
+    /// The caller should drop [`ConsensusBoundData`] and wait a given time, as
+    /// implied by [`ExecSuccess`].
+    End,
 }
 
 /// The execution engine for the finite state machine.
@@ -346,9 +368,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
 
                     // We will never be able to verify the consensus, better
                     // times may come ...
-                    Err(ConsensusVerifiabilityError::InsufficientTrustedSigners) => {
-                        State::Hibernate
-                    }
+                    Err(ConsensusVerifiabilityError::InsufficientTrustedSigners) => State::End,
 
                     // We need to fetch more authority certificates from the
                     // network.
@@ -356,7 +376,8 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                 }
             }
 
-            ConsensusBoundData::Unverified { .. } => State::FetchConsensus,
+            // The TTL is over without us having verified a consensus, end now.
+            ConsensusBoundData::Unverified { .. } => State::End,
 
             // ConsensusBoundData::Verified means that we have successfully
             // loaded a recent valid consensus from the database using
@@ -389,18 +410,11 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
                 );
 
                 if consensus.serve_until <= now {
-                    // The ttl has been surpassed, download a new
-                    // consensus.  It is very important TO NOT transition to
-                    // State::LoadConsensus here, because the current consensus
-                    // may still be valid but not fresh anymore, in which case
-                    // State::LoadConsensus will continue to obtain it from the
-                    // database until valid-after has been surpassed, which is
-                    // most definitely not what we want.
-                    State::FetchConsensus
+                    // The ttl has been surpassed, we are done.
+                    State::End
                 } else if missing_routers.is_empty() && missing_micros.is_empty() {
-                    // All queues are empty, meaning we are done, until ttl
-                    // ends.
-                    State::Hibernate
+                    // All queues are empty, meaning we are done.
+                    State::End
                 } else {
                     // The ttl has not been surpassed and we have stuff
                     // to download, so we need to obtain the descriptors.
@@ -423,7 +437,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         endpoint: &DownloadAuthority,
         now: Timestamp,
         rng: &mut R,
-    ) -> Result<(), ExecError> {
+    ) -> Result<ExecSuccess, ExecError> {
         // TODO DIRMIRROR: Right now, we pass around the pool object which is
         // not very nice.  Instead, we should match based on the following
         // criteria: Needs write transaction, needs read transaction, needs
@@ -435,14 +449,35 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         let state = db::read_tx(pool, |tx| self.determine_state(tx, data, now))??;
         debug!("state is {state}");
 
-        match state {
+        let res = match state {
             State::LoadConsensus => self.load_consensus(pool, data, now),
             State::FetchConsensus => Ok(self.fetch_consensus(data, endpoint, now).await?),
             State::AuthCerts => self.auth_certs(pool, data, endpoint, now).await,
             State::StoreConsensus => self.store_consensus(pool, data, now, rng),
             State::Descriptors => self.descriptors(pool, data, endpoint, now).await,
-            State::Hibernate => self.hibernate(data, now).await,
-        }
+
+            // TODO 2881: Right now, determine_state() transitions to State::End
+            // if the ttl has been surpassed or if we are complete.  Change this
+            // so that the ttl check happens outside of it.
+            State::End => {
+                let restart_time = match data {
+                    ConsensusBoundData::Unverified { ttl, .. }
+                    | ConsensusBoundData::Verified {
+                        consensus:
+                            ConsensusMeta {
+                                serve_until: ttl, ..
+                            },
+                        ..
+                    } => *ttl,
+                    // This is not very nice but we will fix this with a
+                    // refactoring of ConsensusBoundData as a struct.
+                    ConsensusBoundData::None => now,
+                };
+                return Ok(ExecSuccess::Finished { restart_time });
+            }
+        };
+
+        res.map(|()| ExecSuccess::Continue)
     }
 
     /// Executes [`State::LoadConsensus`].
@@ -778,36 +813,6 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // we have finally marked descriptors as futile.
         if progress.is_none() {
             Err(ExecError::NoRequestedDocumentsReturned)?;
-        }
-
-        Ok(())
-    }
-
-    /// Hibernates for the remaining ttl of the consensus.
-    async fn hibernate(
-        &self,
-        data: &mut ConsensusBoundData<T>,
-        now: Timestamp,
-    ) -> Result<(), ExecError> {
-        match data {
-            ConsensusBoundData::None => {
-                return Err(internal!("hibernating without a consensus?").into());
-            }
-            // TODO DIRMIRROR: Should the Unverified case be an error or a
-            // success? In other words: Should we exclude the current authority
-            // from the set of the next authorities to try?
-            ConsensusBoundData::Verified {
-                consensus:
-                    ConsensusMeta {
-                        serve_until: ttl, ..
-                    },
-                ..
-            }
-            | ConsensusBoundData::Unverified { ttl, .. } => {
-                let timeout = *ttl - now;
-                debug!("hibernating for {}s", timeout.as_secs());
-                tokio::time::sleep(timeout).await;
-            }
         }
 
         Ok(())
@@ -1673,7 +1678,7 @@ mod test {
         })
         .unwrap()
         .unwrap();
-        assert_eq!(state, State::Hibernate);
+        assert_eq!(state, State::End);
     }
 
     /// Checks whether we can probably load and parse all certificates from
