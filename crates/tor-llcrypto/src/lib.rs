@@ -67,6 +67,9 @@ mod _suppress_unused_crate_warnings {
     // Cargo.toml can't express these negative conditional dependencies.
     #[cfg(feature = "with-openssl")]
     use {aes, ctr, sha1};
+
+    #[cfg(not(all(feature = "experimental", feature = "full")))]
+    use visibility;
 }
 
 #[doc(hidden)]
