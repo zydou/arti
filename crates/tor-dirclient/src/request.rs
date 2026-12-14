@@ -547,10 +547,22 @@ impl sealed::RequestableInner for RouterDescRequest {
     }
 
     fn max_response_len(&self) -> usize {
-        // TODO: Pick a more principled number; I just made these up.
+        // Originally, we assumed an average size of 8KiB per router descriptor.
+        // However, as of December 2026, there are about 2300 router descriptors
+        // exceeding this size limitation.  Even though the average is still at
+        // about 5530 bytes, it may happen that we exceed this limit due to
+        // bad luck in picking missing server descriptors.  To prevent such
+        // bugs, we set the limit to 25KiB (per router descriptor).
+        const SPACE_PER_RD: usize = 25 * 1024;
+
+        // For RequestedDescs::All, we assume a maximum number of 15k relays as
+        // the outer coefficient.  About 50% tolerance to what we are in Dec.
+        // 2026.
+        const MAX_DESCS: usize = 15000;
+
         match self.requested_descriptors {
-            RequestedDescs::Digests(ref digests) => digests.len().saturating_mul(8 * 1024),
-            RequestedDescs::All => 64 * 1024 * 1024, // big but not impossible
+            RequestedDescs::Digests(ref digests) => digests.len().saturating_mul(SPACE_PER_RD),
+            RequestedDescs::All => MAX_DESCS * SPACE_PER_RD, // big but not impossible
         }
     }
 
@@ -1040,7 +1052,7 @@ mod test {
     fn test_rd_request_all() -> Result<()> {
         let req = RouterDescRequest::all();
         assert!(req.partial_response_body_ok());
-        assert_eq!(req.max_response_len(), 1 << 26);
+        assert_eq!(req.max_response_len(), 15000 * 25 * 1024);
 
         let req = crate::util::request_to_string(&req.make_request()?);
 
@@ -1071,7 +1083,7 @@ mod test {
             digests.push(*d2);
         }
         assert!(req.partial_response_body_ok());
-        assert_eq!(req.max_response_len(), 16 << 10);
+        assert_eq!(req.max_response_len(), 2 * 25 * 1024);
 
         let req = crate::util::request_to_string(&req.make_request()?);
 
