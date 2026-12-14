@@ -2015,19 +2015,23 @@ mod test {
 
         let mut invalid_body = String::new();
         let mut invalid_body_sha1 = None;
+        let mut invalid_body_sha1_pos = None;
         for line in original.split_inclusive("\n") {
+            let pos = invalid_body.len();
             invalid_body.push_str(line);
             if line.starts_with("fingerprint ") {
                 invalid_body.push_str("fingerprint this is invalid\n");
             }
             if line == "router-signature\n" {
                 invalid_body_sha1 = Some(Sha1::digest(invalid_body.as_bytes()));
+                invalid_body_sha1_pos = Some(pos);
             }
         }
         assert_invalid_rd(&invalid_body);
         let invalid_body_sha1 = invalid_body_sha1.unwrap();
+        let invalid_body_sha1_pos = invalid_body_sha1_pos.unwrap();
 
-        let invalid_sig = original + "router-signature invalid\n";
+        let invalid_sig = original.clone() + "router-signature invalid\n";
         assert_invalid_rd(&invalid_sig);
 
         // The parser will fail and if the digest matches, we should refuse.
@@ -2037,6 +2041,24 @@ mod test {
             Some(RdRefused(invalid_body_sha1))
         );
 
+        // If we add args to router-signature we should tolerate it.
+        const ROUTER_SIG_ARG_LINE: &str = "router-signature arg1";
+        let invalid_body_args = invalid_body
+            .clone()
+            .replace("router-signature", ROUTER_SIG_ARG_LINE);
+        let invalid_body_args_sha1 = {
+            // We also need to use a different SHA-1 as the covered digest
+            // because the digest includes the entire line.
+            let tmp =
+                invalid_body[..invalid_body_sha1_pos].to_string() + ROUTER_SIG_ARG_LINE + "\n";
+            Sha1::digest(tmp.as_bytes())
+        };
+        let downloads = DescriptorDownloads::from_missing(iter::once(invalid_body_args_sha1));
+        assert_eq!(
+            RdRefused::check(&invalid_body_args, &downloads),
+            Some(RdRefused(invalid_body_args_sha1))
+        );
+
         // If we don't have the digest, we will not refuse.
         let downloads = DescriptorDownloads::from_missing(iter::empty());
         assert_eq!(RdRefused::check(&invalid_body, &downloads), None);
@@ -2044,5 +2066,11 @@ mod test {
         // If the digest matches but the body is valid, we will not refuse.
         let downloads = DescriptorDownloads::from_missing(iter::once(original_sha1));
         assert_eq!(RdRefused::check(&invalid_sig, &downloads), None);
+
+        // If we don't have a router-signature line, we will not refuse.
+        let no_router_sig = original
+            .clone()
+            .replace("router-signature", "router-signature-wrong");
+        assert_eq!(RdRefused::check(&no_router_sig, &downloads), None);
     }
 }
