@@ -321,8 +321,9 @@ impl<T: FlavoredConsensusUnverified> ConsensusBoundData<T> {
     /// [`ConsensusBoundData::creation_time`] + [`UNVERIFIED_TTL`].
     fn ttl(&self) -> Timestamp {
         match &self.consensus {
-            ActiveConsensus::None | ActiveConsensus::Unverified { .. } =>
-                self.creation_time + UNVERIFIED_TTL,
+            ActiveConsensus::None | ActiveConsensus::Unverified { .. } => {
+                self.creation_time + UNVERIFIED_TTL
+            }
             ActiveConsensus::Verified { consensus } => consensus.serve_until,
         }
     }
@@ -472,7 +473,9 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // instruct the caller to start again asap while re-initializing the
         // ConsensusBoundData.
         if now >= data.ttl() {
-            return Ok(ExecSuccess::Finished { restart_time: data.ttl() });
+            return Ok(ExecSuccess::Finished {
+                restart_time: data.ttl(),
+            });
         }
 
         // TODO DIRMIRROR: Right now, we pass around the pool object which is
@@ -493,7 +496,9 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             State::StoreConsensus => self.store_consensus(pool, data, now, rng),
             State::Descriptors => self.descriptors(pool, data, endpoint, now).await,
             State::End => {
-                return Ok(ExecSuccess::Finished { restart_time: data.ttl() });
+                return Ok(ExecSuccess::Finished {
+                    restart_time: data.ttl(),
+                });
             }
         };
 
@@ -567,10 +572,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // failures properly.  This probably requires more thought though.
 
         // And store it.
-        data.consensus = ActiveConsensus::Unverified {
-            consensus,
-            raw,
-        };
+        data.consensus = ActiveConsensus::Unverified { consensus, raw };
 
         Ok(())
     }
@@ -775,9 +777,7 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         now: Timestamp,
     ) -> Result<(), ExecError> {
         let meta = match &mut data.consensus {
-            ActiveConsensus::Verified {
-                consensus,
-            } => consensus,
+            ActiveConsensus::Verified { consensus } => consensus,
             _ => Err(ExecError::Bug(internal!("data not verified")))?,
         };
         let futile = &mut data.futile;
@@ -1574,10 +1574,7 @@ mod test {
             stream.write_all(resp.as_bytes()).await.unwrap();
         });
 
-        engine
-            .fetch_consensus(&mut data, &[saddr])
-            .await
-            .unwrap();
+        engine.fetch_consensus(&mut data, &[saddr]).await.unwrap();
         assert_eq!(data.ttl(), now + UNVERIFIED_TTL);
         match data.consensus {
             ActiveConsensus::Unverified { raw, .. } => {
@@ -1596,13 +1593,13 @@ mod test {
         let pool = testdata2::test_db();
         let mut data = ConsensusBoundData {
             consensus: ActiveConsensus::<Plain>::Unverified {
-            consensus: parse2::parse_netdoc(&ParseInput::new(
-                testdata2::current_consensus_ns().2,
-                "",
-            ))
-            .unwrap(),
-            raw: testdata2::current_consensus_ns().2.to_owned(),
-        },
+                consensus: parse2::parse_netdoc(&ParseInput::new(
+                    testdata2::current_consensus_ns().2,
+                    "",
+                ))
+                .unwrap(),
+                raw: testdata2::current_consensus_ns().2.to_owned(),
+            },
             futile: Default::default(),
             creation_time: testdata2::valid_system_time().into(),
         };
@@ -1742,9 +1739,9 @@ mod test {
         let now = Timestamp::from(testdata2::valid_system_time());
         let mut data = ConsensusBoundData {
             consensus: ActiveConsensus::<Plain>::Unverified {
-            consensus: unverified.clone(),
-            raw: testdata2::current_consensus_ns().2.to_string(),
-        },
+                consensus: unverified.clone(),
+                raw: testdata2::current_consensus_ns().2.to_string(),
+            },
             futile: Default::default(),
             creation_time: now,
         };
@@ -1855,9 +1852,7 @@ mod test {
         // Afterwards, the queue for missing descriptors should be empty
         // as well as futile.
         let meta = match &data.consensus {
-            ActiveConsensus::Verified {
-                consensus: meta,
-            } => *meta,
+            ActiveConsensus::Verified { consensus: meta } => *meta,
             _ => panic!(),
         };
         let futile = data.futile.clone();
