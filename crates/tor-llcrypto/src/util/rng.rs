@@ -15,8 +15,8 @@ pub struct RngCompat<R>(R);
 
 impl<R> RngCompat<R> {
     /// Create a ne RngCompat to wrap `rng`
-    #[cfg_attr(feature = "rng-compat", visibility::make(pub))]
-    pub(crate) fn new(rng: R) -> Self {
+    #[cfg(feature = "rng-compat")]
+    pub fn new(rng: R) -> Self {
         Self(rng)
     }
 }
