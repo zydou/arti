@@ -1052,7 +1052,7 @@ mod test {
     fn test_rd_request_all() -> Result<()> {
         let req = RouterDescRequest::all();
         assert!(req.partial_response_body_ok());
-        assert_eq!(req.max_response_len(), 1 << 26);
+        assert_eq!(req.max_response_len(), 15000 * 25 * 1024);
 
         let req = crate::util::request_to_string(&req.make_request()?);
 
@@ -1083,7 +1083,7 @@ mod test {
             digests.push(*d2);
         }
         assert!(req.partial_response_body_ok());
-        assert_eq!(req.max_response_len(), 16 << 10);
+        assert_eq!(req.max_response_len(), 2 * 25 * 1024);
 
         let req = crate::util::request_to_string(&req.make_request()?);
 
