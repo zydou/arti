@@ -38,7 +38,7 @@ use crate::types::descriptor::*;
 use crate::types::family::{HappyFamilyIds, LegacyFamily};
 use crate::types::policy::*;
 use crate::types::version::TorVersion;
-use crate::types::{EmbeddedCert, misc::*};
+use crate::types::{EmbeddedCert, IfThorough, misc::*};
 use crate::util::PeekableIterator;
 use crate::{
     AllowAnnotations, Error, KeywordEncodable, NetdocErrorKind as EK, NormalItemArgument, Result,
@@ -218,8 +218,7 @@ pub struct RouterDesc {
     /// `family` --- Group relays for the purpose of path selection.
     ///
     /// <https://spec.torproject.org/dir-spec/server-descriptor-format.html#item:family>
-    #[deftly(netdoc(default(skip)))]
-    pub family: Intern<LegacyFamily>,
+    pub family: IfThorough<Option<Intern<LegacyFamily>>>,
 
     /// `family-cert` --- Prove membership in a relay family.
     ///
@@ -856,11 +855,6 @@ impl RouterDesc {
         .chain(self.or_address.iter().copied())
     }
 
-    /// Return the declared family of this descriptor.
-    pub fn family(&self) -> Intern<LegacyFamily> {
-        Intern::clone(&self.family)
-    }
-
     /// Return the authenticated family IDs of this descriptor.
     pub fn family_ids(&self) -> HappyFamilyIds {
         HappyFamilyIds::from_iter(
@@ -1151,23 +1145,6 @@ impl RouterDesc {
             }
         }
 
-        // Family
-        let family = {
-            let mut family = body
-                .maybe(FAMILY)
-                .parse_args_as_str::<LegacyFamily>()?
-                .unwrap_or_else(LegacyFamily::new);
-            if !family.is_empty() {
-                // If this family is nonempty, we add our own RSA id to it, on
-                // the theory that doing so will improve the odds of having a
-                // canonical family shared by all of the members of this family.
-                // If the family is empty, there's no point in adding our own ID
-                // to it, and doing so would only waste memory.
-                family.push(rsa_identity);
-            }
-            family.intern()
-        };
-
         // Family ids (for "happy families")
         //
         // Unfortunately we have to store this as a tuple of KeyUnknownCert and
@@ -1321,7 +1298,7 @@ impl RouterDesc {
             ipv6_policy: ipv6_policy.intern(),
             overload_general: Default::default(),
             contact: Default::default(),
-            family,
+            family: IfThorough::Ignored,
             family_cert: embedded_family_certs.into(),
             caches_extra_info: is_extrainfo_cache,
             extra_info_digest: Default::default(),
@@ -1459,11 +1436,13 @@ mod test {
 
     use crate::{
         encode::{NetdocEncodable, NetdocEncoder},
-        parse2::{self, NetdocParseableUnverified, ParseInput},
-        test_support::{raw_find_item_rhs, raw_item_count},
+        parse2::{self, NetdocParseableUnverified, ParseInput, ParseOptions},
+        test_support::{raw_find_item_rhs, raw_item_count, regsub},
+        testdata2,
     };
     use tor_basic_utils::test_rng::testing_rng;
     use tor_checkable::TimeValidityError;
+    use tor_error::ErrorReport as _;
     use tor_llcrypto::pk::{curve25519, ed25519::Ed25519PublicKey, rsa};
 
     use super::*;
@@ -1485,7 +1464,6 @@ mod test {
 
     #[test]
     fn parse_arbitrary() -> Result<()> {
-        use std::str::FromStr;
         use tor_checkable::{SelfSigned, TimeBound};
         let rd = RouterDesc::parse(TESTDATA)?
             .check_signature()?
@@ -1495,14 +1473,6 @@ mod test {
         assert_eq!(rd.router.orport, 443);
         assert_eq!(rd.router.dirport, 0);
         assert_eq!(rd.uptime, Some(1036923));
-        assert_eq!(
-            rd.family.as_ref(),
-            &LegacyFamily::from_str(
-                "$303509ab910ef207b7438c27435c4a2fd579f1b1 \
-                 $56927e61b51e6f363fb55498150a6ddfcf7077f2"
-            )
-            .unwrap()
-        );
 
         assert_eq!(
             rd.rsa_identity().to_string(),
@@ -2003,5 +1973,91 @@ mod test {
 
         negative_rd.verify(negative_rd.published.0);
         positive_rd.verify(positive_rd.published.0);
+    }
+
+    // Test that phasing out of `family` items in routerdescs is working correctly.
+    // This test case proves that using `IfThorough` in a real netdoc works.
+    // This may be otiose, given that `IfThorough` has comprehensive unit tests,
+    // so we maybe don't need to add a test case like this for future removed elements,
+    // if they are simple.
+    //
+    // TODO DIRAUTH also this test case does not drive the parser through the
+    // real top-level entrypoints in arti-client, arti-relay, and arti-dirauth.
+    // The default behaviour is correct everywhere except arti-dirauth, where we
+    // really ought to have some tests that prove routerdesc parsing is thorough.
+    // But the dirauth code that parses routerdescs doesn't exist yet.
+    #[test]
+    #[cfg(feature = "retain-unknown")]
+    fn legacy_family_ifthorough() {
+        use crate::parse2::ErrorProblem as EP;
+
+        let desc = testdata2::CACHED_DESCRIPTORS_NEW
+            .split("\nrouter ")
+            .next()
+            .unwrap();
+
+        // Check that `family_lines` yields def_exp with default parsing,
+        // and `faith_exp` with maximally_faithful parsing.
+        let chk = |family_lines: &_, def_exp, faith_exp| {
+            let mut desc = desc.to_owned();
+            regsub(&mut desc, "^family .*\n", "");
+            regsub(&mut desc, "^published", format!("{family_lines}published"));
+            eprintln!("==== 8<- ====\n{desc}\n==== ->8 ====");
+
+            let chk_way = |exp, options_f: fn(&mut _)| {
+                let mut input = ParseInput::new(&desc, "<(modified) desc>");
+                options_f(input.options_mut());
+                let got = parse2::parse_netdoc(&input)
+                    .map(|_: RouterDescUnverified| ())
+                    .map_err(|e| {
+                        eprintln!("{e:?} {}", e.report());
+                        let l = desc.split('\n').nth(e.lno - 1).unwrap();
+                        assert!(l.starts_with("family"), "{l:?}");
+                        e.problem
+                    });
+                assert_eq!(got, exp);
+            };
+
+            chk_way(def_exp, |_| {});
+            chk_way(faith_exp, ParseOptions::set_maximally_faithful);
+        };
+
+        // CASE: routerdesc without family line parses both ways
+        chk(
+            //
+            "",
+            Ok(()),
+            Ok(()),
+        );
+
+        let good_old_family_line = concat!(
+            "family $303509AB910EF207B7438C27435C4A2FD579F1B1",
+            " $56927E61B51E6F363FB55498150A6DDFCF7077F2\n"
+        );
+
+        // CASE: good old family line is always accepted
+        chk(
+            //
+            good_old_family_line,
+            Ok(()),
+            Ok(()),
+        );
+
+        // CASE: duplicate family line is rejected iff thorough
+        chk(
+            &[good_old_family_line; 2].into_iter().collect::<String>(),
+            Ok(()),
+            Err(EP::ItemRepeated),
+        );
+
+        // CASE: family line with bad argument is rejected iff thorough
+        chk(
+            "family \\$GARBAGE\n",
+            Ok(()),
+            Err(EP::InvalidArgument {
+                field: "0",
+                column: 8,
+            }),
+        );
     }
 }

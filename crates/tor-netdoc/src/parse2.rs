@@ -213,6 +213,24 @@ define_derive_deftly! {
         }
       )
 
+        /// Enable maximally faithful and thorough parsing
+        ///
+        /// Parses and retains even obsolete elements etc.
+        /// (note that this may make the parsing more pick and thus more fragile).
+        /// And retains unknown values.
+        ///
+        // There is some duplication between this and ParseOptions:: set_maximally_faithful.
+        // If we ever have another pair of methods like this, we should probably macro more.
+        //
+        /// Convenience method to call
+        /// [`.options_mut().set_maximally_faithful()`](ParseOptions::set_maximally_faithful).
+        #[cfg(feature = "retain-unknown")]
+        #[must_use = "maximally_faithful returns a new ParseInput, which should then be used"]
+        pub fn maximally_faithful(mut self) -> Self {
+            self.options_mut().set_maximally_faithful();
+            self
+        }
+
         /// Enable retention of unknown values during parsing
         ///
         /// Convenience method to set
@@ -224,6 +242,31 @@ define_derive_deftly! {
             self.options_mut().retain_unknown_values = Unknown::Retained(());
             self
         }
+    }
+}
+
+impl ParseOptions {
+    /// Enable maximally faithful and thorough parsing
+    ///
+    /// Parses and retains even obsolete elements etc.
+    /// (note that this may make the parsing more pick and thus more fragile).
+    /// And retains unknown values.
+    ///
+    // There is some duplication between this and ParseInput::maximally_faithful.
+    // If we ever have another pair of methods like this, we should probably macro more.
+    //
+    /// Currently sets both
+    /// [`.options_mut().retain_unknown_values`](ParseOptions::retain_unknown_values)
+    /// and
+    /// [`.options_mut().if_thorugh`](ParseOptions::if_thorough).
+    ///
+    /// Often it will be convenient to use [`ParseInput::maximally_faithful`] instead.
+    // We want this as well as that convenience method because that method needs to
+    // take the owned ParseInput, so can't always be used.
+    #[cfg(feature = "retain-unknown")]
+    pub fn set_maximally_faithful(&mut self) {
+        self.retain_unknown_values = Unknown::Retained(());
+        self.if_thorough = IfThorough::Retained(());
     }
 }
 

@@ -3365,7 +3365,7 @@ mod test {
         .unwrap()
             + Duration::from_secs(1);
 
-        let input = ParseInput::new(&text, file).retain_unknown_values();
+        let input = ParseInput::new(&text, file).maximally_faithful();
         let doc: UV = parse_netdoc(&input)?;
 
         let certs = {
@@ -3702,13 +3702,13 @@ $2
 
         let authcert = parse_netdoc::<AuthCertUnverified>(
             &ParseInput::new(testdata2::keys::AUTHORITY_CERTIFICATE, "authcert")
-                .retain_unknown_values(),
+                .maximally_faithful(),
         )?;
         let authcert = authcert.unwrap_unverified().0;
         let authority_id = authcert.fingerprint;
 
         let doc = test_support::find_vote_by_authority_id(
-            &ParseInput::new(testdata2::V3_STATUS_VOTES, "v3-status-votes").retain_unknown_values(),
+            &ParseInput::new(testdata2::V3_STATUS_VOTES, "v3-status-votes").maximally_faithful(),
             *authority_id,
         )
         .0
