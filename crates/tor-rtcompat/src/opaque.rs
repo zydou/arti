@@ -124,7 +124,7 @@ define_derive_deftly! {
         }
     }
 
-    ${impl<S, $tgens> $TR::TlsProvider<S> for $ttype
+    ${impl<S, $tgens> $TR::TlsProvider<S>
     where S: futures::AsyncRead + futures::AsyncWrite + $TR::StreamOps + Unpin + Send + 'static,
           $twheres
     }
