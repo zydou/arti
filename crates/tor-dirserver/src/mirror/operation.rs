@@ -29,6 +29,7 @@ use educe::Educe;
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use rand::Rng;
+use regex::Regex;
 use rusqlite::Transaction;
 use thiserror::Error;
 use tokio::net::TcpStream;
@@ -1288,13 +1289,21 @@ impl RdRefused {
         // descriptor not being marked as refused.
         const ROUTER_SIG_KW: &str = "router-signature";
 
-        // +1 because we don't want to munch the first \n.
-        let router_sig = raw.find(&format!("\n{ROUTER_SIG_KW}\n"))? + 1;
+        // Regular expression matching the first line starting with
+        // "router-signature", optionally followed by arguments, terminated with
+        // a \n.
+        let re = Regex::new(&format!(r"\n{ROUTER_SIG_KW}(?:[ \t][^\n]*)?\n"))
+            .expect("regex is invalid?");
+
+        // +1 because we don't want to much the first \n.
+        let matched = re.find(raw)?;
+        let router_sig = matched.start() + 1;
+        let router_sig_lf = matched.end(); // this is already beyond \n.
 
         // raw_body != covered_body because the latter contains
         // the signature keyword line.
         let raw_body = raw.get(..router_sig)?;
-        let covered_body = raw.get(..router_sig + format!("{ROUTER_SIG_KW}\n").len())?;
+        let covered_body = raw.get(..router_sig_lf)?;
 
         // The digest over the covered body should yield a value that matches
         // with one in our request.
