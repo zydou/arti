@@ -43,11 +43,15 @@
 //! agnostic on how it accepts such connections, as directory authorities continue
 //! to advertise their directory address.
 
-use std::{convert::Infallible, path::PathBuf};
+use std::{collections::HashSet, convert::Infallible, path::PathBuf};
 
 use futures::Stream;
+use rand::rngs::SmallRng;
 use thiserror::Error;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    task::JoinSet,
+};
 use tor_dircommon::{
     authority::AuthorityContacts,
     config::{DirTolerance, DownloadScheduleConfig},
@@ -60,6 +64,8 @@ mod operation;
 
 pub use operation::ExecError as OperationExecError;
 use tor_error::{internal, void::Void};
+
+use crate::{DatabaseError, database};
 
 /// Core data type of a directory mirror.
 ///
@@ -110,6 +116,14 @@ pub struct DirMirrorWithBackend<B> {
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum FatalError {
+    /// The initial open of the database failed.
+    #[error("unable to open database: {path}: {err}")]
+    DatabaseOpen {
+        /// The path we tried to open the database at.
+        path: PathBuf,
+        /// The concrete error on why it failed.
+        err: DatabaseError,
+    },
     /// A fatal error originating from the operation module.
     #[error("fatal operation error: {0}")]
     Operation(#[from] OperationExecError),
@@ -208,15 +222,53 @@ impl DirMirror {
     // the stream over to DirMirror::serve().
     //
     // See https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4222#note_3437135
-    // XXX: Change Ok type to Void.
     pub async fn serve<S, T, E>(self, listener: S) -> Result<(), FatalError>
     where
         S: Stream<Item = Result<T, E>> + Unpin + Send + 'static,
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
         E: std::error::Error + Send + 'static,
     {
-        Self::dummy(listener).await?;
-        Ok(())
+        use tor_netdoc::doc::netstatus::md::NetworkStatusUnverified as Md;
+        use tor_netdoc::doc::netstatus::plain::NetworkStatusUnverified as Plain;
+
+        let pool = database::open(&self.path).map_err(|err| FatalError::DatabaseOpen {
+            path: self.path,
+            err,
+        })?;
+
+        let mut tasks = JoinSet::new();
+        tasks.spawn(Self::dummy(listener));
+
+        macro_rules! spawn_operate {
+            ($flavor:ty) => {
+                let pool = pool.clone();
+                let tolerance = self.tolerance.clone();
+                let authorities = self.authorities.clone();
+                tasks.spawn(async {
+                    operation::operate::<$flavor, SmallRng>(
+                        pool,
+                        tolerance,
+                        HashSet::new(),
+                        authorities,
+                        rand::make_rng(),
+                    )
+                    .await
+                    .map_err(|e| e.error.into())
+                });
+            };
+        }
+        spawn_operate!(Plain);
+        spawn_operate!(Md);
+
+        // Wait for the first task to fail fatally (hopefully not).
+        // The use of a JoinSet automatically cancels the other tasks on drop.
+        match tasks.join_next().await {
+            Some(Ok(Ok(_))) => Err(internal!("task returned Ok(Void)?"))?,
+            Some(Ok(Err(e))) => Err(e)?,
+            // Handling the case of a panic'ed task as a Bug should be ok.
+            Some(Err(_)) => Err(internal!("task panic'ed?"))?,
+            None => Err(internal!("None despite spawning tasks?"))?,
+        }
     }
 
     /// Dummy responder replying with status code 500.
