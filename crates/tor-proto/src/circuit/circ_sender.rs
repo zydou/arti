@@ -201,6 +201,14 @@ pub(crate) enum SendError {
 }
 
 impl CircuitRxSender {
+    /// Send a cell down this channel, following the [`WhenFull`] policy of this sender.
+    pub(crate) async fn deliver(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
+        match self.borrow_for_sending()?.when_full {
+            WhenFull::Wait => self.send(msg).await,
+            WhenFull::Fail => self.try_send(msg),
+        }
+    }
+
     /// Send a cell down this channel
     ///
     /// If the sender is already closed (i.e., if we have already sent DESTROY),
@@ -223,14 +231,6 @@ impl CircuitRxSender {
         } else {
             self.borrow_for_sending()?.cell_tx.send(msg).await?;
             Ok(())
-        }
-    }
-
-    /// Send a cell down this channel, following the [`WhenFull`] policy of this sender.
-    pub(crate) async fn deliver(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
-        match self.borrow_for_sending()?.when_full {
-            WhenFull::Wait => self.send(msg).await,
-            WhenFull::Fail => self.try_send(msg),
         }
     }
 
