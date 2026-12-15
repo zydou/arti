@@ -57,6 +57,8 @@ use tor_dircommon::dir_plugin_backend::DirBackendPlugin;
 
 mod operation;
 
+pub use operation::ExecError as OperationExecError;
+
 /// Core data type of a directory mirror.
 ///
 /// # External Notes

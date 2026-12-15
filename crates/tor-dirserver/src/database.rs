@@ -93,7 +93,7 @@ PRAGMA busy_timeout=1000;
 /// database in one way or another.
 #[derive(Debug, Error)]
 #[non_exhaustive]
-pub(crate) enum DatabaseError {
+pub enum DatabaseError {
     /// A low-level SQLite error has occurred, which can have a basically
     /// infinite amount of reasons, all of them outlined in the actual SQLite
     /// and [`rusqlite`] documentation.

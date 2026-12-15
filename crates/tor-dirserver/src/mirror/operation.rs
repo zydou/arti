@@ -108,7 +108,8 @@ enum ExecSuccess {
 ///
 /// Might or might not be fatal, as determined by [`ExecError::disposition()`].
 #[derive(Debug, Error)]
-enum ExecError {
+#[non_exhaustive]
+pub enum ExecError {
     /// TCP connection failure.
     #[error("TCP connection failure: {0}")]
     TcpConnect(std::io::Error),
@@ -191,7 +192,7 @@ impl ExecError {
 #[derive(Debug)]
 pub(crate) struct FatalError {
     /// The underlying error.
-    error: ExecError,
+    pub error: ExecError,
 
     /// ZST serving as a promise that the error is actually fatal.
     ///
