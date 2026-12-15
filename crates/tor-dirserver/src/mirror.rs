@@ -46,6 +46,7 @@
 use std::{convert::Infallible, path::PathBuf};
 
 use futures::Stream;
+use thiserror::Error;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tor_dircommon::{
     authority::AuthorityContacts,
@@ -102,6 +103,15 @@ pub struct DirMirrorWithBackend<B> {
     mirror: DirMirror,
     /// The backend to use for handling requests instead.
     backend: B,
+}
+
+/// A fatal error in a component that makes further execution impossible.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum FatalError {
+    /// A fatal error originating from the operation module.
+    #[error("fatal operation error: {0}")]
+    Operation(#[from] OperationExecError),
 }
 
 #[cfg(feature = "dir-plugin-backend")]
@@ -194,7 +204,8 @@ impl DirMirror {
     // the stream over to DirMirror::serve().
     //
     // See https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4222#note_3437135
-    pub async fn serve<S, T, E>(self, mut listener: S) -> Result<(), Infallible>
+    // XXX: Change Ok type to Void.
+    pub async fn serve<S, T, E>(self, mut listener: S) -> Result<(), FatalError>
     where
         S: Stream<Item = Result<T, E>> + Unpin,
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
