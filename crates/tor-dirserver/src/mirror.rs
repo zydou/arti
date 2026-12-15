@@ -59,6 +59,7 @@ use tor_dircommon::dir_plugin_backend::DirBackendPlugin;
 mod operation;
 
 pub use operation::ExecError as OperationExecError;
+use tor_error::{internal, void::Void};
 
 /// Core data type of a directory mirror.
 ///
@@ -112,6 +113,9 @@ pub enum FatalError {
     /// A fatal error originating from the operation module.
     #[error("fatal operation error: {0}")]
     Operation(#[from] OperationExecError),
+    /// Internal error that should not happen.
+    #[error("bug: {0}")]
+    Bug(#[from] tor_error::Bug),
 }
 
 #[cfg(feature = "dir-plugin-backend")]
@@ -205,7 +209,18 @@ impl DirMirror {
     //
     // See https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4222#note_3437135
     // XXX: Change Ok type to Void.
-    pub async fn serve<S, T, E>(self, mut listener: S) -> Result<(), FatalError>
+    pub async fn serve<S, T, E>(self, listener: S) -> Result<(), FatalError>
+    where
+        S: Stream<Item = Result<T, E>> + Unpin,
+        T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+        E: std::error::Error,
+    {
+        Self::dummy(listener).await?;
+        Ok(())
+    }
+
+    /// Dummy responder replying with status code 500.
+    async fn dummy<S, T, E>(mut listener: S) -> Result<Void, FatalError>
     where
         S: Stream<Item = Result<T, E>> + Unpin,
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -237,6 +252,6 @@ impl DirMirror {
             }
         }
 
-        Ok(())
+        Err(internal!("listener closed?"))?
     }
 }
