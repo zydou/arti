@@ -1292,7 +1292,7 @@ impl RdRefused {
         // Regular expression matching the first line starting with
         // "router-signature", optionally followed by arguments, terminated with
         // a \n.
-        let re = Regex::new(&format!(r"\n{ROUTER_SIG_KW}(?:[ \t][^\n]*)?\n"))
+        let re = Regex::new(&format!(r"(?m)^{ROUTER_SIG_KW}(?:[ \t][^\n]*)?\n"))
             .expect("regex is invalid?");
 
         // +1 because we don't want to much the first \n.
