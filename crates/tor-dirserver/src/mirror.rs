@@ -90,7 +90,7 @@ use crate::{DatabaseError, database};
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct DirMirror {
-    /// The [`PathBuf`] where the [`database`](crate::database) is located.
+    /// The [`PathBuf`] where the database is located.
     path: PathBuf,
     /// The [`AuthorityContacts`] data structure for contacting authorities.
     authorities: AuthorityContacts,

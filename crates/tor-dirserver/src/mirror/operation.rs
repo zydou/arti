@@ -104,9 +104,9 @@ enum ExecSuccess {
     },
 }
 
-/// Error from [`StaticEngine::execute()`].
+/// Errors from a main execution iterator.
 ///
-/// Might or might not be fatal, as determined by [`ExecError::disposition()`].
+// Might or might not be fatal, as determined by [`ExecError::disposition()`].
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ExecError {
