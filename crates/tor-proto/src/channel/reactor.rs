@@ -859,7 +859,10 @@ impl<R: Runtime> Reactor<R> {
             circid: CircId,
             msg: AnyChanMsg,
         ) -> Result<()> {
-            if sender.send(msg).await.is_err() {
+            // This deliver will never fail except if the circuit is really gone. That is
+            // because `DESTROY` cells go through a special oneshot channel that
+            // guarantees delivery as long as the circuit still exists.
+            if sender.deliver(msg).await.is_err() {
                 trace!(
                     channel_id = %chan_id,
                     circ_id = %circid,

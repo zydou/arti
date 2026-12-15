@@ -25,8 +25,8 @@ use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
 /// ## No [`Sink`](futures::Sink) implementation
 ///
 /// This type intentionally does not implement [`Sink`](futures::Sink).
-/// Instead it provides a [`send()`](CircuitRxSender::send) function
-/// similar to [`SinkExt::send`](futures::SinkExt::send).
+/// Instead it provides a [`deliver()`](CircuitRxSender::deliver) function
+/// somewhat similar to [`SinkExt::send`](futures::SinkExt::send).
 ///
 /// The reason for doing it this way is because we cannot provide
 /// a correct `Sink::poll:ready()` implementation
@@ -211,7 +211,7 @@ impl CircuitRxSender {
     // In practice, we never write more than 1 DESTROY cell to this sender,
     // because the channel reactor removes the circuit (and corresponding CircuitRxSender)
     // from its circ map after the first DESTROY.
-    pub(crate) async fn send(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
+    async fn send(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
         if let AnyChanMsg::Destroy(d) = msg {
             let inner = self.take_inner()?;
 
@@ -319,7 +319,7 @@ pub(crate) mod test {
         ($tx:expr, $rx:expr) => {{
             assert!($rx.next().await.is_none());
             // Cannot send any more cells once the sender is closed
-            let err = $tx.send(relay_msg()).await.unwrap_err();
+            let err = $tx.deliver(relay_msg()).await.unwrap_err();
             assert!(matches!(err, SendError::Closed));
         }};
     }
@@ -332,8 +332,8 @@ pub(crate) mod test {
         MockRuntime::test_with_various(|_rt| async move {
             let (mut tx, mut rx) = fake_mpsc(BUFFER_SIZE);
 
-            tx.send(relay_msg()).await.unwrap();
-            tx.send(destroy_msg(DestroyReason::HIBERNATING))
+            tx.deliver(relay_msg()).await.unwrap();
+            tx.deliver(destroy_msg(DestroyReason::HIBERNATING))
                 .await
                 .unwrap();
 
@@ -351,7 +351,7 @@ pub(crate) mod test {
         MockRuntime::test_with_various(|_rt| async move {
             let (mut tx, mut rx) = fake_mpsc(BUFFER_SIZE);
 
-            tx.send(destroy_msg(DestroyReason::HIBERNATING))
+            tx.deliver(destroy_msg(DestroyReason::HIBERNATING))
                 .await
                 .unwrap();
             let destroy = rx.next().await.unwrap();
@@ -368,7 +368,7 @@ pub(crate) mod test {
             let (mut tx, mut rx) = fake_mpsc(BUFFER_SIZE);
 
             for _ in 0..3 {
-                tx.send(relay_msg()).await.unwrap();
+                tx.deliver(relay_msg()).await.unwrap();
             }
 
             for _ in 0..3 {
@@ -380,7 +380,9 @@ pub(crate) mod test {
             // The queue is now empty
             assert!(rx.poll_next_unpin(&mut noop_cx).is_pending());
 
-            tx.send(destroy_msg(DestroyReason::PROTOCOL)).await.unwrap();
+            tx.deliver(destroy_msg(DestroyReason::PROTOCOL))
+                .await
+                .unwrap();
 
             let destroy = rx.next().await.unwrap();
             assert!(matches!(destroy, AnyChanMsg::Destroy(_)));
@@ -396,7 +398,7 @@ pub(crate) mod test {
 
             // Fill the queue with data...
             loop {
-                let fut = Box::pin(tx.send(relay_msg()));
+                let fut = Box::pin(tx.deliver(relay_msg()));
                 match futures::poll!(fut) {
                     Poll::Pending => {
                         // Full, time to break
@@ -408,7 +410,9 @@ pub(crate) mod test {
                 }
             }
             // ...followed by a destroy
-            tx.send(destroy_msg(DestroyReason::INTERNAL)).await.unwrap();
+            tx.deliver(destroy_msg(DestroyReason::INTERNAL))
+                .await
+                .unwrap();
 
             // The destroy cell goes through even though the queue is full,
             // ahead of all the queued data
