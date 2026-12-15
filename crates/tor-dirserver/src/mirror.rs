@@ -211,9 +211,9 @@ impl DirMirror {
     // XXX: Change Ok type to Void.
     pub async fn serve<S, T, E>(self, listener: S) -> Result<(), FatalError>
     where
-        S: Stream<Item = Result<T, E>> + Unpin,
+        S: Stream<Item = Result<T, E>> + Unpin + Send + 'static,
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-        E: std::error::Error,
+        E: std::error::Error + Send + 'static,
     {
         Self::dummy(listener).await?;
         Ok(())
@@ -222,9 +222,9 @@ impl DirMirror {
     /// Dummy responder replying with status code 500.
     async fn dummy<S, T, E>(mut listener: S) -> Result<Void, FatalError>
     where
-        S: Stream<Item = Result<T, E>> + Unpin,
+        S: Stream<Item = Result<T, E>> + Unpin + Send + 'static,
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-        E: std::error::Error,
+        E: std::error::Error + Send + 'static,
     {
         use futures::StreamExt as _;
         use tokio::io::AsyncWriteExt as _;
