@@ -319,6 +319,8 @@ impl<T: FlavoredConsensusUnverified> ConsensusBoundData<T> {
     ///
     /// Intercepts from either [`ConsensusMeta::serve_until`] or
     /// [`ConsensusBoundData::creation_time`] + [`UNVERIFIED_TTL`].
+    // TODO DIRMIRROR: The name is a bit misleading, consider naming it
+    // something like restart_time or perhaps serve_until?
     fn ttl(&self) -> Timestamp {
         match &self.consensus {
             ActiveConsensus::None | ActiveConsensus::Unverified { .. } => {
