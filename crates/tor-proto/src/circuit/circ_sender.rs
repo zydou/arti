@@ -41,9 +41,20 @@ use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
 #[derive(Debug)]
 pub(crate) struct CircuitRxSender(Option<CircuitRxSenderInner>);
 
+/// What a [`CircuitRxSender`] does with a cell when its queue is full.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum WhenFull {
+    /// Wait until there is room in the queue (blocking).
+    Wait,
+    /// Fail with [`SendError::Full`] (non blocking).
+    Fail,
+}
+
 /// The inner state of a [`CircuitRxSender`].
 #[derive(Debug)]
 struct CircuitRxSenderInner {
+    /// What to do when the queue is full.
+    when_full: WhenFull,
     /// Sender for sending `DESTROY` to [`CircuitRxReceiver`]
     destroy_tx: oneshot::Sender<Destroy>,
     /// Sender for sending all other [`AnyChanMsg`]s to [`CircuitRxReceiver`]
@@ -96,9 +107,11 @@ struct CircuitRxReceiverInner {
 pub(crate) fn channel(
     cell_tx: mq_queue::Sender<AnyChanMsg, MpscSpec>,
     cell_rx: mq_queue::Receiver<AnyChanMsg, MpscSpec>,
+    when_full: WhenFull,
 ) -> (CircuitRxSender, CircuitRxReceiver) {
     let (destroy_tx, destroy_rx) = oneshot::channel();
     let sender = CircuitRxSender(Some(CircuitRxSenderInner {
+        when_full,
         destroy_tx,
         cell_tx,
     }));
@@ -213,10 +226,18 @@ impl CircuitRxSender {
         }
     }
 
+    /// Send a cell down this channel, following the [`WhenFull`] policy of this sender.
+    pub(crate) async fn deliver(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
+        match self.borrow_for_sending()?.when_full {
+            WhenFull::Wait => self.send(msg).await,
+            WhenFull::Fail => self.try_send(msg),
+        }
+    }
+
     /// Send a cell down this channel without waiting (non blocking).
     ///
     /// Like [`Self::send`] but returns [`SendError::Full`] if the queue has no room.
-    pub(crate) fn try_send(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
+    fn try_send(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
         if let AnyChanMsg::Destroy(d) = msg {
             let inner = self.take_inner()?;
             return inner
@@ -281,7 +302,7 @@ pub(crate) mod test {
     pub(crate) fn fake_mpsc(buffer: usize) -> (CircuitRxSender, CircuitRxReceiver) {
         let (tx, rx) = crate::fake_mpsc(buffer);
 
-        crate::circuit::circ_sender::channel(tx, rx)
+        crate::circuit::circ_sender::channel(tx, rx, WhenFull::Wait)
     }
 
     /// A DESTROY message

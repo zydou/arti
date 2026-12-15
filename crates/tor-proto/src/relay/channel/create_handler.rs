@@ -5,7 +5,7 @@ use crate::ccparams::{
     AlgorithmDiscriminants, CongestionWindowParams, FixedWindowParams, RoundTripEstimatorParams,
     VegasParams,
 };
-use crate::channel::Channel;
+use crate::channel::{Channel, CircuitQueuePolicy};
 use crate::circuit::celltypes::{CreateRequest, CreateResponse};
 use crate::circuit::circhop::{HandshakeParamsError, HopSettings};
 use crate::circuit::metrics::CircuitMetrics;
@@ -240,16 +240,12 @@ impl CreateRequestHandler {
 
         let memquota = CircuitAccount::new(memquota)?;
 
-        // We use a large mpsc queue here since a circuit should never block the channel,
-        // and we hope that memquota will help us if an attacker intentionally fills this buffer.
-        // We use `10_000_000` since `usize::MAX` causes `futures::channel::mpsc` to panic.
-        // TODO(relay): We should switch to an unbounded queue, but the circuit reactor is expecting
-        // a bounded queue.
+        let policy = CircuitQueuePolicy::RELAY;
         let time_provider = DynTimeProvider::new(runtime.clone());
         let account = memquota.as_raw_account();
+        let (sender, receiver) = MpscSpec::new(policy.size).new_mq(time_provider, account)?;
         let (sender, receiver) =
-            MpscSpec::new(10_000_000).new_mq(time_provider.clone(), account)?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(sender, receiver);
+            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
 
         // TODO(relay): Do we really want a client padding machine here?
         let (padding_ctrl, padding_stream) =

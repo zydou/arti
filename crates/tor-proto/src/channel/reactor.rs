@@ -672,7 +672,7 @@ impl<R: Runtime> Reactor<R> {
         match ent {
             CircEnt::OpenOrigin { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
-                if let Err(e) = s.try_send(msg) {
+                if let Err(e) = s.deliver(msg).await {
                     if matches!(e, crate::circuit::circ_sender::SendError::Full) {
                         metrics::circuit_closed_backward_queue_full();
                     }
@@ -685,7 +685,7 @@ impl<R: Runtime> Reactor<R> {
             #[cfg(feature = "relay")]
             CircEnt::OpenRelay { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
-                if let Err(e) = s.try_send(msg) {
+                if let Err(e) = s.deliver(msg).await {
                     if matches!(e, crate::circuit::circ_sender::SendError::Full) {
                         metrics::circuit_closed_forward_queue_full();
                     }
