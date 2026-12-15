@@ -121,7 +121,7 @@ use tor_geoip::{CountryCode, GeoipDb, HasCountryCode};
 pub use hsdir_params::HsDirParams;
 
 #[cfg(feature = "relay")]
-use {std::net::SocketAddr, std::num::NonZero};
+use {std::net::SocketAddr, std::num::NonZero, tor_netdoc::types::relay_flags::RelayFlag};
 
 #[cfg(any(feature = "relay", feature = "hs-common"))]
 use std::collections::HashSet;
@@ -949,18 +949,18 @@ impl PartialNetDir {
                 // All OR port addresses for the relay.
                 let or_addrs = rs.addrs();
 
-                // All dir port addresses for the relay.
+                // All dir port addresses for the relay if it's an authority.
                 // We don't really know what full dir addresses the relay is listening on,
                 // so we guess that it listens on the dir port on every IP address that it's also
                 // listening on an OR port for.
                 let dir_addrs = rs.addrs().filter_map(|addr| {
+                    // If it's not an authority, we don't include it.
+                    if !rs.flags.contains(RelayFlag::Authority) {
+                        return None;
+                    }
                     NonZero::new(rs.r.dir_port).map(|port| SocketAddr::new(addr.ip(), port.get()))
                 });
 
-                // Currently only dirauths have dir ports set in the consensus,
-                // so we can exclude all dir port addresses because they will all be for dirauths.
-                // As far as I can tell, we don't actually have a way here of knowing if a relay
-                // is a dirauth or not.
                 or_addrs.chain(dir_addrs)
             })
             .collect();
