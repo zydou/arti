@@ -42,6 +42,7 @@ use std::sync::Arc;
 
 use crate::channel::{ChannelDetails, CloseInfo, kist::KistParams, padding, params::*, unique_id};
 use crate::circuit::celltypes::CreateResponse;
+use crate::circuit::metrics;
 use tracing::{debug, instrument, trace};
 
 #[cfg(feature = "relay")]
@@ -671,8 +672,12 @@ impl<R: Runtime> Reactor<R> {
         match ent {
             CircEnt::OpenOrigin { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
-                if s.send(msg).await.is_err() {
-                    // The circuit's receiver went away, so we should destroy the circuit.
+                if let Err(e) = s.deliver(msg).await {
+                    if matches!(e, crate::circuit::circ_sender::SendError::Full) {
+                        metrics::circuit_closed_backward_queue_full();
+                    }
+                    // The circuit's queue is full or its receiver went away,
+                    // so we should destroy the circuit.
                     self.outbound_destroy_circ(circid).await?;
                 }
                 Ok(())
@@ -680,8 +685,12 @@ impl<R: Runtime> Reactor<R> {
             #[cfg(feature = "relay")]
             CircEnt::OpenRelay { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
-                if s.send(msg).await.is_err() {
-                    // The circuit's receiver went away, so we should destroy the circuit.
+                if let Err(e) = s.deliver(msg).await {
+                    if matches!(e, crate::circuit::circ_sender::SendError::Full) {
+                        metrics::circuit_closed_forward_queue_full();
+                    }
+                    // The circuit's queue is full or its receiver went away,
+                    // so we should destroy the circuit.
                     // We send a DESTROY on our own channel, and the circuit reactor should have
                     // taken care of sending a DESTROY on the other channel.
                     self.outbound_destroy_circ(circid).await?;
@@ -850,7 +859,10 @@ impl<R: Runtime> Reactor<R> {
             circid: CircId,
             msg: AnyChanMsg,
         ) -> Result<()> {
-            if sender.send(msg).await.is_err() {
+            // This deliver will never fail except if the circuit is really gone. That is
+            // because `DESTROY` cells go through a special oneshot channel that
+            // guarantees delivery as long as the circuit still exists.
+            if sender.deliver(msg).await.is_err() {
                 trace!(
                     channel_id = %chan_id,
                     circ_id = %circid,

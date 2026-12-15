@@ -1,6 +1,6 @@
 //! Metrics for circuits.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use metrics::Counter;
 use tor_error::HasKind as _;
@@ -161,6 +161,37 @@ fn closed_counter(reason: &'static str) -> Counter {
         unit: metrics::Unit::Count,
         "arti_circuits_closed_total",
         "reason" => reason,
+    )
+}
+
+/// Count a circuit closed because the cell queue going forward is full.
+///
+/// At the relay R2, this is the cell queue that is R1 -> R2.
+#[cfg(feature = "relay")]
+pub(crate) fn circuit_closed_forward_queue_full() {
+    static COUNTER: LazyLock<Counter> =
+        LazyLock::new(|| circuit_closed_queue_full_counter("forward"));
+    COUNTER.increment(1);
+}
+
+/// Count a circuit closed because the cell queue going backward is full.
+///
+/// At the relay R2, this is the cell queue that is R3 -> R2.
+pub(crate) fn circuit_closed_backward_queue_full() {
+    static COUNTER: LazyLock<Counter> =
+        LazyLock::new(|| circuit_closed_queue_full_counter("backward"));
+    COUNTER.increment(1);
+}
+
+/// Helper: Get the circuit closed because the cell queue is full counter.
+///
+/// This MUST be used within a `LazyLock` closure so it is allocated once.
+fn circuit_closed_queue_full_counter(direction: &'static str) -> Counter {
+    metrics::counter!(
+        description: "Total number of circuits closed because their cell queue was full",
+        unit: metrics::Unit::Count,
+        "arti_circuits_closed_queue_full_total",
+        "direction" => direction,
     )
 }
 

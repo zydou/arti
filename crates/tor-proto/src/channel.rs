@@ -67,6 +67,7 @@ pub use crate::channel::params::*;
 pub(crate) use crate::channel::reactor::Reactor;
 use crate::channel::reactor::{BoxedChannelSink, BoxedChannelStream};
 pub use crate::channel::unique_id::UniqId;
+use crate::circuit::circ_sender::WhenFull;
 use crate::client::circuit::PendingClientTunnel;
 use crate::client::circuit::padding::{PaddingController, QueuedCellPaddingInfo};
 use crate::memquota::{ChannelAccount, CircuitAccount, SpecificAccount as _};
@@ -138,6 +139,37 @@ pub(crate) use crate::channel::handler::{ClogDigest, SlogDigest};
 use crate::channel::unique_id::CircUniqIdContext;
 
 use kist::KistParams;
+
+/// The policy of the queue from a channel to one of its circuits.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CircuitQueuePolicy {
+    /// The size of the queue, in cells.
+    pub(crate) size: usize,
+    /// What to do when the queue is full.
+    pub(crate) when_full: WhenFull,
+}
+
+impl CircuitQueuePolicy {
+    /// Client circuit: when the queue is full, the channel reactor waits for room. The
+    /// queue size is kept small in order to propagate back pressure on the client side
+    /// edge faster.
+    const CLIENT: Self = Self {
+        size: 128,
+        when_full: WhenFull::Wait,
+    };
+
+    /// Relay circuit: when the queue is full, the circuit is closed.
+    ///
+    /// A large value doesn't allocate memory upfront since our MPSC are implemented as
+    /// linked list.
+    //
+    // TODO(relay-tuning): This is a guess and needs tuning with Shadow simulations. See #2943.
+    #[cfg(feature = "relay")]
+    pub(crate) const RELAY: Self = Self {
+        size: 5000,
+        when_full: WhenFull::Fail,
+    };
+}
 
 /// This indicate what type of channel it is. It allows us to decide for the correct channel cell
 /// state machines and authentication process (if any).
@@ -893,11 +925,16 @@ impl Channel {
 
         let time_prov = self.time_provider().clone();
         let memquota = CircuitAccount::new(&self.details.memquota)?;
+        let policy = CircuitQueuePolicy::CLIENT;
 
-        // TODO: blocking is risky, but so is unbounded.
+        // This is a blocking queue but this is client side as in app <-> arti. Making it
+        // block is fine because it propagates back pressure towards the application
+        // which, if well made (famous last words), can stop writing on the socket if we
+        // don't read on arti side.
         let (sender, receiver) =
-            MpscSpec::new(128).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(sender, receiver);
+            MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
+        let (sender, receiver) =
+            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
@@ -943,11 +980,24 @@ impl Channel {
         }
 
         let time_prov = self.time_provider().clone();
+        let policy = CircuitQueuePolicy::RELAY;
 
-        // TODO: blocking is risky, but so is unbounded.
+        // These MPSC queues are bounded hence blocking. However, we use a `try_send()`
+        // mechanism coupled with the queue policy in order to avoid blocking. In the
+        // case of a relay, if the max queue size is reached, the circuit is closed as we
+        // consider this a protocol violation.
+        //
+        // This is what C-tor enforces with consensus params:
+        // circ_max_cell_queue_size_out and circ_max_cell_queue_size. They were found via
+        // shadow experiment fine tuning.
+        //
+        // TODO(relay): The following tx/rx setup is the same as the client in
+        // new_tunnel() and so I wonder if we should have a nicer helper to create all
+        // these using the `CircuitQueuePolicy`.
         let (sender, receiver) =
-            MpscSpec::new(128).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(sender, receiver);
+            MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
+        let (sender, receiver) =
+            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
