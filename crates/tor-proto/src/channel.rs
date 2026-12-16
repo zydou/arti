@@ -67,7 +67,7 @@ pub use crate::channel::params::*;
 pub(crate) use crate::channel::reactor::Reactor;
 use crate::channel::reactor::{BoxedChannelSink, BoxedChannelStream};
 pub use crate::channel::unique_id::UniqId;
-use crate::circuit::circ_sender::{QueueDirection, WhenFull};
+use crate::circuit::circ_sender::CircuitQueuePolicy;
 use crate::client::circuit::PendingClientTunnel;
 use crate::client::circuit::padding::{PaddingController, QueuedCellPaddingInfo};
 use crate::memquota::{ChannelAccount, CircuitAccount, SpecificAccount as _};
@@ -91,7 +91,7 @@ use tor_cell::chancell::ChanMsg;
 use tor_cell::chancell::{AnyChanCell, CircId, msg::Netinfo, msg::PaddingNegotiate};
 use tor_error::internal;
 use tor_linkspec::{ChannelMethod, HasRelayIds, OwnedChanTarget};
-use tor_memquota::mq_queue::{self, ChannelSpec as _, MpscSpec};
+use tor_memquota::mq_queue::{self, ChannelSpec as _};
 use tor_rtcompat::{CoarseTimeProvider, DynTimeProvider, Runtime, SleepProvider};
 
 #[cfg(feature = "circ-padding")]
@@ -139,52 +139,6 @@ pub(crate) use crate::channel::handler::{ClogDigest, SlogDigest};
 use crate::channel::unique_id::CircUniqIdContext;
 
 use kist::KistParams;
-
-/// The policy of the queue from a channel to one of its circuits.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct CircuitQueuePolicy {
-    /// The size of the queue, in cells.
-    pub(crate) size: usize,
-    /// What to do when the queue is full.
-    pub(crate) when_full: WhenFull,
-    /// For messages added to this circuit queue,
-    /// are they travelling forward or backward?
-    pub(crate) direction: QueueDirection,
-}
-
-impl CircuitQueuePolicy {
-    /// Client circuit: when the queue is full, the channel reactor waits for room. The
-    /// queue size is kept small in order to propagate back pressure on the client side
-    /// edge faster.
-    const CLIENT: Self = Self {
-        size: 128,
-        when_full: WhenFull::Wait,
-        direction: QueueDirection::Backward,
-    };
-
-    /// Relay circuit: when the queue is full, the circuit is closed.
-    ///
-    /// A large value doesn't allocate memory upfront since our MPSC are implemented as
-    /// linked list.
-    ///
-    /// This represents a queue where messages are travelling toward the client.
-    //
-    // TODO(relay-tuning): This is a guess and needs tuning with Shadow simulations. See #2943.
-    #[cfg(feature = "relay")]
-    pub(crate) const RELAY_BACKWARD: Self = Self {
-        size: 5000,
-        when_full: WhenFull::Fail,
-        direction: QueueDirection::Backward,
-    };
-
-    /// Like [`Self::RELAY_BACKWARD`],
-    /// but for queues where messages are travelling away from the client.
-    #[cfg(feature = "relay")]
-    pub(crate) const RELAY_FORWARD: Self = Self {
-        direction: QueueDirection::Forward,
-        ..Self::RELAY_BACKWARD
-    };
-}
 
 /// This indicate what type of channel it is. It allows us to decide for the correct channel cell
 /// state machines and authentication process (if any).
@@ -940,20 +894,9 @@ impl Channel {
 
         let time_prov = self.time_provider().clone();
         let memquota = CircuitAccount::new(&self.details.memquota)?;
-        let policy = CircuitQueuePolicy::CLIENT;
 
-        // This is a blocking queue but this is client side as in app <-> arti. Making it
-        // block is fine because it propagates back pressure towards the application
-        // which, if well made (famous last words), can stop writing on the socket if we
-        // don't read on arti side.
         let (sender, receiver) =
-            MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(
-            sender,
-            receiver,
-            policy.when_full,
-            policy.direction,
-        );
+            CircuitQueuePolicy::CLIENT.new_queue(time_prov.clone(), &memquota)?;
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
@@ -998,29 +941,9 @@ impl Channel {
             return Err(ChannelClosed.into());
         }
 
-        let time_prov = self.time_provider().clone();
-        let policy = CircuitQueuePolicy::RELAY_BACKWARD;
-
-        // These MPSC queues are bounded hence blocking. However, we use a `try_send()`
-        // mechanism coupled with the queue policy in order to avoid blocking. In the
-        // case of a relay, if the max queue size is reached, the circuit is closed as we
-        // consider this a protocol violation.
-        //
-        // This is what C-tor enforces with consensus params:
-        // circ_max_cell_queue_size_out and circ_max_cell_queue_size. They were found via
-        // shadow experiment fine tuning.
-        //
-        // TODO(relay): The following tx/rx setup is the same as the client in
-        // new_tunnel() and so I wonder if we should have a nicer helper to create all
-        // these using the `CircuitQueuePolicy`.
-        let (sender, receiver) =
-            MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(
-            sender,
-            receiver,
-            policy.when_full,
-            policy.direction,
-        );
+        // This queue is for the cells coming back from the next hop hence backward.
+        let (sender, receiver) = CircuitQueuePolicy::RELAY_BACKWARD
+            .new_queue(self.time_provider().clone(), &memquota)?;
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();

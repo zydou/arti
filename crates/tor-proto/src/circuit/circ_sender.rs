@@ -15,6 +15,9 @@ use tor_async_utils::{SinkTrySend as _, SinkTrySendError as _};
 use tor_basic_utils::assert_val_impl_trait;
 use tor_cell::chancell::msg::{AnyChanMsg, Destroy};
 use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
+use tor_rtcompat::DynTimeProvider;
+
+use crate::memquota::{CircuitAccount, SpecificAccount as _};
 
 /// The sending end of the SPSC queue for inbound data on its way from channel to circuit
 ///
@@ -42,6 +45,8 @@ use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
 pub(crate) struct CircuitRxSender {
     /// Inner sender.
     inner: Option<CircuitRxSenderInner>,
+    /// What to do when the queue is full.
+    when_full: WhenFull,
     /// The direction along the circuit that messages in this queue are travelling.
     direction: QueueDirection,
 }
@@ -66,11 +71,115 @@ pub(crate) enum QueueDirection {
     Backward,
 }
 
+/// The policy of the queue from a channel to one of its circuits.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CircuitQueuePolicy {
+    /// The size of the queue, in cells.
+    pub(crate) size: usize,
+    /// What to do when the queue is full.
+    pub(crate) when_full: WhenFull,
+    /// For messages added to this circuit queue,
+    /// are they travelling forward or backward?
+    pub(crate) direction: QueueDirection,
+}
+
+impl CircuitQueuePolicy {
+    /// Client circuit: when the queue is full, the channel reactor waits for room.
+    ///
+    /// Blocking is fine here because it propagates back pressure towards the application
+    /// which, if well made (famous last words), can stop writing on the socket if we
+    /// don't read on arti side. The queue size is kept small in order to propagate it
+    /// faster.
+    pub(crate) const CLIENT: Self = Self {
+        size: 128,
+        when_full: WhenFull::Wait,
+        direction: QueueDirection::Backward,
+    };
+
+    /// Relay circuit: when the queue is full, the circuit is closed as we consider this
+    /// a protocol violation. The channel reactor never blocks on it.
+    ///
+    /// This is what C-tor enforces with the circ_max_cell_queue_size and
+    /// circ_max_cell_queue_size_out consensus params, which were found via shadow
+    /// experiment fine tuning.
+    ///
+    /// A large value doesn't allocate memory upfront since our MPSC are implemented as
+    /// linked list.
+    ///
+    /// This represents a queue where messages are travelling toward the client.
+    //
+    // TODO(relay-tuning): This is a guess and needs tuning with Shadow simulations. See #2943.
+    #[cfg(feature = "relay")]
+    pub(crate) const RELAY_BACKWARD: Self = Self {
+        size: 5000,
+        when_full: WhenFull::Fail,
+        direction: QueueDirection::Backward,
+    };
+
+    /// Like [`Self::RELAY_BACKWARD`],
+    /// but for queues where messages are travelling away from the client.
+    #[cfg(feature = "relay")]
+    pub(crate) const RELAY_FORWARD: Self = Self {
+        direction: QueueDirection::Forward,
+        ..Self::RELAY_BACKWARD
+    };
+
+    /// Create a new queue for cells from a channel to a circuit using this policy.
+    ///
+    /// The memory used by the queue is tracked by `memquota`.
+    ///
+    /// The returned queue will ensure any DESTROY messages sent
+    /// over the [`CircuitRxSender`] will be delivered
+    /// by the [`CircuitRxReceiver`] immediately,
+    /// ahead of any other messages that might already be queued,
+    /// which will be discarded.
+    ///
+    /// We are fine with the resulting data loss, because inbound DESTROY
+    /// can be indicative of malicious activity on the circuit.
+    /// We choose to err on the safe side, and free up the resources associated
+    /// with such circuits as soon as possible.
+    /// DESTROY messages are also sent by relays when they're about to hibernate,
+    /// and by clients once they've decided to stop using a circuit.
+    /// In the latter case, the lack of an `RELAY_COMMAND_END_ACK`
+    /// does mean that this prioritization can cause data loss
+    /// (if the client closes the circuit immediately after END-ing a stream).
+    /// However, this is a deficiency in the protocol,
+    /// and not something we want to fix by implementing custom flushing logic
+    /// in the reactor. See torspec#196 and the discussion in #2490.
+    ///
+    /// Note: the underlying buffer of the [`mq_queue`] will only be freed
+    /// once both the [`CircuitRxSender`] and [`CircuitRxReceiver`] are dropped;
+    /// in other words, after a `DESTROY` cell has been obtained from the [`CircuitRxReceiver`],
+    /// via its [`Stream`] implementation
+    pub(crate) fn new_queue(
+        self,
+        time_prov: DynTimeProvider,
+        memquota: &CircuitAccount,
+    ) -> Result<(CircuitRxSender, CircuitRxReceiver), tor_memquota::Error> {
+        let (cell_tx, cell_rx) =
+            MpscSpec::new(self.size).new_mq(time_prov, memquota.as_raw_account())?;
+        let (destroy_tx, destroy_rx) = oneshot::channel();
+
+        let sender = CircuitRxSender {
+            inner: Some(CircuitRxSenderInner {
+                destroy_tx,
+                cell_tx,
+            }),
+            when_full: self.when_full,
+            direction: self.direction,
+        };
+        let receiver = CircuitRxReceiver(Some(CircuitRxReceiverInner {
+            destroy_rx,
+            cell_rx,
+        }));
+
+        Ok((sender, receiver))
+    }
+}
+
 /// The inner state of a [`CircuitRxSender`].
 #[derive(Debug)]
 struct CircuitRxSenderInner {
-    /// What to do when the queue is full.
-    when_full: WhenFull,
     /// Sender for sending `DESTROY` to [`CircuitRxReceiver`]
     destroy_tx: oneshot::Sender<Destroy>,
     /// Sender for sending all other [`AnyChanMsg`]s to [`CircuitRxReceiver`]
@@ -92,57 +201,6 @@ struct CircuitRxReceiverInner {
     destroy_rx: oneshot::Receiver<Destroy>,
     /// Receiver for receiving all other [`AnyChanMsg`]s from [`CircuitRxReceiver`]
     cell_rx: mq_queue::Receiver<AnyChanMsg, MpscSpec>,
-}
-
-/// Wrap the sender and receiver of an [`mq_queue`] channel
-/// into [`CircuitRxSender`] and [`CircuitRxReceiver`].
-///
-/// The returned channel will ensure any DESTROY messages sent
-/// over the [`CircuitRxSender`] will be delivered
-/// by the [`CircuitRxReceiver`] immediately,
-/// ahead of any other messages that might already be queued,
-/// which will be discarded.
-///
-/// We are fine with the resulting data loss, because inbound DESTROY
-/// can be indicative of malicious activity on the circuit.
-/// We choose to err on the safe side, and free up the resources associated
-/// with such circuits as soon as possible.
-/// DESTROY messages are also sent by relays when they're about to hibernate,
-/// and by clients once they've decided to stop using a circuit.
-/// In the latter case, the lack of an `RELAY_COMMAND_END_ACK`
-/// does mean that this prioritization can cause data loss
-/// (if the client closes the circuit immediately after END-ing a stream).
-/// However, this is a deficiency in the protocol,
-/// and not something we want to fix by implementing custom flushing logic
-/// in the reactor. See torspec#196 and the discussion in #2490.
-///
-/// Note: the underlying buffer of the [`mq_queue`] will only be freed
-/// once both the [`CircuitRxSender`] and [`CircuitRxReceiver`] are dropped;
-/// in other words, after a `DESTROY` cell has been obtained from the [`CircuitRxReceiver`],
-/// via its [`Stream`] implementation
-pub(crate) fn channel(
-    cell_tx: mq_queue::Sender<AnyChanMsg, MpscSpec>,
-    cell_rx: mq_queue::Receiver<AnyChanMsg, MpscSpec>,
-    when_full: WhenFull,
-    direction: QueueDirection,
-) -> (CircuitRxSender, CircuitRxReceiver) {
-    let (destroy_tx, destroy_rx) = oneshot::channel();
-    let sender = CircuitRxSenderInner {
-        when_full,
-        destroy_tx,
-        cell_tx,
-    };
-    let sender = CircuitRxSender {
-        inner: Some(sender),
-        direction,
-    };
-
-    let receiver = CircuitRxReceiver(Some(CircuitRxReceiverInner {
-        destroy_rx,
-        cell_rx,
-    }));
-
-    (sender, receiver)
 }
 
 impl Stream for CircuitRxReceiver {
@@ -224,7 +282,7 @@ pub(crate) enum SendError {
 impl CircuitRxSender {
     /// Send a cell down this channel, following the [`WhenFull`] policy of this sender.
     pub(crate) async fn deliver(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
-        match self.borrow_for_sending()?.when_full {
+        match self.when_full {
             WhenFull::Wait => self.send(msg).await,
             WhenFull::Fail => self.try_send(msg),
         }
@@ -326,9 +384,16 @@ pub(crate) mod test {
     /// but a fake one for testing
     #[cfg(test)]
     pub(crate) fn fake_mpsc(buffer: usize) -> (CircuitRxSender, CircuitRxReceiver) {
-        let (tx, rx) = crate::fake_mpsc(buffer);
-
-        crate::circuit::circ_sender::channel(tx, rx, WhenFull::Wait, QueueDirection::Backward)
+        let policy = CircuitQueuePolicy {
+            size: buffer,
+            when_full: WhenFull::Wait,
+            direction: QueueDirection::Backward,
+        };
+        // The fake account doesn't care about the data ages, so any time provider will do.
+        let time_prov = DynTimeProvider::new(MockRuntime::default());
+        policy
+            .new_queue(time_prov, &CircuitAccount::new_noop())
+            .expect("create fake circuit queue")
     }
 
     /// A DESTROY message
