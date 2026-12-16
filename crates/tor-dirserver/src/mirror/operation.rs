@@ -54,7 +54,7 @@ use tor_netdoc::{
     },
 };
 use tor_rtcompat::PreferredRuntime;
-use tracing::{debug, error, instrument, warn};
+use tracing::{debug, instrument, warn};
 use web_time_compat::{InstantExt, SystemTimeExt};
 
 use crate::{
@@ -1572,7 +1572,6 @@ pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
                 Ok(Err(e)) => {
                     match FatalError::new(e, report) {
                         Ok(fatal) => {
-                            error!("fatal error in fsm run: {}", fatal.error);
                             return Err(fatal);
                         }
                         Err((e, _)) => {
