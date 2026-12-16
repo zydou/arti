@@ -578,8 +578,12 @@ pub(crate) mod test {
         let (sender, receiver) = MpscSpec::new(128)
             .new_mq(time_provider, memquota.as_raw_account())
             .unwrap();
-        let (sender, receiver) =
-            circ_sender::channel(sender, receiver, circ_sender::WhenFull::Fail);
+        let (sender, receiver) = circ_sender::channel(
+            sender,
+            receiver,
+            circ_sender::WhenFull::Fail,
+            circ_sender::QueueDirection::Forward,
+        );
         let (created_sender, created_receiver) = oneshot::channel();
 
         let (tx, rx) = oneshot::channel();

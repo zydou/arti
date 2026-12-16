@@ -244,8 +244,12 @@ impl CreateRequestHandler {
         let time_provider = DynTimeProvider::new(runtime.clone());
         let account = memquota.as_raw_account();
         let (sender, receiver) = MpscSpec::new(policy.size).new_mq(time_provider, account)?;
-        let (sender, receiver) =
-            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
+        let (sender, receiver) = crate::circuit::circ_sender::channel(
+            sender,
+            receiver,
+            policy.when_full,
+            policy.direction,
+        );
 
         // TODO(relay): Do we really want a client padding machine here?
         let (padding_ctrl, padding_stream) =

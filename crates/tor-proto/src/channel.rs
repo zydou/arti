@@ -948,8 +948,12 @@ impl Channel {
         // don't read on arti side.
         let (sender, receiver) =
             MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) =
-            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
+        let (sender, receiver) = crate::circuit::circ_sender::channel(
+            sender,
+            receiver,
+            policy.when_full,
+            policy.direction,
+        );
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
@@ -1011,8 +1015,12 @@ impl Channel {
         // these using the `CircuitQueuePolicy`.
         let (sender, receiver) =
             MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) =
-            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
+        let (sender, receiver) = crate::circuit::circ_sender::channel(
+            sender,
+            receiver,
+            policy.when_full,
+            policy.direction,
+        );
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
