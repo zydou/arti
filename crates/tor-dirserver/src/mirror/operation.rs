@@ -54,7 +54,7 @@ use tor_netdoc::{
     },
 };
 use tor_rtcompat::PreferredRuntime;
-use tracing::{debug, instrument, warn};
+use tracing::{debug, info, instrument, warn};
 use web_time_compat::{InstantExt, SystemTimeExt};
 
 use crate::{
@@ -1575,7 +1575,8 @@ pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
                             return Err(fatal);
                         }
                         Err((e, _)) => {
-                            debug!("non-fatal error in fsm run: {e}");
+                            // TODO DIRMIRROR: Use tor-log-ratelim.
+                            info!("trouble mirroring directory information: {e}");
                         }
                     }
                 }
