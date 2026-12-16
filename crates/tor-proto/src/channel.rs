@@ -67,7 +67,7 @@ pub use crate::channel::params::*;
 pub(crate) use crate::channel::reactor::Reactor;
 use crate::channel::reactor::{BoxedChannelSink, BoxedChannelStream};
 pub use crate::channel::unique_id::UniqId;
-use crate::circuit::circ_sender::{QueueDirection, WhenFull};
+use crate::circuit::circ_sender::CircuitQueuePolicy;
 use crate::client::circuit::PendingClientTunnel;
 use crate::client::circuit::padding::{PaddingController, QueuedCellPaddingInfo};
 use crate::memquota::{ChannelAccount, CircuitAccount, SpecificAccount as _};
@@ -139,52 +139,6 @@ pub(crate) use crate::channel::handler::{ClogDigest, SlogDigest};
 use crate::channel::unique_id::CircUniqIdContext;
 
 use kist::KistParams;
-
-/// The policy of the queue from a channel to one of its circuits.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct CircuitQueuePolicy {
-    /// The size of the queue, in cells.
-    pub(crate) size: usize,
-    /// What to do when the queue is full.
-    pub(crate) when_full: WhenFull,
-    /// For messages added to this circuit queue,
-    /// are they travelling forward or backward?
-    pub(crate) direction: QueueDirection,
-}
-
-impl CircuitQueuePolicy {
-    /// Client circuit: when the queue is full, the channel reactor waits for room. The
-    /// queue size is kept small in order to propagate back pressure on the client side
-    /// edge faster.
-    const CLIENT: Self = Self {
-        size: 128,
-        when_full: WhenFull::Wait,
-        direction: QueueDirection::Backward,
-    };
-
-    /// Relay circuit: when the queue is full, the circuit is closed.
-    ///
-    /// A large value doesn't allocate memory upfront since our MPSC are implemented as
-    /// linked list.
-    ///
-    /// This represents a queue where messages are travelling toward the client.
-    //
-    // TODO(relay-tuning): This is a guess and needs tuning with Shadow simulations. See #2943.
-    #[cfg(feature = "relay")]
-    pub(crate) const RELAY_BACKWARD: Self = Self {
-        size: 5000,
-        when_full: WhenFull::Fail,
-        direction: QueueDirection::Backward,
-    };
-
-    /// Like [`Self::RELAY_BACKWARD`],
-    /// but for queues where messages are travelling away from the client.
-    #[cfg(feature = "relay")]
-    pub(crate) const RELAY_FORWARD: Self = Self {
-        direction: QueueDirection::Forward,
-        ..Self::RELAY_BACKWARD
-    };
-}
 
 /// This indicate what type of channel it is. It allows us to decide for the correct channel cell
 /// state machines and authentication process (if any).

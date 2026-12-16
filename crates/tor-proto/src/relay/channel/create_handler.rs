@@ -5,8 +5,9 @@ use crate::ccparams::{
     AlgorithmDiscriminants, CongestionWindowParams, FixedWindowParams, RoundTripEstimatorParams,
     VegasParams,
 };
-use crate::channel::{Channel, CircuitQueuePolicy};
+use crate::channel::Channel;
 use crate::circuit::celltypes::{CreateRequest, CreateResponse};
+use crate::circuit::circ_sender::CircuitQueuePolicy;
 use crate::circuit::circhop::{HandshakeParamsError, HopSettings};
 use crate::circuit::metrics::CircuitMetrics;
 use crate::circuit::{
