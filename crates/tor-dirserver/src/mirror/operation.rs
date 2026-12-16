@@ -1294,6 +1294,7 @@ impl RdRefused {
         // a \n.
         // TODO DIRMIRROR: Figure out what CTor really does and perhaps adjust
         // this slightly.
+        // TODO DIRMIRROR: This could need more testing.
         // https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4746#note_3513586
         let re = Regex::new(&format!(r"(?m)^{ROUTER_SIG_KW}(?:[ \t][^\n]*)?\n"))
             .expect("regex is invalid?");
