@@ -45,6 +45,8 @@ use crate::memquota::{CircuitAccount, SpecificAccount as _};
 pub(crate) struct CircuitRxSender {
     /// Inner sender.
     inner: Option<CircuitRxSenderInner>,
+    /// What to do when the queue is full.
+    when_full: WhenFull,
     /// The direction along the circuit that messages in this queue are travelling.
     direction: QueueDirection,
 }
@@ -160,10 +162,10 @@ impl CircuitQueuePolicy {
 
         let sender = CircuitRxSender {
             inner: Some(CircuitRxSenderInner {
-                when_full: self.when_full,
                 destroy_tx,
                 cell_tx,
             }),
+            when_full: self.when_full,
             direction: self.direction,
         };
         let receiver = CircuitRxReceiver(Some(CircuitRxReceiverInner {
@@ -178,8 +180,6 @@ impl CircuitQueuePolicy {
 /// The inner state of a [`CircuitRxSender`].
 #[derive(Debug)]
 struct CircuitRxSenderInner {
-    /// What to do when the queue is full.
-    when_full: WhenFull,
     /// Sender for sending `DESTROY` to [`CircuitRxReceiver`]
     destroy_tx: oneshot::Sender<Destroy>,
     /// Sender for sending all other [`AnyChanMsg`]s to [`CircuitRxReceiver`]
@@ -282,7 +282,7 @@ pub(crate) enum SendError {
 impl CircuitRxSender {
     /// Send a cell down this channel, following the [`WhenFull`] policy of this sender.
     pub(crate) async fn deliver(&mut self, msg: AnyChanMsg) -> Result<(), SendError> {
-        match self.borrow_for_sending()?.when_full {
+        match self.when_full {
             WhenFull::Wait => self.send(msg).await,
             WhenFull::Fail => self.try_send(msg),
         }
