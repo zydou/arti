@@ -355,7 +355,7 @@ pub(crate) mod test {
     use crate::channel::circmap::CircIdRange;
     use crate::channel::test_utils::DummyChan;
     use crate::circuit::CircParameters;
-    use crate::circuit::circ_sender;
+    use crate::circuit::circ_sender::{CircuitQueuePolicy, QueueDirection, WhenFull};
     use crate::circuit::reactor::test::{AllowAllStreamsFilter, rmsg_to_ccmsg};
     use crate::circuit::test::new_circ_net_params;
     use crate::client::circuit::padding::new_padding;
@@ -575,15 +575,12 @@ pub(crate) mod test {
         let memquota = CircuitAccount::new_noop();
         let time_provider = DynTimeProvider::new(rt.clone());
 
-        let (sender, receiver) = MpscSpec::new(128)
-            .new_mq(time_provider, memquota.as_raw_account())
-            .unwrap();
-        let (sender, receiver) = circ_sender::channel(
-            sender,
-            receiver,
-            circ_sender::WhenFull::Fail,
-            circ_sender::QueueDirection::Forward,
-        );
+        let policy = CircuitQueuePolicy {
+            size: 128,
+            when_full: WhenFull::Fail,
+            direction: QueueDirection::Forward,
+        };
+        let (sender, receiver) = policy.new_queue(time_provider, &memquota).unwrap();
         let (created_sender, created_receiver) = oneshot::channel();
 
         let (tx, rx) = oneshot::channel();

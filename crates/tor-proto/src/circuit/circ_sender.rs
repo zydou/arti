@@ -117,6 +117,30 @@ impl CircuitQueuePolicy {
     /// Create a new queue for cells from a channel to a circuit using this policy.
     ///
     /// The memory used by the queue is tracked by `memquota`.
+    ///
+    /// The returned queue will ensure any DESTROY messages sent
+    /// over the [`CircuitRxSender`] will be delivered
+    /// by the [`CircuitRxReceiver`] immediately,
+    /// ahead of any other messages that might already be queued,
+    /// which will be discarded.
+    ///
+    /// We are fine with the resulting data loss, because inbound DESTROY
+    /// can be indicative of malicious activity on the circuit.
+    /// We choose to err on the safe side, and free up the resources associated
+    /// with such circuits as soon as possible.
+    /// DESTROY messages are also sent by relays when they're about to hibernate,
+    /// and by clients once they've decided to stop using a circuit.
+    /// In the latter case, the lack of an `RELAY_COMMAND_END_ACK`
+    /// does mean that this prioritization can cause data loss
+    /// (if the client closes the circuit immediately after END-ing a stream).
+    /// However, this is a deficiency in the protocol,
+    /// and not something we want to fix by implementing custom flushing logic
+    /// in the reactor. See torspec#196 and the discussion in #2490.
+    ///
+    /// Note: the underlying buffer of the [`mq_queue`] will only be freed
+    /// once both the [`CircuitRxSender`] and [`CircuitRxReceiver`] are dropped;
+    /// in other words, after a `DESTROY` cell has been obtained from the [`CircuitRxReceiver`],
+    /// via its [`Stream`] implementation
     pub(crate) fn new_queue(
         self,
         time_prov: DynTimeProvider,
@@ -124,7 +148,22 @@ impl CircuitQueuePolicy {
     ) -> Result<(CircuitRxSender, CircuitRxReceiver), tor_memquota::Error> {
         let (cell_tx, cell_rx) =
             MpscSpec::new(self.size).new_mq(time_prov, memquota.as_raw_account())?;
-        Ok(channel(cell_tx, cell_rx, self.when_full, self.direction))
+        let (destroy_tx, destroy_rx) = oneshot::channel();
+
+        let sender = CircuitRxSender {
+            inner: Some(CircuitRxSenderInner {
+                when_full: self.when_full,
+                destroy_tx,
+                cell_tx,
+            }),
+            direction: self.direction,
+        };
+        let receiver = CircuitRxReceiver(Some(CircuitRxReceiverInner {
+            destroy_rx,
+            cell_rx,
+        }));
+
+        Ok((sender, receiver))
     }
 }
 
@@ -154,57 +193,6 @@ struct CircuitRxReceiverInner {
     destroy_rx: oneshot::Receiver<Destroy>,
     /// Receiver for receiving all other [`AnyChanMsg`]s from [`CircuitRxReceiver`]
     cell_rx: mq_queue::Receiver<AnyChanMsg, MpscSpec>,
-}
-
-/// Wrap the sender and receiver of an [`mq_queue`] channel
-/// into [`CircuitRxSender`] and [`CircuitRxReceiver`].
-///
-/// The returned channel will ensure any DESTROY messages sent
-/// over the [`CircuitRxSender`] will be delivered
-/// by the [`CircuitRxReceiver`] immediately,
-/// ahead of any other messages that might already be queued,
-/// which will be discarded.
-///
-/// We are fine with the resulting data loss, because inbound DESTROY
-/// can be indicative of malicious activity on the circuit.
-/// We choose to err on the safe side, and free up the resources associated
-/// with such circuits as soon as possible.
-/// DESTROY messages are also sent by relays when they're about to hibernate,
-/// and by clients once they've decided to stop using a circuit.
-/// In the latter case, the lack of an `RELAY_COMMAND_END_ACK`
-/// does mean that this prioritization can cause data loss
-/// (if the client closes the circuit immediately after END-ing a stream).
-/// However, this is a deficiency in the protocol,
-/// and not something we want to fix by implementing custom flushing logic
-/// in the reactor. See torspec#196 and the discussion in #2490.
-///
-/// Note: the underlying buffer of the [`mq_queue`] will only be freed
-/// once both the [`CircuitRxSender`] and [`CircuitRxReceiver`] are dropped;
-/// in other words, after a `DESTROY` cell has been obtained from the [`CircuitRxReceiver`],
-/// via its [`Stream`] implementation
-pub(crate) fn channel(
-    cell_tx: mq_queue::Sender<AnyChanMsg, MpscSpec>,
-    cell_rx: mq_queue::Receiver<AnyChanMsg, MpscSpec>,
-    when_full: WhenFull,
-    direction: QueueDirection,
-) -> (CircuitRxSender, CircuitRxReceiver) {
-    let (destroy_tx, destroy_rx) = oneshot::channel();
-    let sender = CircuitRxSenderInner {
-        when_full,
-        destroy_tx,
-        cell_tx,
-    };
-    let sender = CircuitRxSender {
-        inner: Some(sender),
-        direction,
-    };
-
-    let receiver = CircuitRxReceiver(Some(CircuitRxReceiverInner {
-        destroy_rx,
-        cell_rx,
-    }));
-
-    (sender, receiver)
 }
 
 impl Stream for CircuitRxReceiver {
@@ -388,9 +376,16 @@ pub(crate) mod test {
     /// but a fake one for testing
     #[cfg(test)]
     pub(crate) fn fake_mpsc(buffer: usize) -> (CircuitRxSender, CircuitRxReceiver) {
-        let (tx, rx) = crate::fake_mpsc(buffer);
-
-        crate::circuit::circ_sender::channel(tx, rx, WhenFull::Wait, QueueDirection::Backward)
+        let policy = CircuitQueuePolicy {
+            size: buffer,
+            when_full: WhenFull::Wait,
+            direction: QueueDirection::Backward,
+        };
+        // The fake account doesn't care about the data ages, so any time provider will do.
+        let time_prov = DynTimeProvider::new(MockRuntime::default());
+        policy
+            .new_queue(time_prov, &CircuitAccount::new_noop())
+            .expect("create fake circuit queue")
     }
 
     /// A DESTROY message
