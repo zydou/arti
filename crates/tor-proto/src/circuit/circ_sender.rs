@@ -50,6 +50,17 @@ pub(crate) enum WhenFull {
     Fail,
 }
 
+/// Whether messages added to a circuit queue are travelling
+/// forward or backward along the circuit.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum QueueDirection {
+    /// Toward the last hop of the circuit.
+    #[cfg(feature = "relay")]
+    Forward,
+    /// Toward the client.
+    Backward,
+}
+
 /// The inner state of a [`CircuitRxSender`].
 #[derive(Debug)]
 struct CircuitRxSenderInner {

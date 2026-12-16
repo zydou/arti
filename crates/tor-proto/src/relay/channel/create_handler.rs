@@ -240,7 +240,7 @@ impl CreateRequestHandler {
 
         let memquota = CircuitAccount::new(memquota)?;
 
-        let policy = CircuitQueuePolicy::RELAY;
+        let policy = CircuitQueuePolicy::RELAY_FORWARD;
         let time_provider = DynTimeProvider::new(runtime.clone());
         let account = memquota.as_raw_account();
         let (sender, receiver) = MpscSpec::new(policy.size).new_mq(time_provider, account)?;
