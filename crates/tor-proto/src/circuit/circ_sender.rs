@@ -82,16 +82,24 @@ pub(crate) struct CircuitQueuePolicy {
 }
 
 impl CircuitQueuePolicy {
-    /// Client circuit: when the queue is full, the channel reactor waits for room. The
-    /// queue size is kept small in order to propagate back pressure on the client side
-    /// edge faster.
+    /// Client circuit: when the queue is full, the channel reactor waits for room.
+    ///
+    /// Blocking is fine here because it propagates back pressure towards the application
+    /// which, if well made (famous last words), can stop writing on the socket if we
+    /// don't read on arti side. The queue size is kept small in order to propagate it
+    /// faster.
     pub(crate) const CLIENT: Self = Self {
         size: 128,
         when_full: WhenFull::Wait,
         direction: QueueDirection::Backward,
     };
 
-    /// Relay circuit: when the queue is full, the circuit is closed.
+    /// Relay circuit: when the queue is full, the circuit is closed as we consider this
+    /// a protocol violation. The channel reactor never blocks on it.
+    ///
+    /// This is what C-tor enforces with the circ_max_cell_queue_size and
+    /// circ_max_cell_queue_size_out consensus params, which were found via shadow
+    /// experiment fine tuning.
     ///
     /// A large value doesn't allocate memory upfront since our MPSC are implemented as
     /// linked list.

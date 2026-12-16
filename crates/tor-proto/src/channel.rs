@@ -895,10 +895,6 @@ impl Channel {
         let time_prov = self.time_provider().clone();
         let memquota = CircuitAccount::new(&self.details.memquota)?;
 
-        // This is a blocking queue but this is client side as in app <-> arti. Making it
-        // block is fine because it propagates back pressure towards the application
-        // which, if well made (famous last words), can stop writing on the socket if we
-        // don't read on arti side.
         let (sender, receiver) =
             CircuitQueuePolicy::CLIENT.new_queue(time_prov.clone(), &memquota)?;
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
@@ -945,15 +941,6 @@ impl Channel {
             return Err(ChannelClosed.into());
         }
 
-        // These MPSC queues are bounded hence blocking. However, we use a `try_send()`
-        // mechanism coupled with the queue policy in order to avoid blocking. In the
-        // case of a relay, if the max queue size is reached, the circuit is closed as we
-        // consider this a protocol violation.
-        //
-        // This is what C-tor enforces with consensus params:
-        // circ_max_cell_queue_size_out and circ_max_cell_queue_size. They were found via
-        // shadow experiment fine tuning.
-        //
         // This queue is for the cells coming back from the next hop hence backward.
         let (sender, receiver) = CircuitQueuePolicy::RELAY_BACKWARD
             .new_queue(self.time_provider().clone(), &memquota)?;
