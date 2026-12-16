@@ -205,14 +205,16 @@ pub(crate) struct FatalError {
 
 impl FatalError {
     /// Returns a [`FatalError`] from an [`ExecError`] if the error is actually
-    /// fatal.
-    fn new(error: ExecError, report: ExecReportInfo) -> Option<Self> {
-        let is_fatal = error.disposition().err()?;
-        Some(Self {
-            error,
-            report,
-            is_fatal,
-        })
+    /// fatal.  Otherwise it returns the arguments passed to it.
+    fn new(error: ExecError, report: ExecReportInfo) -> Result<FatalError, (ExecError, ExecReportInfo)> {
+        match error.disposition().err() {
+            Some(is_fatal) => Ok(FatalError {
+                error,
+                is_fatal,
+                report,
+            }),
+            None => Err((error, report)),
+        }
     }
 }
 
@@ -1568,14 +1570,13 @@ pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
 
                 // Handle the error depending on the fatality.
                 Ok(Err(e)) => {
-                    let emsg = e.to_string();
                     match FatalError::new(e, report) {
-                        Some(fatal) => {
-                            error!("fatal error in fsm run: {emsg}");
+                        Ok(fatal) => {
+                            error!("fatal error in fsm run: {}", fatal.error);
                             return Err(fatal);
                         }
-                        None => {
-                            debug!("non-fatal error in fsm run: {emsg}");
+                        Err((e, _)) => {
+                            debug!("non-fatal error in fsm run: {e}");
                         }
                     }
                 }
