@@ -200,13 +200,13 @@ pub(crate) struct FatalError {
     is_fatal: ErrorIsFatal,
 
     /// Additional logging information regarding the error.
-    report: Option<ExecReportInfo>,
+    report: ExecReportInfo,
 }
 
 impl FatalError {
     /// Returns a [`FatalError`] from an [`ExecError`] if the error is actually
     /// fatal.
-    fn new(error: ExecError, report: Option<ExecReportInfo>) -> Option<Self> {
+    fn new(error: ExecError, report: ExecReportInfo) -> Option<Self> {
         let is_fatal = error.disposition().err()?;
         Some(Self {
             error,
@@ -223,7 +223,7 @@ impl From<Bug> for FatalError {
         Self {
             error,
             is_fatal,
-            report: None,
+            report: Default::default(),
         }
     }
 }
@@ -236,7 +236,7 @@ impl From<Bug> for FatalError {
 /// stream of bootstrapping events.
 ///
 /// It can safely be discarded.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct ExecReportInfo {
     /// The state we have operated in.
     state: Option<State>,
@@ -1536,24 +1536,22 @@ pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
     loop {
         let mut data = ConsensusBoundData::new(SystemTime::get().into());
         loop {
-            let mut report = None;
+            let mut report = Default::default();
 
             // Execute the actual iteration of the FSM.
             let res = endpoints
                 .with(Instant::get(), &mut rng, |endpoint| {
                     async |rng| {
-                        let (res, report2) = engine
+                        let res;
+                        (res, report) = engine
                             .execute(&pool, &mut data, endpoint, SystemTime::get().into(), rng)
                             .await;
-                        report = Some(report2);
                         res
                     }
                 })
                 .await;
 
-            if let Some(report) = &report {
-                debug!("fsm reported: {report:?}");
-            }
+            debug!("fsm reported: {report:?}");
 
             match res {
                 // Continue with the next invocation immediately.
