@@ -8,6 +8,7 @@
 
 use super::circmap::{CircEnt, CircMap};
 use crate::circuit::CircuitRxSender;
+use crate::circuit::circ_sender::QueueDirection;
 use crate::client::circuit::padding::{
     PaddingController, PaddingEvent, PaddingEventStream, SendPadding, StartBlocking,
 };
@@ -670,28 +671,23 @@ impl<R: Runtime> Reactor<R> {
         };
 
         match ent {
-            CircEnt::OpenOrigin { cell_sender: s, .. } => {
+            CircEnt::Open { cell_sender: s, .. } => {
                 // There's an open circuit; we can give it the RELAY cell.
                 if let Err(e) = s.deliver(msg).await {
                     if matches!(e, crate::circuit::circ_sender::SendError::Full) {
-                        metrics::circuit_closed_backward_queue_full();
+                        match s.direction() {
+                            #[cfg(feature = "relay")]
+                            QueueDirection::Forward => metrics::circuit_closed_forward_queue_full(),
+                            QueueDirection::Backward => {
+                                metrics::circuit_closed_backward_queue_full();
+                            }
+                        }
                     }
                     // The circuit's queue is full or its receiver went away,
                     // so we should destroy the circuit.
-                    self.outbound_destroy_circ(circid).await?;
-                }
-                Ok(())
-            }
-            #[cfg(feature = "relay")]
-            CircEnt::OpenRelay { cell_sender: s, .. } => {
-                // There's an open circuit; we can give it the RELAY cell.
-                if let Err(e) = s.deliver(msg).await {
-                    if matches!(e, crate::circuit::circ_sender::SendError::Full) {
-                        metrics::circuit_closed_forward_queue_full();
-                    }
-                    // The circuit's queue is full or its receiver went away,
-                    // so we should destroy the circuit.
-                    // We send a DESTROY on our own channel, and the circuit reactor should have
+                    //
+                    // For relay circuits, we send a DESTROY on our own channel,
+                    // and the circuit reactor should have
                     // taken care of sending a DESTROY on the other channel.
                     self.outbound_destroy_circ(circid).await?;
                 }
@@ -892,15 +888,9 @@ impl<R: Runtime> Reactor<R> {
                 }
                 Ok(())
             }
-            // It's an open origin circuit: tell it that it got a DESTROY cell.
-            Some(CircEnt::OpenOrigin { cell_sender, .. }) => {
-                trace!(channel_id = %self, "Passing destroy to open origin circuit {}", circid);
-                send_destroy(cell_sender, self.unique_id, circid, msg).await
-            }
-            // It's an open relay circuit: tell it that it got a DESTROY cell.
-            #[cfg(feature = "relay")]
-            Some(CircEnt::OpenRelay { cell_sender, .. }) => {
-                trace!(channel_id = %self, "Passing destroy to open relay circuit {}", circid);
+            // It's an open circuit: tell it that it got a DESTROY cell.
+            Some(CircEnt::Open { cell_sender, .. }) => {
+                trace!(channel_id = %self, "Passing destroy to open circuit {}", circid);
                 send_destroy(cell_sender, self.unique_id, circid, msg).await
             }
             // Got a DESTROY cell for a circuit we don't have.
@@ -1277,7 +1267,9 @@ pub(crate) mod test {
                 let (snd3, rcv3) = fake_mpsc(64);
                 reactor.circs.put_unchecked(
                     CircId::new(13).unwrap(),
-                    CircEnt::OpenOrigin {
+                    CircEnt::Open {
+                        #[cfg(feature = "relay")]
+                        _relay_circ: None,
                         cell_sender: snd3,
                         padding_ctrl,
                     },
@@ -1343,7 +1335,9 @@ pub(crate) mod test {
                 let (snd3, rcv3) = fake_mpsc(64);
                 reactor.circs.put_unchecked(
                     CircId::new(13).unwrap(),
-                    CircEnt::OpenOrigin {
+                    CircEnt::Open {
+                        #[cfg(feature = "relay")]
+                        _relay_circ: None,
                         cell_sender: snd3,
                         padding_ctrl: padding_ctrl.clone(),
                     },

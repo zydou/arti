@@ -39,7 +39,12 @@ use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
 /// but that's not possible because of the way the `Sink`/`SinkExt` traits
 /// are designed.
 #[derive(Debug)]
-pub(crate) struct CircuitRxSender(Option<CircuitRxSenderInner>);
+pub(crate) struct CircuitRxSender {
+    /// Inner sender.
+    inner: Option<CircuitRxSenderInner>,
+    /// The direction along the circuit that messages in this queue are travelling.
+    direction: QueueDirection,
+}
 
 /// What a [`CircuitRxSender`] does with a cell when its queue is full.
 #[derive(Clone, Copy, Debug)]
@@ -48,6 +53,17 @@ pub(crate) enum WhenFull {
     Wait,
     /// Fail with [`SendError::Full`] (non blocking).
     Fail,
+}
+
+/// Whether messages added to a circuit queue are travelling
+/// forward or backward along the circuit.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum QueueDirection {
+    /// Toward the last hop of the circuit.
+    #[cfg(feature = "relay")]
+    Forward,
+    /// Toward the client.
+    Backward,
 }
 
 /// The inner state of a [`CircuitRxSender`].
@@ -108,13 +124,18 @@ pub(crate) fn channel(
     cell_tx: mq_queue::Sender<AnyChanMsg, MpscSpec>,
     cell_rx: mq_queue::Receiver<AnyChanMsg, MpscSpec>,
     when_full: WhenFull,
+    direction: QueueDirection,
 ) -> (CircuitRxSender, CircuitRxReceiver) {
     let (destroy_tx, destroy_rx) = oneshot::channel();
-    let sender = CircuitRxSender(Some(CircuitRxSenderInner {
+    let sender = CircuitRxSenderInner {
         when_full,
         destroy_tx,
         cell_tx,
-    }));
+    };
+    let sender = CircuitRxSender {
+        inner: Some(sender),
+        direction,
+    };
 
     let receiver = CircuitRxReceiver(Some(CircuitRxReceiverInner {
         destroy_rx,
@@ -260,14 +281,19 @@ impl CircuitRxSender {
     ///
     /// Returns an error if the sender is closed.
     fn borrow_for_sending(&mut self) -> Result<&mut CircuitRxSenderInner, SendError> {
-        self.0.as_mut().ok_or_else(|| SendError::Closed)
+        self.inner.as_mut().ok_or_else(|| SendError::Closed)
+    }
+
+    /// The direction along the circuit that messages in this queue are travelling.
+    pub(crate) fn direction(&self) -> QueueDirection {
+        self.direction
     }
 
     /// Take the inner [`CircuitRxSenderInner`], closing the sender.
     ///
     /// Returns an error if the sender is already closed.
     fn take_inner(&mut self) -> Result<CircuitRxSenderInner, SendError> {
-        self.0.take().ok_or_else(|| SendError::Closed)
+        self.inner.take().ok_or_else(|| SendError::Closed)
     }
 }
 
@@ -302,7 +328,7 @@ pub(crate) mod test {
     pub(crate) fn fake_mpsc(buffer: usize) -> (CircuitRxSender, CircuitRxReceiver) {
         let (tx, rx) = crate::fake_mpsc(buffer);
 
-        crate::circuit::circ_sender::channel(tx, rx, WhenFull::Wait)
+        crate::circuit::circ_sender::channel(tx, rx, WhenFull::Wait, QueueDirection::Backward)
     }
 
     /// A DESTROY message

@@ -67,7 +67,7 @@ pub use crate::channel::params::*;
 pub(crate) use crate::channel::reactor::Reactor;
 use crate::channel::reactor::{BoxedChannelSink, BoxedChannelStream};
 pub use crate::channel::unique_id::UniqId;
-use crate::circuit::circ_sender::WhenFull;
+use crate::circuit::circ_sender::{QueueDirection, WhenFull};
 use crate::client::circuit::PendingClientTunnel;
 use crate::client::circuit::padding::{PaddingController, QueuedCellPaddingInfo};
 use crate::memquota::{ChannelAccount, CircuitAccount, SpecificAccount as _};
@@ -147,6 +147,9 @@ pub(crate) struct CircuitQueuePolicy {
     pub(crate) size: usize,
     /// What to do when the queue is full.
     pub(crate) when_full: WhenFull,
+    /// For messages added to this circuit queue,
+    /// are they travelling forward or backward?
+    pub(crate) direction: QueueDirection,
 }
 
 impl CircuitQueuePolicy {
@@ -156,18 +159,30 @@ impl CircuitQueuePolicy {
     const CLIENT: Self = Self {
         size: 128,
         when_full: WhenFull::Wait,
+        direction: QueueDirection::Backward,
     };
 
     /// Relay circuit: when the queue is full, the circuit is closed.
     ///
     /// A large value doesn't allocate memory upfront since our MPSC are implemented as
     /// linked list.
+    ///
+    /// This represents a queue where messages are travelling toward the client.
     //
     // TODO(relay-tuning): This is a guess and needs tuning with Shadow simulations. See #2943.
     #[cfg(feature = "relay")]
-    pub(crate) const RELAY: Self = Self {
+    pub(crate) const RELAY_BACKWARD: Self = Self {
         size: 5000,
         when_full: WhenFull::Fail,
+        direction: QueueDirection::Backward,
+    };
+
+    /// Like [`Self::RELAY_BACKWARD`],
+    /// but for queues where messages are travelling away from the client.
+    #[cfg(feature = "relay")]
+    pub(crate) const RELAY_FORWARD: Self = Self {
+        direction: QueueDirection::Forward,
+        ..Self::RELAY_BACKWARD
     };
 }
 
@@ -933,8 +948,12 @@ impl Channel {
         // don't read on arti side.
         let (sender, receiver) =
             MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) =
-            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
+        let (sender, receiver) = crate::circuit::circ_sender::channel(
+            sender,
+            receiver,
+            policy.when_full,
+            policy.direction,
+        );
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
@@ -980,7 +999,7 @@ impl Channel {
         }
 
         let time_prov = self.time_provider().clone();
-        let policy = CircuitQueuePolicy::RELAY;
+        let policy = CircuitQueuePolicy::RELAY_BACKWARD;
 
         // These MPSC queues are bounded hence blocking. However, we use a `try_send()`
         // mechanism coupled with the queue policy in order to avoid blocking. In the
@@ -996,8 +1015,12 @@ impl Channel {
         // these using the `CircuitQueuePolicy`.
         let (sender, receiver) =
             MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) =
-            crate::circuit::circ_sender::channel(sender, receiver, policy.when_full);
+        let (sender, receiver) = crate::circuit::circ_sender::channel(
+            sender,
+            receiver,
+            policy.when_full,
+            policy.direction,
+        );
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
