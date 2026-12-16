@@ -91,7 +91,7 @@ use tor_cell::chancell::ChanMsg;
 use tor_cell::chancell::{AnyChanCell, CircId, msg::Netinfo, msg::PaddingNegotiate};
 use tor_error::internal;
 use tor_linkspec::{ChannelMethod, HasRelayIds, OwnedChanTarget};
-use tor_memquota::mq_queue::{self, ChannelSpec as _, MpscSpec};
+use tor_memquota::mq_queue::{self, ChannelSpec as _};
 use tor_rtcompat::{CoarseTimeProvider, DynTimeProvider, Runtime, SleepProvider};
 
 #[cfg(feature = "circ-padding")]
@@ -894,20 +894,13 @@ impl Channel {
 
         let time_prov = self.time_provider().clone();
         let memquota = CircuitAccount::new(&self.details.memquota)?;
-        let policy = CircuitQueuePolicy::CLIENT;
 
         // This is a blocking queue but this is client side as in app <-> arti. Making it
         // block is fine because it propagates back pressure towards the application
         // which, if well made (famous last words), can stop writing on the socket if we
         // don't read on arti side.
         let (sender, receiver) =
-            MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(
-            sender,
-            receiver,
-            policy.when_full,
-            policy.direction,
-        );
+            CircuitQueuePolicy::CLIENT.new_queue(time_prov.clone(), &memquota)?;
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();
@@ -952,9 +945,6 @@ impl Channel {
             return Err(ChannelClosed.into());
         }
 
-        let time_prov = self.time_provider().clone();
-        let policy = CircuitQueuePolicy::RELAY_BACKWARD;
-
         // These MPSC queues are bounded hence blocking. However, we use a `try_send()`
         // mechanism coupled with the queue policy in order to avoid blocking. In the
         // case of a relay, if the max queue size is reached, the circuit is closed as we
@@ -964,17 +954,9 @@ impl Channel {
         // circ_max_cell_queue_size_out and circ_max_cell_queue_size. They were found via
         // shadow experiment fine tuning.
         //
-        // TODO(relay): The following tx/rx setup is the same as the client in
-        // new_tunnel() and so I wonder if we should have a nicer helper to create all
-        // these using the `CircuitQueuePolicy`.
-        let (sender, receiver) =
-            MpscSpec::new(policy.size).new_mq(time_prov.clone(), memquota.as_raw_account())?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(
-            sender,
-            receiver,
-            policy.when_full,
-            policy.direction,
-        );
+        // This queue is for the cells coming back from the next hop hence backward.
+        let (sender, receiver) = CircuitQueuePolicy::RELAY_BACKWARD
+            .new_queue(self.time_provider().clone(), &memquota)?;
         let (createdsender, createdreceiver) = oneshot::channel::<CreateResponse>();
 
         let (tx, rx) = oneshot::channel();

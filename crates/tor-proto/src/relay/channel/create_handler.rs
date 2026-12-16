@@ -48,8 +48,6 @@ use tor_linkspec::OwnedChanTarget;
 use tor_llcrypto::pk::curve25519;
 use tor_llcrypto::pk::ed25519::Ed25519Identity;
 use tor_llcrypto::pk::rsa::RsaIdentity;
-use tor_memquota::mq_queue::ChannelSpec as _;
-use tor_memquota::mq_queue::MpscSpec;
 use tor_relay_crypto::pk::{RelayNtorKeypair, RelayNtorKeys};
 use tor_rtcompat::SpawnExt as _;
 use tor_rtcompat::{DynTimeProvider, Runtime};
@@ -241,16 +239,9 @@ impl CreateRequestHandler {
 
         let memquota = CircuitAccount::new(memquota)?;
 
-        let policy = CircuitQueuePolicy::RELAY_FORWARD;
-        let time_provider = DynTimeProvider::new(runtime.clone());
-        let account = memquota.as_raw_account();
-        let (sender, receiver) = MpscSpec::new(policy.size).new_mq(time_provider, account)?;
-        let (sender, receiver) = crate::circuit::circ_sender::channel(
-            sender,
-            receiver,
-            policy.when_full,
-            policy.direction,
-        );
+        // This queue is for the cells coming from the previous hop hence forward.
+        let (sender, receiver) = CircuitQueuePolicy::RELAY_FORWARD
+            .new_queue(DynTimeProvider::new(runtime.clone()), &memquota)?;
 
         // TODO(relay): Do we really want a client padding machine here?
         let (padding_ctrl, padding_stream) =

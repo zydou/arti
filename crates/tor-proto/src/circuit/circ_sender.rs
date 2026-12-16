@@ -15,6 +15,9 @@ use tor_async_utils::{SinkTrySend as _, SinkTrySendError as _};
 use tor_basic_utils::assert_val_impl_trait;
 use tor_cell::chancell::msg::{AnyChanMsg, Destroy};
 use tor_memquota::mq_queue::{self, ChannelSpec, MpscSpec};
+use tor_rtcompat::DynTimeProvider;
+
+use crate::memquota::{CircuitAccount, SpecificAccount as _};
 
 /// The sending end of the SPSC queue for inbound data on its way from channel to circuit
 ///
@@ -110,6 +113,19 @@ impl CircuitQueuePolicy {
         direction: QueueDirection::Forward,
         ..Self::RELAY_BACKWARD
     };
+
+    /// Create a new queue for cells from a channel to a circuit using this policy.
+    ///
+    /// The memory used by the queue is tracked by `memquota`.
+    pub(crate) fn new_queue(
+        self,
+        time_prov: DynTimeProvider,
+        memquota: &CircuitAccount,
+    ) -> Result<(CircuitRxSender, CircuitRxReceiver), tor_memquota::Error> {
+        let (cell_tx, cell_rx) =
+            MpscSpec::new(self.size).new_mq(time_prov, memquota.as_raw_account())?;
+        Ok(channel(cell_tx, cell_rx, self.when_full, self.direction))
+    }
 }
 
 /// The inner state of a [`CircuitRxSender`].
