@@ -324,6 +324,9 @@ impl TorAddr {
             .as_bool()
             .unwrap_or(cfg.allow_local_addrs);
 
+        // NOTE: Changing the addresses used for this check may make old
+        // clients distinguishable from new clients.
+        // This is okay when it's needed, but we should try not to do this too often.
         if !allow_local_addrs && !self.is_globally_reachable_unicast() {
             return Err(ErrorDetail::LocalAddress);
         }
@@ -494,6 +497,10 @@ impl Host {
 ///     IANA says N/A.
 ///   * segment routing (SRv6) SIDs (`5f00::/16`)
 ///
+/// NOTE: The behaviour of this function may change in the future.
+/// If that's a problem (for distinguishability or for some other reason),
+/// you may want to define and use a different function.
+//
 // Note(gabi): for the sake of completeness, we may want to extend this function to
 // cover the ranges mentioned above too, because in theory, these addresses
 // shouldn't be reachable anyway.
@@ -501,6 +508,10 @@ impl Host {
 // TODO: we may want to rewrite this function using IpAddr::is_global() once
 // that becomes stable.
 pub(crate) fn is_globally_reachable_unicast(addr: IpAddr) -> bool {
+    // NOTE: If changing the addresses used for this check,
+    // it may be a good idea to look through the callsites of this function
+    // to make sure that they don't rely on the specific address lists used here.
+
     // This ensures we handle IPv4-mapped addresses correctly
     let addr = addr.to_canonical();
     // TODO: use is_global once it's stable, perhaps.
