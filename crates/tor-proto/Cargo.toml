@@ -64,18 +64,19 @@ conflux = ["tor-cell/conflux", "__is_experimental"]
 pt-client = ["tor-linkspec/pt-client"]
 
 hs-client = ["hs-common"]
-hs-service = ["hs-common"]
+hs-service = ["hs-common", "dep:bitvec"]
 hs-common = ["tor-hscrypto"]
 experimental-api = ["__is_experimental"]
 # start_conversation etc.; TODO HS should be renamed
 send-control-msg = []
 stream-ctrl = []
-circ-padding = ["__is_experimental", "maybenot", "rand09"]
+circ-padding = ["__is_experimental", "maybenot", "rand09", "dep:bitvec"]
 circ-padding-manual = ["__is_experimental", "circ-padding"]
 relay = [
     "tor-cert/x509",
     "tor-linkspec/decode",
     "tor-relay-crypto",
+    "dep:bitvec",
     "__is_experimental",
 ]
 rpc = ["stream-ctrl", "dep:tor-rpcbase", "dep:serde"]
@@ -92,7 +93,7 @@ aes = { version = "0.9" }
 amplify = { version = "4", default-features = false, features = ["derive"] }
 async-trait = "0.1.92"
 asynchronous-codec = "0.7.0"
-bitvec = "1.1.1"
+bitvec = { version = "1.1.1", optional = true }
 bytes = "1"
 caret = { path = "../caret", version = "0.11.0" }
 cfg-if = "1.0.5"
