@@ -8,6 +8,7 @@
 
 use super::circmap::{CircEnt, CircMap};
 use crate::circuit::CircuitRxSender;
+use crate::circuit::circ_sender::QueueDirection;
 use crate::client::circuit::padding::{
     PaddingController, PaddingEvent, PaddingEventStream, SendPadding, StartBlocking,
 };
@@ -674,8 +675,13 @@ impl<R: Runtime> Reactor<R> {
                 // There's an open circuit; we can give it the RELAY cell.
                 if let Err(e) = s.deliver(msg).await {
                     if matches!(e, crate::circuit::circ_sender::SendError::Full) {
-                        // XXX: We don't know yet if this should be backward or forward.
-                        metrics::circuit_closed_backward_queue_full();
+                        match s.direction() {
+                            #[cfg(feature = "relay")]
+                            QueueDirection::Forward => metrics::circuit_closed_forward_queue_full(),
+                            QueueDirection::Backward => {
+                                metrics::circuit_closed_backward_queue_full();
+                            }
+                        }
                     }
                     // The circuit's queue is full or its receiver went away,
                     // so we should destroy the circuit.
