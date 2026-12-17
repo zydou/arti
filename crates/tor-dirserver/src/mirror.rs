@@ -43,10 +43,15 @@
 //! agnostic on how it accepts such connections, as directory authorities continue
 //! to advertise their directory address.
 
-use std::{convert::Infallible, path::PathBuf};
+use std::{collections::HashSet, convert::Infallible, path::PathBuf};
 
 use futures::Stream;
-use tokio::io::{AsyncRead, AsyncWrite};
+use rand::rngs::SmallRng;
+use thiserror::Error;
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    task::JoinSet,
+};
 use tor_dircommon::{
     authority::AuthorityContacts,
     config::{DirTolerance, DownloadScheduleConfig},
@@ -56,6 +61,12 @@ use tor_dircommon::{
 use tor_dircommon::dir_plugin_backend::DirBackendPlugin;
 
 mod operation;
+
+pub use operation::ExecError as OperationExecError;
+use tor_error::{internal, void::Void};
+use tor_rtcompat::PreferredRuntime;
+
+use crate::{DatabaseError, database};
 
 /// Core data type of a directory mirror.
 ///
@@ -80,7 +91,7 @@ mod operation;
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct DirMirror {
-    /// The [`PathBuf`] where the [`database`](crate::database) is located.
+    /// The [`PathBuf`] where the database is located.
     path: PathBuf,
     /// The [`AuthorityContacts`] data structure for contacting authorities.
     authorities: AuthorityContacts,
@@ -100,6 +111,26 @@ pub struct DirMirrorWithBackend<B> {
     mirror: DirMirror,
     /// The backend to use for handling requests instead.
     backend: B,
+}
+
+/// A fatal error in a component that makes further execution impossible.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum FatalError {
+    /// The initial open of the database failed.
+    #[error("unable to open database: {path}: {err}")]
+    DatabaseOpen {
+        /// The path we tried to open the database at.
+        path: PathBuf,
+        /// The concrete error on why it failed.
+        err: DatabaseError,
+    },
+    /// A fatal error originating from the operation module.
+    #[error("fatal operation error: {0}")]
+    Operation(#[from] OperationExecError),
+    /// Internal error that should not happen.
+    #[error("bug: {0}")]
+    Bug(#[from] tor_error::Bug),
 }
 
 #[cfg(feature = "dir-plugin-backend")]
@@ -192,11 +223,65 @@ impl DirMirror {
     // the stream over to DirMirror::serve().
     //
     // See https://gitlab.torproject.org/tpo/core/arti/-/merge_requests/4222#note_3437135
-    pub async fn serve<S, T, E>(self, mut listener: S) -> Result<(), Infallible>
+    pub async fn serve<S, T, E>(self, listener: S) -> Result<(), FatalError>
     where
-        S: Stream<Item = Result<T, E>> + Unpin,
+        S: Stream<Item = Result<T, E>> + Unpin + Send + 'static,
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-        E: std::error::Error,
+        E: std::error::Error + Send + 'static,
+    {
+        use tor_netdoc::doc::netstatus::md::NetworkStatusUnverified as Md;
+        use tor_netdoc::doc::netstatus::plain::NetworkStatusUnverified as Plain;
+
+        let pool = database::open(&self.path).map_err(|err| FatalError::DatabaseOpen {
+            path: self.path,
+            err,
+        })?;
+
+        let mut tasks = JoinSet::new();
+        tasks.spawn(Self::dummy(listener));
+
+        let rt = PreferredRuntime::current().map_err(|_| internal!("no runtime"))?;
+
+        macro_rules! spawn_operate {
+            ($flavor:ty) => {
+                let pool = pool.clone();
+                let tolerance = self.tolerance.clone();
+                let authorities = self.authorities.clone();
+                let rt = rt.clone();
+                tasks.spawn(async {
+                    operation::operate::<$flavor, SmallRng>(
+                        pool,
+                        tolerance,
+                        HashSet::new(),
+                        authorities,
+                        rt,
+                        rand::make_rng(),
+                    )
+                    .await
+                    .map_err(|e| e.error.into())
+                });
+            };
+        }
+        spawn_operate!(Plain);
+        spawn_operate!(Md);
+
+        // Wait for the first task to fail fatally (hopefully not).
+        // The use of a JoinSet automatically cancels the other tasks on drop.
+        match tasks.join_next().await {
+            Some(Ok(Ok(_))) => Err(internal!("task returned Ok(Void)?"))?,
+            Some(Ok(Err(e))) => Err(e)?,
+            // Handling the case of a panic'ed task as a Bug should be ok.
+            Some(Err(_)) => Err(internal!("task panic'ed?"))?,
+            None => Err(internal!("None despite spawning tasks?"))?,
+        }
+    }
+
+    /// Dummy responder replying with status code 500.
+    async fn dummy<S, T, E>(mut listener: S) -> Result<Void, FatalError>
+    where
+        S: Stream<Item = Result<T, E>> + Unpin + Send + 'static,
+        T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+        E: std::error::Error + Send + 'static,
     {
         use futures::StreamExt as _;
         use tokio::io::AsyncWriteExt as _;
@@ -224,6 +309,6 @@ impl DirMirror {
             }
         }
 
-        Ok(())
+        Err(internal!("listener closed?"))?
     }
 }

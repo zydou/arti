@@ -59,5 +59,7 @@ pub mod mirror;
 pub mod retry;
 mod types;
 
+pub use database::DatabaseError;
+
 #[cfg(test)]
 pub(crate) mod testdata2;

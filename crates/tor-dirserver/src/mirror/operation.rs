@@ -22,7 +22,7 @@ use std::{
     marker::PhantomData,
     mem,
     net::SocketAddr,
-    time::Duration,
+    time::{Duration, Instant, SystemTime},
 };
 
 use educe::Educe;
@@ -42,7 +42,7 @@ use tor_dirclient::{
     },
 };
 use tor_dircommon::{authority::AuthorityContacts, config::DirTolerance};
-use tor_error::internal;
+use tor_error::{Bug, internal, void::Void};
 use tor_netdoc::{
     doc::{
         authcert::{AuthCert, AuthCertKeyIds, AuthCertUnverified},
@@ -55,13 +55,15 @@ use tor_netdoc::{
     },
 };
 use tor_rtcompat::PreferredRuntime;
-use tracing::{debug, warn};
+use tracing::{debug, info, instrument, warn};
+use web_time_compat::{InstantExt, SystemTimeExt};
 
 use crate::{
     database::{
         self as db, AuthCertMeta, ConsensusMeta, ContentEncoding, DatabaseError, DescriptorMeta,
         Sha1, Sha256, Timestamp,
     },
+    retry::{NotReadyYet, RetrySet, ValuesAreEmpty},
     types::{
         FlavoredConsensusBody, FlavoredConsensusUnverified, FlavoredDescriptor,
         FlavoredDescriptorMd, FlavoredDescriptorPlain,
@@ -103,11 +105,12 @@ enum ExecSuccess {
     },
 }
 
-/// Error from [`StaticEngine::execute()`].
+/// Errors from a main execution iterator.
 ///
-/// Might or might not be fatal, as determined by [`ExecError::disposition()`].
+// Might or might not be fatal, as determined by [`ExecError::disposition()`].
 #[derive(Debug, Error)]
-enum ExecError {
+#[non_exhaustive]
+pub enum ExecError {
     /// TCP connection failure.
     #[error("TCP connection failure: {0}")]
     TcpConnect(std::io::Error),
@@ -168,6 +171,7 @@ enum ExecError {
 }
 
 /// Fatal error token type returned by [`ExecError::disposition()`].
+#[derive(Debug)]
 struct ErrorIsFatal;
 
 impl ExecError {
@@ -183,6 +187,67 @@ impl ExecError {
             Self::Database(..) | Self::Bug(..) => Err(ErrorIsFatal),
         }
     }
+}
+
+/// Public facing type indicating that the directory mirror cannot continue.
+#[derive(Debug)]
+pub(crate) struct FatalError {
+    /// The underlying error.
+    pub error: ExecError,
+
+    /// ZST serving as a promise that the error is actually fatal.
+    ///
+    /// Obtained via. [`ExecError::disposition()`].
+    is_fatal: ErrorIsFatal,
+
+    /// Additional logging information regarding the error.
+    report: ExecReportInfo,
+}
+
+impl FatalError {
+    /// Returns a [`FatalError`] from an [`ExecError`] if the error is actually
+    /// fatal.  Otherwise it returns the arguments passed to it.
+    fn new(
+        error: ExecError,
+        report: ExecReportInfo,
+    ) -> Result<FatalError, (ExecError, ExecReportInfo)> {
+        match error.disposition().err() {
+            Some(is_fatal) => Ok(FatalError {
+                error,
+                is_fatal,
+                report,
+            }),
+            None => Err((error, report)),
+        }
+    }
+}
+
+impl From<Bug> for FatalError {
+    fn from(value: Bug) -> Self {
+        let error = ExecError::from(value);
+        let is_fatal = error.disposition().expect_err("bug should be fatal");
+        Self {
+            error,
+            is_fatal,
+            report: Default::default(),
+        }
+    }
+}
+
+/// Supplementary information returned by [`StaticEngine::execute()`].
+///
+/// Purpose of this is to periodically inform the caller about the current
+/// status.  Right now, we are only using it for error reporting, but in the
+/// longer run, we could expose an abstracted version of this to retrieve a
+/// stream of bootstrapping events.
+///
+/// It can safely be discarded.
+#[derive(Debug, Default)]
+struct ExecReportInfo {
+    /// The state we have operated in.
+    state: Option<State>,
+    // TODO: Add the request we performed.
+    // TODO: Add additional errors with RetryError.
 }
 
 /// The various states for the [`StaticEngine`].
@@ -471,14 +536,18 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         endpoint: &DownloadAuthority,
         now: Timestamp,
         rng: &mut R,
-    ) -> Result<ExecSuccess, ExecError> {
+    ) -> (Result<ExecSuccess, ExecError>, ExecReportInfo) {
+        let mut report = ExecReportInfo { state: None };
         // If the TTL has been surpassed, we signal a finish immediately and
         // instruct the caller to start again asap while re-initializing the
         // ConsensusBoundData.
         if now >= data.ttl() {
-            return Ok(ExecSuccess::Finished {
-                restart_time: data.ttl(),
-            });
+            return (
+                Ok(ExecSuccess::Finished {
+                    restart_time: data.ttl(),
+                }),
+                report,
+            );
         }
 
         // TODO DIRMIRROR: Right now, we pass around the pool object which is
@@ -489,7 +558,12 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
         // TODO: Should we return DatabaseError or something like
         // StateDeterminationError?  Either way, both cases should be seriously
         // fatal.
-        let state = db::read_tx(pool, |tx| self.determine_state(tx, data, now))??;
+        let state = report.state.insert(
+            match db::read_tx(pool, |tx| self.determine_state(tx, data, now)).flatten() {
+                Ok(state) => state,
+                Err(e) => return (Err(e.into()), report),
+            },
+        );
         debug!("state is {state}");
 
         let res = match state {
@@ -499,13 +573,16 @@ impl<T: FlavoredConsensusUnverified> StaticEngine<T> {
             State::StoreConsensus => self.store_consensus(pool, data, now, rng),
             State::Descriptors => self.descriptors(pool, data, endpoint, now).await,
             State::End => {
-                return Ok(ExecSuccess::Finished {
-                    restart_time: data.ttl(),
-                });
+                return (
+                    Ok(ExecSuccess::Finished {
+                        restart_time: data.ttl(),
+                    }),
+                    report,
+                );
             }
         };
 
-        res.map(|()| ExecSuccess::Continue)
+        (res.map(|()| ExecSuccess::Continue), report)
     }
 
     /// Executes [`State::LoadConsensus`].
@@ -1505,6 +1582,136 @@ impl<K: Eq + Hash, D: FlavoredDescriptor> DescriptorDownloads<K, D> {
                 .map(|digest| (digest, DescriptorDownloadResult::NotFound))
                 .collect(),
         )
+    }
+}
+
+/// Top-level entry point for the directory mirror.
+///
+/// Intended to run inside an individual Tokio task forever, only returning in
+/// the case of a fatal error.
+///
+/// Executed once per flavor.
+// TODO DIRMIRROR: Raise log-level arti#2926
+// TODO DIRMIRROR: Improve overall logging.
+#[instrument(name = "fsm", level = "trace", skip_all, fields(flavor = T::flavor().name()))]
+pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
+    pool: Pool<SqliteConnectionManager>,
+    tolerance: DirTolerance,
+    encodings: HashSet<ContentEncoding>,
+    // TODO DIRMIRROR: Arc this.
+    authorities: AuthorityContacts,
+    rt: PreferredRuntime,
+    mut rng: R,
+) -> Result<Void, FatalError> {
+    let mut endpoints = RetrySet::new(authorities.downloads().iter(), Instant::get(), &mut rng)
+        .map_err(|ValuesAreEmpty| internal!("empty authorities"))?;
+
+    let engine = StaticEngine::<T> {
+        tolerance,
+        rt,
+        encodings,
+        authorities: authorities.clone(),
+        _phantom: Default::default(),
+    };
+
+    // Main operation loop for the directory mirror.
+    loop {
+        let mut data = ConsensusBoundData::new(SystemTime::get().into());
+        loop {
+            let mut report = Default::default();
+
+            // Execute the actual iteration of the FSM.
+            let res = endpoints
+                .with(Instant::get(), &mut rng, |endpoint| {
+                    async |rng| {
+                        let res;
+                        (res, report) = engine
+                            .execute(&pool, &mut data, endpoint, SystemTime::get().into(), rng)
+                            .await;
+                        res
+                    }
+                })
+                .await;
+
+            debug!("fsm reported: {report:?}");
+
+            match res {
+                // Continue with the next invocation immediately.
+                Ok(Ok(ExecSuccess::Continue)) => {}
+
+                // Discard the ConsensusBoundData by leving the inner loop.
+                // Potentially sleep inbetween.
+                Ok(Ok(ExecSuccess::Finished { restart_time })) => {
+                    let dur = restart_time - Timestamp::from(SystemTime::get());
+                    debug!("fsm finished execution, sleeping for {}s", dur.as_secs());
+                    tokio::time::sleep(dur).await;
+                    break;
+                }
+
+                // Handle the error depending on the fatality.
+                Ok(Err(e)) => {
+                    match FatalError::new(e, report) {
+                        Ok(fatal) => {
+                            return Err(fatal);
+                        }
+                        Err((e, _)) => {
+                            // TODO DIRMIRROR: Use tor-log-ratelim.
+                            info!("trouble mirroring directory information: {e}");
+                        }
+                    }
+                }
+
+                // Sleep in the case we are not ready yet.
+                Err(NotReadyYet { ready_at }) => {
+                    let dur = ready_at.saturating_duration_since(Instant::get());
+                    debug!("no endpoints ready yet, sleeping for {}ms", dur.as_millis());
+                    tokio::time::sleep(dur).await;
+                }
+            }
+        }
+    }
+}
+
+/// Proof-of-concept demonstrating usage of this module.
+mod poc {
+    use rand::rngs::SmallRng;
+    use strum::IntoEnumIterator;
+    use tor_netdoc::doc::netstatus::{md, plain};
+
+    use super::*;
+
+    /// Proof-of-concept for [`operate()`].
+    async fn poc() {
+        let pool = db::open("dirmirror.db").expect("poc");
+        let rt = PreferredRuntime::current().expect("no runtime");
+        {
+            let pool = pool.clone();
+            let rt = rt.clone();
+            tokio::spawn(operate::<plain::NetworkStatusUnverified, SmallRng>(
+                pool,
+                DirTolerance::default(),
+                ContentEncoding::iter().collect(),
+                AuthorityContacts::default(),
+                rt,
+                rand::make_rng(),
+            ));
+        }
+        {
+            let pool = pool.clone();
+            let rt = rt.clone();
+            tokio::spawn(operate::<md::NetworkStatusUnverified, SmallRng>(
+                pool,
+                DirTolerance::default(),
+                ContentEncoding::iter().collect(),
+                AuthorityContacts::default(),
+                rt,
+                rand::make_rng(),
+            ));
+        }
+
+        // Run forever.
+        std::future::pending::<()>().await;
+        unreachable!()
     }
 }
 
