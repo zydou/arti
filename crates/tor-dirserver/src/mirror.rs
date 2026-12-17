@@ -64,6 +64,7 @@ mod operation;
 
 pub use operation::ExecError as OperationExecError;
 use tor_error::{internal, void::Void};
+use tor_rtcompat::PreferredRuntime;
 
 use crate::{DatabaseError, database};
 
@@ -239,17 +240,21 @@ impl DirMirror {
         let mut tasks = JoinSet::new();
         tasks.spawn(Self::dummy(listener));
 
+        let rt = PreferredRuntime::current().map_err(|_| internal!("no runtime"))?;
+
         macro_rules! spawn_operate {
             ($flavor:ty) => {
                 let pool = pool.clone();
                 let tolerance = self.tolerance.clone();
                 let authorities = self.authorities.clone();
+                let rt = rt.clone();
                 tasks.spawn(async {
                     operation::operate::<$flavor, SmallRng>(
                         pool,
                         tolerance,
                         HashSet::new(),
                         authorities,
+                        rt,
                         rand::make_rng(),
                     )
                     .await

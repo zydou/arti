@@ -1520,9 +1520,9 @@ pub(crate) async fn operate<T: FlavoredConsensusUnverified, R: Rng>(
     encodings: HashSet<ContentEncoding>,
     // TODO DIRMIRROR: Arc this.
     authorities: AuthorityContacts,
+    rt: PreferredRuntime,
     mut rng: R,
 ) -> Result<Void, FatalError> {
-    let rt = PreferredRuntime::current().map_err(|_| internal!("no runtime"))?;
     let mut endpoints = RetrySet::new(authorities.downloads().iter(), Instant::get(), &mut rng)
         .map_err(|ValuesAreEmpty| internal!("empty authorities"))?;
 
@@ -1603,23 +1603,28 @@ mod poc {
     /// Proof-of-concept for [`operate()`].
     async fn poc() {
         let pool = db::open("dirmirror.db").expect("poc");
+        let rt = PreferredRuntime::current().expect("no runtime");
         {
             let pool = pool.clone();
+            let rt = rt.clone();
             tokio::spawn(operate::<plain::NetworkStatusUnverified, SmallRng>(
                 pool,
                 DirTolerance::default(),
                 ContentEncoding::iter().collect(),
                 AuthorityContacts::default(),
+                rt,
                 rand::make_rng(),
             ));
         }
         {
             let pool = pool.clone();
+            let rt = rt.clone();
             tokio::spawn(operate::<md::NetworkStatusUnverified, SmallRng>(
                 pool,
                 DirTolerance::default(),
                 ContentEncoding::iter().collect(),
                 AuthorityContacts::default(),
+                rt,
                 rand::make_rng(),
             ));
         }
