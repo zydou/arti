@@ -206,7 +206,10 @@ pub(crate) struct FatalError {
 impl FatalError {
     /// Returns a [`FatalError`] from an [`ExecError`] if the error is actually
     /// fatal.  Otherwise it returns the arguments passed to it.
-    fn new(error: ExecError, report: ExecReportInfo) -> Result<FatalError, (ExecError, ExecReportInfo)> {
+    fn new(
+        error: ExecError,
+        report: ExecReportInfo,
+    ) -> Result<FatalError, (ExecError, ExecReportInfo)> {
         match error.disposition().err() {
             Some(is_fatal) => Ok(FatalError {
                 error,
