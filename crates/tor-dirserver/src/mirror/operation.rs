@@ -1299,9 +1299,8 @@ impl RdRefused {
         let re = Regex::new(&format!(r"(?m)^{ROUTER_SIG_KW}(?:[ \t][^\n]*)?\n"))
             .expect("regex is invalid?");
 
-        // +1 because we don't want to much the first \n.
         let matched = re.find(raw)?;
-        let router_sig = matched.start() + 1;
+        let router_sig = matched.start();
         let router_sig_lf = matched.end(); // this is already beyond \n.
 
         // raw_body != covered_body because the latter contains
